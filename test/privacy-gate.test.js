@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createPrivacy } from '../src/mind-adapter/privacy.js'
+import { DEFAULT_PRIVACY_TIMEOUT_MS, createPrivacy } from '../src/mind-adapter/privacy.js'
 
 // 出站隐私闸：别让当前收件人从她的话里知道未经允许的私事。
 // 这个模块此前审计里记「0 测试」，而它是所有出站消息的最后一关 —— 拦错会漏，放错会尴尬。
@@ -11,10 +11,11 @@ const OTHER = '他明天要去医院复查'
 
 function mk({
   ownerChat = false, candidates = { private: [SECRET, OTHER], allowed: ['我最近在学吉他'] },
-  canThink = true, answer = '{"block":true}', error = null, timeout = false,
+  canThink = true, answer = '{"block":true}', error = null, timeout = false, delayMs = 0, timeoutMs,
 } = {}) {
   const asks = []
   const logs = []
+  const warns = []
   const priv = createPrivacy({
     mem: {
       privacyCandidates: (draft, ownerChatId, chatId) => {
@@ -25,12 +26,22 @@ function mk({
       canThink: () => canThink,
       ask: async (kind, system, payload, budget) => {
         asks.push({ kind, system, payload: JSON.parse(payload), budget })
-        if (timeout) return new Promise(() => {}) // 永不 resolve，逼出 2.5s 超时分支
+        if (timeout) return new Promise(() => {}) // 永不 resolve，逼出超时分支
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
         if (error) throw error
         return answer
       },
     },
-    log: { debug: (...a) => logs.push(a.join(' ')) },
+    log: {
+      debug: (...a) => logs.push(a.join(' ')),
+      info: (...a) => logs.push(a.join(' ')),
+      warn: (...a) => {
+        const line = a.join(' ')
+        logs.push(line)
+        warns.push(line)
+      },
+      error: (...a) => logs.push(a.join(' ')),
+    },
     isOwnerChat: () => ownerChat,
     ownerOf: () => 'private:1',
     windowOf: () => 'group:2',
@@ -38,8 +49,9 @@ function mk({
     parseJson: (s) => {
       try { return JSON.parse(s) } catch { return null }
     },
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
   })
-  return { check: (t, c) => priv.checkOutgoingPrivacy('group:2', t, c), asks, logs }
+  return { check: (t, c) => priv.checkOutgoingPrivacy('group:2', t, c), asks, logs, warns }
 }
 
 test('管理员私聊不拦：她跟管理员之间没有「私事」概念', async () => {
@@ -98,13 +110,21 @@ test('预算/模型不可用时与「没有模型」同一套兜底', async () =
   assert.equal(await noModel.check(`他问我${OTHER}的事`), true)
 })
 
-test('超时 2.5 秒后 fail-closed，并留下一条 debug 日志', async () => {
-  const { check, logs } = mk({ timeout: true })
+test('默认超时为 8000ms；超时后 fail-closed 并输出 warn 超时日志', async () => {
+  assert.equal(DEFAULT_PRIVACY_TIMEOUT_MS, 8000, '默认隐私比对超时上限应放宽为 8 秒')
+  const { check, warns } = mk({ timeout: true, timeoutMs: 120 })
   const started = Date.now()
   assert.equal(await check(SECRET), true)
   const cost = Date.now() - started
-  assert.ok(cost >= 2400 && cost < 6000, `应等约 2.5 秒，实际 ${cost}ms`)
-  assert.ok(logs.some((l) => l.includes('隐私比对')), '失败要留日志，方便排查')
+  assert.ok(cost >= 100 && cost < 1500, `注入 120ms 超时应快速返回，实际 ${cost}ms`)
+  assert.ok(warns.some((l) => l.includes('超时') && l.includes('120ms')), '超时应打 warn 日志并标注超时耗时')
+
+  // 未超时时按模型结论正常放行 / 拦截
+  const fastAllow = mk({ answer: '{"block":false}', delayMs: 20, timeoutMs: 500 })
+  assert.equal(await fastAllow.check(SECRET), false, '在超时上限内返回 block=false 应放行')
+  assert.equal(fastAllow.warns.length, 0)
+  const fastBlock = mk({ answer: '{"block":true}', delayMs: 20, timeoutMs: 500 })
+  assert.equal(await fastBlock.check(SECRET), true, '在超时上限内返回 block=true 应拦截')
 })
 
 test('草稿先截到 5000 字再比对：长消息不把模型预算撑爆，也不改变判定依据', async () => {
@@ -120,7 +140,8 @@ test('草稿先截到 5000 字再比对：长消息不把模型预算撑爆，�
   assert.equal(await inside.check(SECRET + '嗯'.repeat(6000)), true)
 })
 
-test('协议异常（非预算/非无模型）也拦', async () => {
-  const { check } = mk({ error: Object.assign(new Error('协议炸了'), { code: 'PROTO' }) })
+test('协议异常（非预算/非无模型）也拦，并记录 warn 日志', async () => {
+  const { check, warns } = mk({ error: Object.assign(new Error('协议炸了'), { code: 'PROTO' }) })
   assert.equal(await check(SECRET), true)
+  assert.ok(warns.some((l) => l.includes('隐私比对未完成') && l.includes('PROTO')))
 })

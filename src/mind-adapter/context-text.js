@@ -32,7 +32,7 @@ export function localModelPaths(setting) {
 }
 
 /** @type {Record<string, 'low' | 'medium' | 'high' | 'max'>} */
-export const EFFORT = { record: 'high', appraisal: 'high', reconsolidate: 'low', think: 'low', privacy: 'high', casualOwner: 'high', casualOther: 'low', consolidate: 'high', review: 'high', dream: 'high', deep: 'max', outreach: 'high', reminder: 'low', creative: 'high', permission: 'high', traits: 'high', selfstory: 'max' }
+export const EFFORT = { record: 'high', appraisal: 'high', reconsolidate: 'low', think: 'low', privacy: 'low', casualOwner: 'high', casualOther: 'low', consolidate: 'high', review: 'high', dream: 'high', deep: 'max', outreach: 'high', reminder: 'low', creative: 'high', permission: 'high', traits: 'high', selfstory: 'max' }
 
 /** 发出去的 OneBot 消息段 → 她「说了什么」的文字。 @param {unknown} message @param {string} [note] */
 export function segmentsText(message, note = '') {

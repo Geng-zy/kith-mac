@@ -432,7 +432,7 @@ test('主回复的思考深度不会被场景包装覆盖，隐私判断也有�
     await a.mind.conversation.respond({ window: 'demo:private:1', speaker: 'qq:1', msgId: 'x', text: '请逐步解释一下' })
     const speak = asks.find((o) => o.scene === 'speak')
     assert.equal(speak.reasoningEffort, 'max', '多步骤回复仍用 max，不被包装成 undefined')
-    assert.equal(a.mind.setting('models.effort.privacy'), 'high', '隐私判断有独立档位')
+    assert.equal(a.mind.setting('models.effort.privacy'), 'low', '隐私判断默认使用 low 档位以快速返回二元 JSON')
   } finally { a.close() }
 })
 

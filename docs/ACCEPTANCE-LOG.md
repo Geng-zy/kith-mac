@@ -12,6 +12,15 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.2.2 · 根治出站隐私比对 `PRIVACY_TIMEOUT` 误吞群聊回复
+
+- **变更范围**：
+  - Task 1：`src/mind/params.js`（`models.effort.privacy` 默认 `'high' → 'low'`）、`src/mind-adapter/context-text.js`（`EFFORT.privacy` 同步 `'low'`）、`src/mind-adapter/privacy.js`（导出 `DEFAULT_PRIVACY_TIMEOUT_MS = 8000`、支持可选 `timeoutMs`、保持 `fail-closed`、将超时与异常日志提升为 `log.warn`）；
+  - Task 2：更新 `test/mind-adapter.test.js` 与 `test/privacy-gate.test.js`（验证 `DEFAULT_PRIVACY_TIMEOUT_MS === 8000`、注入 `120ms` 超时快速断言 `fail-closed` + `warn` 日志、低档位正常放行/真实泄密拦截）。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`npm test` 全量通过。
+
+---
+
 ## v2.2.1 · 修复 FFmpeg SHA256 404、找回关于侧栏与修复 Hub 分区锚点
 
 - **变更范围**：

@@ -2,6 +2,13 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.2.2
+
+### 2.2.2（根治出站隐私比对 `PRIVACY_TIMEOUT` 误吞群聊回复）
+- **降低出站隐私判定默认思考档位为 `low`**：将 `src/mind/params.js` 的 `models.effort.privacy` 默认值与 `src/mind-adapter/context-text.js` 的兜底表 `EFFORT.privacy` 从 `'high'` 统一降至 `'low'`，避免二元 JSON 隐私判定触发高耗时深度思考。
+- **放宽隐私比对超时上限并提升日志可见度**：在 `src/mind-adapter/privacy.js` 导出 `DEFAULT_PRIVACY_TIMEOUT_MS = 8000` 并支持可注入 `timeoutMs`（取代原先硬编码 `2500ms`），同时维持超时/异常 `fail-closed` 隐私安全底线不变；超时与比对异常日志从 `log.debug` 提升为 `log.warn`（明确输出超时毫秒数，便于与真实隐私命中区分）。
+- **测试覆盖**：同步更新 `test/mind-adapter.test.js` 默认档位断言，并在 `test/privacy-gate.test.js` 补齐 `DEFAULT_PRIVACY_TIMEOUT_MS === 8000`、注入短超时快速验证 `fail-closed` 与 `warn` 日志、以及正常放行/拦截回归测试。
+
 ## 2.2.1
 
 ### 2.2.1（修复 FFmpeg 一键安装 SHA256 404、找回关于侧栏与修复 Hub 分区锚点）
