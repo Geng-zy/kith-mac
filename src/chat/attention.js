@@ -21,7 +21,7 @@
  *   groupInterjects: Map<string, number[]>,
  *   groupKey: (chatId: string) => string,
  *   groupMusts: Map<string, number[]>,
- *   groupPrompt: (chat: { chatId: string, kind: string }, mode: string, images: Array<Record<string, unknown>>, refOffset?: number) => Promise<{ text: string, query: string, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, speakers: string[], contextEntryIds?: string[], autoReply?: unknown, images: Array<Record<string, unknown>> }>,
+ *   groupPrompt: (chat: { chatId: string, kind: string }, mode: string, images: Array<Record<string, unknown>>, refOffset?: number, opts?: { mustReply?: boolean }) => Promise<{ text: string, query: string, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, speakers: string[], contextEntryIds?: string[], autoReply?: unknown, images: Array<Record<string, unknown>> }>,
  *   groupRefs: Map<string, Record<string, unknown>>,
  *   isBusy: (chatId: string) => boolean,
  *   isDisposed: () => boolean,
@@ -205,7 +205,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
       }
       // 上次会话建不起来时留下的那段（已经标成交给她了）：这次接在前面一起给，编号接着往下排
       const refOffset = Math.max(0, ...Object.keys(p.retryRefs || {}).map(Number))
-      const gp = await groupPrompt(p.chat, p.mode, p.images, refOffset)
+      const gp = await groupPrompt(p.chat, p.mode, p.images, refOffset, { mustReply: Boolean(p.mustReply) })
       if (isDisposed()) return
       if (p.retryRefs) groupRefs.set(gkey, { ...p.retryRefs, ...groupRefs.get(gkey) })
       if (gp.speakers.length) lastSpeaker.set(chatId, [...p.senders].pop() || gp.speakers.at(-1) || '')

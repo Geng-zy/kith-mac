@@ -446,6 +446,11 @@ test('睡眠自然释怀：sleepSoften 默认 0.45 柔化负面情绪，睡饱�
   t.after(() => m3.close())
   m3.emotion.afterSleep({ hours: 8, quality: 1, wokenUp: true })
   assert.ok(!m3.emotion.state().active.some((e) => e.name === '安心'), '被叫醒时不生成睡饱余韵')
+
+  const { m: m4 } = mind()
+  t.after(() => m4.close())
+  m4.emotion.afterSleep({ hours: 0, quality: 0, wokenUp: false })
+  assert.ok(!m4.emotion.state().active.some((e) => e.name === '安心'), '0 小时且无有效睡眠质量时不得误生成安心')
 })
 
 test('身体情绪联动：高饥饿与高困意温和注入「饿 / 困」，且节流去重不每分钟刷屏', async (t) => {
@@ -481,4 +486,26 @@ test('身体情绪联动：高饥饿与高困意温和注入「饿 / 困」，�
   envSleepy.set(T0 + 16 * H + 60_000)
   await envSleepy.a.bodyTick()
   assert.equal(envSleepy.a.mind.emotion.history().filter((e) => e.name === '困').length, 1, '困意情绪同样节流不刷屏')
+
+  // 3) 假时间戳接近 0 时，首次身体情绪注入不得因 lastAt=0 被误节流
+  const { createBody } = await import('../src/mind-adapter/body.js')
+  let felt = 0
+  const fakeMind = {
+    body: {
+      tick: () => ({ state: { asleep: false, hunger: 0.95 }, events: [] }),
+      state: () => ({ asleep: false, hunger: 0.95 }),
+      feelings: () => [{ name: '饿', intensity: 0.4, why: '很久没吃东西', importance: 0.25 }],
+    },
+    emotion: {
+      state: () => ({ active: [] }),
+      feel: () => { felt++ },
+    },
+  }
+  const bodyMod = createBody({
+    mind: fakeMind, mem: {}, opts: {}, log: { info() {}, warn() {}, debug() {} },
+    now: () => 1000, isClosed: () => false, windowOf: (x) => String(x), deliveryChat: (x) => x,
+    parseChat: () => null, checkPromises: async () => {}, dailySnapshot: () => {}, missOwner: () => {},
+  })
+  await bodyMod.bodyTick()
+  assert.equal(felt, 1, '时间戳接近 0 时首次注入不得被误节流')
 })

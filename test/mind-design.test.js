@@ -216,6 +216,67 @@ test('旧版整张公开卡在群聊只留下性格，独立心智私聊仍读�
   assert.match(prompts[2], /琥珀灯塔/)
 })
 
+test('publicPersonaStyle：任意自定义人格卡也能动态派生对外风格，且不泄露私密关系与约定', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { publicPersonaStyle } = await import('../src/mind/self/public-style.js')
+
+  // 1) 源码本身不得残留大肥鱼专属硬编码词
+  const src = readFileSync(new URL('../src/mind/self/public-style.js', import.meta.url), 'utf8')
+  for (const word of ['鲸鱼', '小鲸', '蓝发', '呆毛', '白米饭', '海洋纪录片', '大肥鱼']) {
+    assert.ok(!src.includes(word), `public-style.js 不应硬编码「${word}」`)
+  }
+
+  // 2) 全新自定义分节人格卡（不含任何大肥鱼词）
+  const customCard = [
+    '---',
+    'name: 陆沉',
+    'tags: [冷静, 毒舌, 咖啡]',
+    '---',
+    '你是陆沉，一个在老城区开独立咖啡馆的夜猫子，性格冷静慢热、偶尔毒舌但讲义气。',
+    '【外貌】',
+    '- 戴黑框眼镜，常穿深灰工装外套。',
+    '【爱好与日常】',
+    '- 喜欢手冲埃塞俄比亚豆子、听爵士乐和逛旧书店。',
+    '【说话风格】',
+    '- 话少直接，爱用反问和冷幽默，不爱用感叹号。',
+    '【关系】',
+    '- 熟人面前会吐槽，不熟的人保持礼貌距离；觉得烦可以直接拒绝。',
+    '- 阿哲：可以更懒；每周五晚一起去老位置吃烤串。',
+    '- 管理员是你的合租室友阿哲，你们私下约好每周五晚去吃宵夜，暗号是「老位置」。',
+    '【我们的回忆】',
+    '- 去年冬天一起在山顶看流星雨。',
+  ].join('\n')
+  const customOut = publicPersonaStyle(customCard, { privateNames: ['阿哲'] })
+  const customDerived = customOut.split('\n').slice(1).join('\n')
+  assert.match(customOut, /私下的关系、约定和称呼留在原来的私聊/)
+  assert.match(customDerived, /黑框眼镜/)
+  assert.match(customDerived, /冷静.*慢热|毒舌|讲义气/)
+  assert.match(customDerived, /手冲|爵士乐|旧书店/)
+  assert.match(customDerived, /话少直接|冷幽默/)
+  assert.doesNotMatch(customDerived, /管理员|阿哲|私下|宵夜|老位置|烤串|流星雨/)
+
+  // 3) 无分节自由段落自定义人格卡 + self 画像补充
+  const freeform = '你是一个在京都古书店打工的社恐狐狸，性格安静害羞、好奇心强，平时喜欢喝抹茶和看推理小说。说话轻声细语、带一点克制。私下你叫管理员「大笨蛋」，你们偷偷约定年底去看雪。'
+  const freeOut = publicPersonaStyle(freeform, {
+    hobbies: '收集老明信片；只想和管理员两个人去冰岛',
+  })
+  const freeDerived = freeOut.split('\n').slice(1).join('\n')
+  assert.match(freeDerived, /古书店|狐狸/)
+  assert.match(freeDerived, /害羞|社恐|好奇/)
+  assert.match(freeDerived, /抹茶|推理小说|老明信片/)
+  assert.match(freeDerived, /轻声细语|克制/)
+  assert.doesNotMatch(freeDerived, /管理员|大笨蛋|偷偷|约定|看雪|冰岛/)
+
+  // 4) 默认大肥鱼卡动态提炼有效且不泄露管理员专属条款与例子
+  const dafeiyu = readFileSync(new URL('../personas/dafeiyu.md', import.meta.url), 'utf8')
+  const dafeiyuOut = publicPersonaStyle(dafeiyu)
+  const dafeiyuDerived = dafeiyuOut.split('\n').slice(1).join('\n')
+  assert.match(dafeiyuDerived, /蓝色长卷发|鲸鱼|呆毛/)
+  assert.match(dafeiyuDerived, /白米饭/)
+  assert.match(dafeiyuDerived, /短句/)
+  assert.doesNotMatch(dafeiyuDerived, /管理员|MVP|红烧肉/)
+})
+
 test('管理员允许的一句话仅在指定会话可用，撤回后旧编号失效', async (t) => {
   const mind = createMind({ memoryDb: true, ownerId, now: () => T0 })
   t.after(() => mind.close())

@@ -35,9 +35,10 @@ export function createBody({ mind, mem, opts, log, now: nowFn, isClosed, windowO
     /** @type {typeof items} */
     const toFeel = []
     for (const item of items) {
-      const lastAt = bodyFeelAt.get(item.name) || 0
+      const hasLast = bodyFeelAt.has(item.name)
+      const lastAt = hasLast ? /** @type {number} */ (bodyFeelAt.get(item.name)) : 0
       const existing = active.find((e) => e.name === item.name)
-      const throttled = at - lastAt < BODY_FEEL_THROTTLE_MS && (!existing || item.intensity - existing.intensity < 0.2)
+      const throttled = hasLast && at - lastAt < BODY_FEEL_THROTTLE_MS && (!existing || item.intensity - existing.intensity < 0.2)
       if (throttled) continue
       if (existing && existing.intensity >= item.intensity - 0.12) continue
       toFeel.push(item)

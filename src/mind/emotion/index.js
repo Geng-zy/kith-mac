@@ -221,7 +221,7 @@ export function createEmotion(deps) {
       return (e.valence ?? def?.v ?? 0) < -0.2 && e.i0 >= 0.45
     })
     save(s)
-    const wellRested = Boolean(opts && opts.wokenUp === false && (q >= 0.75 || (Number(opts.hours) || 0) >= 6.5))
+    const wellRested = Boolean(opts && opts.wokenUp === false && ((hasQuality && q >= 0.75) || (Number(opts.hours) || 0) >= 6.5))
     if (wellRested && !hasStrongNegative) {
       feel([{ name: '安心', intensity: 0.28, why: '睡了个好觉', importance: 0.25 }], { source: 'body' })
     }

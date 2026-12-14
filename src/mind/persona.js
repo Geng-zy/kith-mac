@@ -9,7 +9,7 @@ import { publicPersonaStyle } from './self/public-style.js'
  * @typedef {{ card: string, name: string, nickname: string, published?: boolean }} PersonaVersion
  * @param {{
  *   store: MindStoreHandle,
- *   opts: { publicName?: string },
+ *   opts: { publicName?: string, ownerName?: () => string },
  *   now?: unknown,
  *   place: (window: string) => MindPlace,
  *   isOwner: (id: unknown) => boolean,
@@ -32,7 +32,17 @@ export function createPersona({ store, opts, now: _now, place, isOwner, canon, p
     return last ? JSON.parse(String(last.json || '{}')) : { card: '', name: '', nickname: '' }
   }
   function publicPersona() {
-    return { card: publicPersonaStyle(lastOwnerPersona().card), name: String(opts.publicName || '').trim() }
+    const ownerVer = lastOwnerPersona()
+    const publicName = String(opts.publicName || '').trim()
+    const profile = store.get('self.profile', /** @type {{ ownerCall?: string } | null} */ (null))
+    const ownerName = typeof opts.ownerName === 'function' ? String(opts.ownerName() || '') : ''
+    return {
+      card: publicPersonaStyle(ownerVer.card, {
+        privateNames: [ownerVer.name, ownerVer.nickname, profile?.ownerCall || '', ownerName],
+        publicName,
+      }),
+      name: publicName,
+    }
   }
   /**
    * 写人格卡。by：'owner' 管理员在面板里改；'self' 她自己改；'migration' 迁移。

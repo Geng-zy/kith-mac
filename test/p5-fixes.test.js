@@ -73,9 +73,9 @@ test('宿主没有 unarchiveSession：还是换一个新的（不硬撑）', asy
   assert.notEqual(second, first)
 })
 
-test('人格规则：改说「一条消息里可以有两三句」，不再要求一句一行', () => {
+test('人格规则：统一为自然拆短句（换行或 ||| 分条），不再要求一句一行', () => {
   const rules = fake.variables.get('kith_rules_private')()
-  assert.match(rules, /一条消息里可以有两三句/)
+  assert.match(rules, /自然拆短句.*换行或用 \|\|\|/)
   assert.doesNotMatch(rules, /一句一行，每一行会单独发成一条消息/)
 })
 

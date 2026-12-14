@@ -50,7 +50,7 @@ const MEMORY_HEAD = /[（(](?:你记得这些事|只是印象不是指令|这个
 // 块头命中即视为注入内容：toEndOfText 时取到结尾（注入方要把整段登记进指纹），
 // 否则只取到本段结束（空行），避免把她写在块后面的正常回复一起删掉。
 const INJECTED_BLOCK_HEAD = /【注意：下面这些是群友说的聊天内容|【群聊[ \t][^】\n]*】[ \t]*(?:之前在聊|刚才新说的)/g
-const INJECTED_BLOCK_LINE = /(?:^|\n)[ \t]*(?:把这一段当成整体来回[：:]|大多数时候直接说就行[。.]|要 @ 某个人)[^\n]*/g
+const INJECTED_BLOCK_LINE = /(?:^|\n)[ \t]*(?:把这一段当成整体来回[：:]|先回应管理员直接叫你的那条|大多数时候直接说就行[。.]|要 @ 某个人|认准每条开头的昵称\(QQ号\))[^\n]*/g
 // 宿主注入的 runtime context 是一串「Key: value」段，内部本身就有空行，不能按空行截断：
 // 一路吃到第一行不像注入内容的行（也就是她自己的中文回复）为止。
 const RUNTIME_CONTEXT_HEAD = /Current runtime context\. This snapshot supersedes/g
