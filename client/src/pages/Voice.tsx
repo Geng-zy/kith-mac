@@ -415,8 +415,8 @@ export function Voice({ st, draft, setDraft, toast, reload }: { st: PanelState; 
             </Row>
           ) : null,
         ] : null}
-        <Row label="短回复变语音的概率">{f.percent('voice.autoChance')}</Row>
-        <Row label="多短算短回复">{f.range('voice.autoMaxChars', 10, 200, 5, (v) => v + ' 字')}</Row>
+        <Row label="短回复变语音的概率" hint="默认 10%；回复中存在非代码短气泡时可单条转语音，保留其余文字/表情">{f.percent('voice.autoChance')}</Row>
+        <Row label="多短算短回复" hint="默认 65 字以内才可能自动转成短语音">{f.range('voice.autoMaxChars', 10, 200, 5, (v) => v + ' 字')}</Row>
         <Row label="表情和语音分开发" hint="语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发">{f.sw('voice.emojiSeparate')}</Row>
         <Row label="试听" hint="用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）">
           <div className="ab-flex">

@@ -46,8 +46,8 @@ const IMAGE_PROVIDERS = ['openai', 'seedream', 'xai', 'gemini', 'sensenova', 'co
  * @param {MediaPrimitives} p
  */
 function normalizeVoiceConfig(v, { BIG, isObj, num, defaults }) {
-  v.autoChance = num(v.autoChance, 0, 0, 1)
-  v.autoMaxChars = num(v.autoMaxChars, 80, 1, BIG)
+  v.autoChance = num(v.autoChance, 0.10, 0, 1)
+  v.autoMaxChars = num(v.autoMaxChars, 65, 1, BIG)
   v.emojiSeparate = v.emojiSeparate !== false
   // 通用 HTTP 引擎（接火山 / 阿里 / 讯飞这类云 TTS）：method 只认 GET / POST，其余当 GET；
   // 地址、请求头、请求体一律转成字符串——手改 config.json 写成对象、数组或数字时，也按原意
@@ -202,12 +202,12 @@ export function normalizeMediaConfig(c, raw, p) {
   normalizeVoiceConfig(/** @type {Record<string, unknown>} */ (c.voice), p)
 
   const st = /** @type {Record<string, unknown>} */ (c.stickers)
-  st.caption = bool(st.caption, false)
-  st.autoChance = num(st.autoChance, 0.35, 0, 1)
-  // 主动贴表情：自己的概率（默认 0.15），不从 autoChance 取值；老配置里存成 null 的按默认算
-  st.reactChance = num(st.reactChance ?? 0.15, 0.15, 0, 1)
+  st.caption = bool(st.caption, true)
+  st.autoChance = num(st.autoChance, 0.12, 0, 1)
+  // 主动贴表情：自己的概率（默认 0.12），不从 autoChance 取值；老配置里存成 null 的按默认算
+  st.reactChance = num(st.reactChance ?? 0.12, 0.12, 0, 1)
   st.reactMaxPerHour = num(st.reactMaxPerHour, 10, 0, BIG)
-  st.react = bool(st.react, false)
+  st.react = bool(st.react, true)
   st.faces = st.faces !== false
   st.collectMode = ['ask', 'auto', 'owner'].includes(String(st.collectMode)) ? st.collectMode : 'auto'
   st.maxPerHour = num(st.maxPerHour, 20, 0, BIG)

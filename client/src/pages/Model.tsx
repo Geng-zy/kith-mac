@@ -102,7 +102,7 @@ function CostCard({ draft, setDraft, st }: { draft: KithConfig; setDraft: DraftS
 
 function CompactionCard({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const f = useField(draft, setDraft)
-  const triggerRatio = Number(getPath(draft, 'chat.compaction.triggerRatio') ?? 0.25)
+  const triggerRatio = Number(getPath(draft, 'chat.compaction.triggerRatio') ?? 0.55)
   const keepRatio = Number(getPath(draft, 'chat.compaction.keepRatio') ?? 0.05)
   return (
     <Card
@@ -110,7 +110,7 @@ function CompactionCard({ draft, setDraft }: { draft: KithConfig; setDraft: Draf
       title="长会话压缩与换线阈值"
       desc="聊天上下文用到一定比例时，自动归档旧会话、另开新线并只带回近期衔接对话；避免长对话越聊越慢或被底层截断。"
     >
-      <Row label="触发换线比例" hint="达到模型上下文窗口的该比例时自动换新线（默认 0.25，范围 0.10–0.90）">
+      <Row label="触发换线比例" hint="达到模型上下文窗口的该比例时自动换新线（默认 0.55，范围 0.10–0.90）">
         {f.num('chat.compaction.triggerRatio', { min: 0.1, max: 0.9, step: 0.05 })}
         <span className="ab-small ab-muted ab-ml-2">{`约 ${Math.round(triggerRatio * 100)}% 窗口`}</span>
       </Row>

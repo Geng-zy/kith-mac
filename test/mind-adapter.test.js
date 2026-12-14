@@ -80,7 +80,7 @@ test('接上之前的聊天：给她最近的原话，末尾还没回的新消�
   step(); a.said({ chatId: 'group:9', message: [{ type: 'text', data: { text: '在' } }], messageId: 1 })
   step(); a.perceive(msg({ text: '新问题', messageId: 'b' }))
   const block = a.carryOver('group:9')
-  assert.match(block, /2026-11-10 甲：在吗\n2026-11-10 你：在/)
+  assert.match(block, /11-10 \d{2}:\d{2} 甲：在吗\n11-10 \d{2}:\d{2} 我（自己）：在/)
   assert.ok(!block.includes('新问题'))
   assert.equal(a.carryOver('group:404'), '')
 })
@@ -204,8 +204,29 @@ test('接上之前的聊天：她还在分段发、新消息已经到了，也�
   step(); a.perceive(msg({ chatId: 'private:1', userId: '1', text: '新的一句', messageId: 'b' }))
   step(); a.said({ chatId: 'private:1', message: '刚睡醒', messageId: 2 })
   const block = a.carryOver('private:1', { current: '【私聊】甲(1)：新的一句' })
-  assert.match(block, /2026-11-10 甲：在吗\n2026-11-10 你：在呢\n2026-11-10 你：刚睡醒/)
+  assert.match(block, /11-10 \d{2}:\d{2} 甲：在吗\n11-10 \d{2}:\d{2} 我（自己）：在呢\n11-10 \d{2}:\d{2} 我（自己）：刚睡醒/)
   assert.ok(!block.includes('新的一句'))
+})
+
+test('carryOver：保留精确 HH:MM 节奏差、跨轮短反应不去重且单行放宽至 360 字', () => {
+  const { a, set } = adapter()
+  let t = T0
+  set(t); a.perceive(msg({ chatId: 'private:1', userId: '1', text: '嗯', messageId: 'm1' }))
+  t += 10_000; set(t); a.said({ chatId: 'private:1', message: '哈哈', messageId: 'b1' })
+  t += 5 * 3600_000; set(t); a.perceive(msg({ chatId: 'private:1', userId: '1', text: '嗯', messageId: 'm2' }))
+  t += 10_000; set(t); a.said({ chatId: 'private:1', message: '哈哈', messageId: 'b2' })
+  const longText = '这是一句超过两百字但在三百六十字以内的自然长回复内容，用来验证会话交接不再过早截断。'.repeat(7)
+  assert.ok(longText.length > 220 && longText.length < 360)
+  t += 60_000; set(t); a.said({ chatId: 'private:1', message: longText, messageId: 'b3' })
+  t += 5_000; set(t); a.perceive(msg({ chatId: 'private:1', userId: '1', text: '嗯', messageId: 'm3' }))
+
+  const block = a.carryOver('private:1', { current: '【私聊】甲(1)：嗯' })
+  const enLines = block.split('\n').filter((line) => line.endsWith('甲：嗯'))
+  const hahaLines = block.split('\n').filter((line) => line.endsWith('我（自己）：哈哈'))
+  assert.equal(enLines.length, 2, '跨轮次的两条「嗯」都应保留，仅剥离本轮末尾的 m3：' + block)
+  assert.equal(hahaLines.length, 2, '跨轮次的两条「哈哈」不得被全局去重：' + block)
+  assert.notEqual(enLines[0].slice(0, 11), enLines[1].slice(0, 11), '相隔 5 小时的 HH:MM 时间戳应明确区分')
+  assert.ok(block.includes(longText), '220–360 字单行应完整保留不被截断至 200 字')
 })
 
 // ---------- 第二阶段：记忆接进聊天 ----------

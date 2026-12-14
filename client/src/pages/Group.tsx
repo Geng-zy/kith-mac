@@ -251,7 +251,7 @@ export function Group({ draft, setDraft, go }: { draft: KithConfig; setDraft: Dr
         <Row label="能不能看别的群" hint="只读白名单里的群，一次最多 50 条，管理员随时能看。开到「群里也行」后，ta在 A 群的回答全群都看得到，里面可能有不在 B 群的人；读到的内容也会留在这个会话里。">
           {f.choices('group.crossRead', [{ value: 'off', label: '关', desc: '只看当前聊天' }, { value: 'private', label: '私聊可以', desc: '管理员，以及私聊里问的人本身在那个群（默认）' }, { value: 'group', label: '群里也行', desc: '再加上群里问的人都在那个群' }])}
         </Row>
-        <Row label="新会话先补看聊天记录" hint="会话第一次开口时先读最近几条，接得上话。默认关">{f.sw('chat.seedHistory')}</Row>
+        <Row label="新会话先补看聊天记录" hint="会话第一次开口时先读最近几条，接得上话。默认开">{f.sw('chat.seedHistory')}</Row>
         <Row label="提取群聊长期记忆" hint="默认关闭：只保留短期会话上下文，不把群友发言自动提炼成长期记忆；也可在下方「按群单独设置」对指定群单独开启">{f.sw('group.memoryExtract')}</Row>
         <Row label="给扩展提供近期私聊线索" hint="默认关闭。开启后，已安装扩展的提示词钩子可收到当前管理员私聊的近期原话，用于授权的历史资料检索。">{f.sw('chat.shareRecentWithModules')}</Row>
       </Card>

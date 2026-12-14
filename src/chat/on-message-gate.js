@@ -200,7 +200,7 @@ export function createInboundGate(d) {
       return false
     }
     const memCfg = /** @type {{ dislikeSilence?: number } | undefined} */ (cfg.memory)
-    const dislikeChance = Math.max(0, Math.min(1, Number(typeof mind?.ignoreChance === 'function' ? mind.ignoreChance() : memCfg?.dislikeSilence ?? 0.85) || 0))
+    const dislikeChance = Math.max(0, Math.min(1, Number(typeof mind?.ignoreChance === 'function' ? mind.ignoreChance() : memCfg?.dislikeSilence ?? 0.75) || 0))
     const dislikedBy = typeof mind?.dislikes === 'function' ? /** @type {(u: string, c: string) => boolean} */ (mind.dislikes) : dislikes
     if (dislikeChance > 0 && !isOwner(cfg, msg.userId, msg.chatId) && dislikedBy?.(msg.userId, msg.chatId) && random() < dislikeChance) {
       logChat(msg.chatId, msg.nickname, msg.text, msg.userId)

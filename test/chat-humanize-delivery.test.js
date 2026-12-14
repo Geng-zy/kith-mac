@@ -475,3 +475,74 @@ test('createAttentionQueue：私聊连发多条时编号并写入 refs，供 <re
   await q.flush('private:9')
   assert.deepEqual(groupRefs.get('private:9'), {}, '无有效 messageId 的新一轮私聊不得残留旧轮次的引用编号')
 })
+
+test('M1-D Task 0 回归：含代码块回复不把同轮短文字转语音；整轮转语音保留 replyTo；recoverReply 尊重 interrupted', async () => {
+  // 1) 含代码块回复：同轮短文本不触发 voice.autoChance
+  const hCode = makeDeliverHarness({ voice: { enabled: true, autoMaxChars: 50, autoChance: 1 }, random: () => 0.05 })
+  await hCode.deliver('private:1', '看下这段|||\n```js\nconsole.log(1)\n```')
+  assert.deepEqual(hCode.sent.map((x) => x.kind), ['text', 'text'], '含代码块的轮次不得把同轮短文字概率转语音')
+
+  // 2) 整轮纯短文本合并转语音（autoChance / wantVoice）保留首个显式 <reply:N> 指向
+  const hQuote = makeDeliverHarness({ voice: { enabled: true, autoMaxChars: 50, autoChance: 1 }, random: () => 0.05 })
+  hQuote.groupRefs.set('private:1', { 1: { mid: 'm-quote-1', mention: false } })
+  await hQuote.deliver('private:1', '<reply:1>好呀|||晚安啦')
+  assert.deepEqual(hQuote.sent.map((x) => x.kind), ['voice'])
+  assert.equal(hQuote.sent[0].replyId, 'm-quote-1', '整轮短文本合并转语音应保留显式 replyTo 指向')
+
+  const hWant = makeDeliverHarness({ voice: { enabled: true, autoMaxChars: 10, autoChance: 0 } })
+  hWant.groupRefs.set('private:1', { 2: { mid: 'm-quote-2', mention: false } })
+  await hWant.deliver('private:1', '<reply:2>好的用语音告诉你', { wantVoice: true })
+  assert.deepEqual(hWant.sent.map((x) => x.kind), ['voice'])
+  assert.equal(hWant.sent[0].replyId, 'm-quote-2', 'wantVoice 兜底转语音也应保留显式 replyTo 指向')
+
+  // 3) recoverReply 期间被私聊新插话打断（interrupted === true）时不再发出过时兜底回复
+  const { createTurnState } = await import('../src/chat/turn-state.js')
+  const turnEpochs = new Map([['private:1', { token: 7, interrupted: false }]])
+  const delivered = []
+  let resolveAsk
+  const askPending = new Promise((r) => { resolveAsk = r })
+  const ts = createTurnState({
+    BUSY_MAX_MS: 60_000,
+    CHAT_STYLE_INSTRUCTION: '自然短句',
+    MARKER_INSTRUCTION: '',
+    SOURCE_KIND: 'kith',
+    archiveQuietly: () => {},
+    askModel: async () => { await askPending; return '过时的兜底回复' },
+    audienceRevision: () => 'rev1',
+    busy: new Map(),
+    checkAllowed: () => ({ allowed: true }),
+    createSession: async () => 's2',
+    debugWaiters: new Map(),
+    deliver: async (_id, text) => { delivered.push(text) },
+    dsh: {},
+    encodeForHandoff: () => {},
+    getConfig: () => ({ enabled: true, debug: false }),
+    getMind: () => null,
+    guardReply: (s) => String(s ?? ''),
+    isMuted: () => false,
+    isSilence: () => false,
+    levelFor: () => 'full',
+    log: { debug() {}, warn() {} },
+    map: () => ({ chats: { 'private:1': { sessionId: 's1', mode: 'live', privacyRevision: { live: 'rev1' } } } }),
+    mounted: new Map(),
+    randomUUID: () => 'u1',
+    release: () => {},
+    running: new Map(),
+    runningTimers: new Map(),
+    sessionKey: (id) => String(id || ''),
+    sessionToChat: new Map(),
+    sourcesFor: () => ({ system: new Map(), memory: [], userText: '' }),
+    stopTyping: () => {},
+    turnEpochs,
+    turnMaxMs: () => 0,
+    turnSeq: 0,
+    withPromptCapture: (_s, fn) => fn(),
+    isDisposed: () => false,
+  })
+  const st = { retry: { chat: { chatId: 'private:1', kind: 'private' }, persona: '人设', text: '在吗' } }
+  assert.equal(ts.recoverReply('private:1', 's1', st, 7), true)
+  turnEpochs.get('private:1').interrupted = true
+  resolveAsk()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(delivered, [], '兜底期间被私聊新插话打断后不得发出过时兜底回复')
+})

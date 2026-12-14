@@ -621,7 +621,7 @@ test('对接层：不想搭理的人、名字跟着她变', () => {
   env.a.mind.relations.edit('qq:2', { liking: 0.05 })
   assert.equal(env.a.dislikes('2'), true)
   assert.equal(env.a.dislikes('1'), false)
-  assert.equal(env.a.ignoreChance(), 0.85)
+  assert.equal(env.a.ignoreChance(), 0.75)
   env.a.mind.setPersonaCard('x', { name: '小鱼', nickname: '鱼鱼' })
   assert.deepEqual(env.a.wakeWords(['别名']), ['小鱼', '鱼鱼', '别名'])
 })

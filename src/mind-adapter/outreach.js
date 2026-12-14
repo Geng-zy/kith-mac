@@ -122,7 +122,7 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
   function checkOutreach(contactAt = 0, live = false) {
     const o = outreachState()
     if (!o.pending) return
-    const wait = (Number(mind.setting('motivation.outreachWaitHours')) || 2) * 3600000
+    const wait = (Number(mind.setting('motivation.outreachWaitHours')) || 4) * 3600000
     if (contactAt > 0 && contactAt >= (live ? Math.floor(o.pending.at / 1000) * 1000 : o.pending.at)) {
       if (o.pending.kind !== 'permission') {
         mind.motivation.feedback('reach_owner', 0.9)

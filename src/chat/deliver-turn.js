@@ -81,7 +81,8 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     // 对方明确要语音、她却只打了字：整段改成语音发（模型偶尔会忘，这里兜底）
     if (!interim && opts.wantVoice && cfg.voice.enabled && !items.some((i) => i.kind === 'voice')) {
       const spoken = items.filter((i) => i.kind === 'text').map((i) => i.value).join('，')
-      if (spoken && spoken.length <= 300) items = [{ kind: 'voice', value: spoken }, ...items.filter((i) => i.kind !== 'text')]
+      const replyTo = items.find((i) => i.kind === 'text' && i.replyTo)?.replyTo
+      if (spoken && spoken.length <= 300) items = [{ kind: 'voice', value: spoken, ...(replyTo ? { replyTo } : {}) }, ...items.filter((i) => i.kind !== 'text')]
     }
     // 场景化短语音：不再要求整轮 100% 纯文本；含表情/混合气泡时，若存在适合口语的短文本气泡（非代码、<= autoMaxChars），可单条转语音并保留其余气泡
     /** @param {DeliverItem} item */
@@ -93,11 +94,12 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
       && Boolean(splitSpeakable(item.value).spoken.trim())
     )
     const texts = items.filter((i) => i.kind === 'text')
-    if (!opts.interim && cfg.voice.enabled && !items.some((i) => i.kind === 'voice')) {
+    if (!interim && cfg.voice.enabled && !items.some((i) => i.kind === 'voice')) {
       const allPureShortText = items.length === texts.length && texts.length > 0 && texts.every((t) => isSpeakableShort(t))
       const allJoined = allPureShortText ? texts.map((t) => t.value).join('，') : ''
       if (allPureShortText && allJoined.length <= cfg.voice.autoMaxChars) {
-        if (rand() < cfg.voice.autoChance * mood().voice) items = [{ kind: 'voice', value: allJoined }]
+        const replyTo = items.find((i) => i.kind === 'text' && i.replyTo)?.replyTo
+        if (rand() < cfg.voice.autoChance * mood().voice) items = [{ kind: 'voice', value: allJoined, ...(replyTo ? { replyTo } : {}) }]
       } else {
         const candidates = items.map((item, idx) => ({ item, idx })).filter(({ item }) => isSpeakableShort(item))
         if (candidates.length > 0 && rand() < cfg.voice.autoChance * mood().voice) {

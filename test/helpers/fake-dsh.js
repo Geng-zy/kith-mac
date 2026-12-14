@@ -66,7 +66,7 @@ export function createFakeDsh({ brain }) {
           const myTurn = turn
           // 心智核心在新会话开头接上的之前的聊天单独放：脚本「模型」只按这一轮的新消息回话
           const full = msg.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n')
-          const carried = (full.match(/【接着之前的聊天[\s\S]*?【以上是之前的，下面是新的】\n?/) || [''])[0]
+          const carried = (full.match(/【接着之前的聊天[\s\S]*?【以上是之前的(?:原话)?，下面是新的】\n?/) || [''])[0]
           const text = carried ? full.replace(carried, '') : full
           const images = msg.content.filter((c) => c.type === 'image')
           const ctxText = [...contexts.values()].map((c) => c.text()).filter(Boolean).join('\n')

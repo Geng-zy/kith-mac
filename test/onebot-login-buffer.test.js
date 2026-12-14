@@ -54,6 +54,7 @@ before(async () => {
     voice: { enabled: false },
     stickers: { autoChance: 0, collect: false },
     merge: { enabled: false },
+    chat: { seedHistory: false },
   }))
   fake = createFakeDsh({ brain: async () => '收到啦' })
   host = await import('../src/host.js')

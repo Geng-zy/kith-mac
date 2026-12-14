@@ -41,16 +41,18 @@ function setup(t, patch = {}, { failure = false, reactPause } = {}) {
 
 const msg = { chatId: 'private:1', messageId: '1001' }
 
-test('默认配置不主动贴表情（升级不改变现有用户的行为）', async (t) => {
+test('默认配置开启主动贴表情，并走拟人阅读停顿与语境过滤（关闭后不贴）', async (t) => {
   const s = setup(t)
-  assert.equal(s.cfg.stickers.react, false)
-  await s.hub.maybeReact(msg)
-  assert.equal(s.reacts().length, 0)
+  assert.equal(s.cfg.stickers.react, true)
+  assert.equal(s.cfg.stickers.reactChance, 0.12)
+  const off = setup(t, { stickers: { enabled: true, react: false, reactChance: 1 } })
+  await off.hub.maybeReact(msg)
+  assert.equal(off.reacts().length, 0)
 })
 
-test('概率也不从 autoChance 取值，默认是独立的 0.15', async (t) => {
+test('概率也不从 autoChance 取值，默认是独立的 0.12', async (t) => {
   const s = setup(t, { stickers: { enabled: true, autoChance: 0.35 } })
-  assert.equal(s.cfg.stickers.reactChance, 0.15)
+  assert.equal(s.cfg.stickers.reactChance, 0.12)
 })
 
 test('打开开关后按自己的概率贴一次', async (t) => {

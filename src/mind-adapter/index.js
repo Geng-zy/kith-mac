@@ -183,7 +183,7 @@ export function createMindAdapter(opts) {
   })
   const { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords } = socialPrefs
   const contextAssembly = createContextAssembly({
-    mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug,
+    mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug,
     isFoodTopic: (/** @type {unknown} */ text) => isFoodTopic(String(text || '')), elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
     getRelationContext: () => relationContext, getPendingShares: () => pendingShares, getConfig: opts.getConfig,
   })

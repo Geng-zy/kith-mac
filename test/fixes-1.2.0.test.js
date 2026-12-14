@@ -218,7 +218,7 @@ test('聊天流水保留和新开关的配置规范化（#140 #141 #142 #143）'
   assert.equal('intervalMin' in old.qzoneSocial, false)
   assert.deepEqual(Object.keys(old.modules), ['tophub'])
   assert.equal(old.mind.embedKey, 'sk-old')
-  assert.equal(d.chat.seedHistory, false)
+  assert.equal(d.chat.seedHistory, true)
   assert.equal(d.group.ignoreAtOthers, false)
   assert.equal(normalize({ memory: { keepChatlogDays: -9 } }).memory.keepChatlogDays, -1)
   assert.equal(normalize({ chat: { seedHistoryCount: 999 } }).chat.seedHistoryCount, 999)

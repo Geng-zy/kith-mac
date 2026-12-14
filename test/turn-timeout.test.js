@@ -172,8 +172,10 @@ test('重写请求被宿主拒绝时释放轮次，后续正常消息仍能处�
   assert.ok(s.logs.some((line) => line.includes('试运行（没真发）') && line.includes('后续正常回话')))
 })
 
-test('空回复先缩短上下文，再换会话用最简人格补写；只发一次', async (t) => {
+test('空回复先缩短上下文，再换会话保留核心对话规则与精简交接补写；只发一次', async (t) => {
   const s = setup(t, 1, { withMind: true, brain: async () => '' })
+  s.mind.perceive({ chatId: 'private:8', kind: 'private', userId: '8', nickname: '管理员', text: '刚才说到晚饭吃什么', messageId: 'p1' })
+  s.mind.said({ chatId: 'private:8', message: '我想吃热乎的拉面', messageId: 'b1' })
   const requests = []
   s.fake.ctx.llm.stream = async function * (request) {
     requests.push(request)
@@ -184,10 +186,34 @@ test('空回复先缩短上下文，再换会话用最简人格补写；只发�
   assert.equal(requests.length, 2)
   assert.match(requests[0].system, /固定的人格卡/)
   assert.match(requests[1].system, /固定的人格卡/)
+  assert.match(requests[1].system, /核心对话边界/)
+  assert.match(requests[1].system, /热乎的拉面/, '二次换线重试仍应保留近期交接对话语境')
   assert.ok(requests[1].system.length < requests[0].system.length)
   assert.equal(s.fake.agents.size, 2)
   assert.equal(s.logs.filter((line) => line.includes('试运行（没真发）') && line.includes('这是兜底正文')).length, 1)
   assert.equal(s.hub.turnRunning(s.chat.chatId), false)
+})
+
+test('多模态输入（含图片）失败时降级保留文本与媒体占位走兜底，不再静默丢弃', async (t) => {
+  const s = setup(t, 1, { withMind: true, brain: async () => '' })
+  const requests = []
+  s.fake.ctx.llm.stream = async function * (request) {
+    requests.push(request)
+    yield { type: 'text-delta', text: '图暂时没加载出来，不过文字我看到啦' }
+  }
+  await s.hub.pushToSession(s.chat, [
+    { type: 'text', text: '帮我看看这张图' },
+    { type: 'image', data: 'iVBORw0KGgo=', mediaType: 'image/png', name: 'qq-1-1' },
+  ], '8')
+  await settle()
+  assert.equal(requests.length, 1, '含图片轮次空回复也应触发降级兜底')
+  const msgContent = requests[0].messages[0].content
+  const msgText = typeof msgContent === 'string'
+    ? msgContent
+    : (Array.isArray(msgContent) ? msgContent.map((b) => String(b?.text || '')).join('\n') : '')
+  assert.match(msgText, /帮我看看这张图/)
+  assert.match(msgText, /附件|原图/)
+  assert.ok(s.logs.some((line) => line.includes('试运行（没真发）') && line.includes('图暂时没加载出来')))
 })
 
 test('主动选择沉默或已经执行工具时不补写回复', async (t) => {

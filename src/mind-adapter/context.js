@@ -7,6 +7,7 @@
  *   windowOf: (chatId: string) => string,
  *   keywords: (text: string) => Array<{ w: string, weight: number }>,
  *   dayKey: (at: number, tz?: string) => string,
+ *   shortTime?: (at: number, tz?: string) => string,
  *   personIn: (chatId: string, userId: string) => string,
  *   shortId: (id: unknown) => string,
  *   speakersOf: Map<string, string[]>,
@@ -21,12 +22,11 @@
  *   getConfig?: () => { chat?: { compaction?: { keepRatio?: unknown } } } | undefined,
  * }} deps
  */
-export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares, getConfig }) {
+export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares, getConfig }) {
   /**
-   * 换新会话后接上之前的话：取这个窗口最近的原话。
-   * 这一轮要她看的新消息不重复放：current 是这一轮发给她的正文，刚到的（batchMs 以内）、
-   * 正文里已经有的收到的消息去掉。没给 current 时，去掉末尾刚到的那几条。
-   * 更早没回的（比如群里潜水看到的）照样给。
+   * 换新会话后接上之前的话：取这个窗口最近的原话（含精确 HH:MM 时间戳、完整短反应与交替对话角色）。
+   * 这一轮要她看的新消息不重复放：current 是这一轮发给她的正文，仅剥离末尾刚到（batchMs 以内）且已出现在 current 中的收到的消息。
+   * 没给 current 时，去掉末尾刚到的那几条。更早没回的（比如群里潜水看到的）和未编码尾句照样完整保留。
    * @param {string} chatId
    * @param {{ current?: string, query?: string, limit?: number, maxChars?: number, batchMs?: number, allowLine?: (r: HistoryLine) => boolean }} [options]
    */
@@ -44,7 +44,24 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
     /** @type {HistoryLine[]} */
     let kept
     if (current) {
-      kept = rows.filter((r) => !(fresh(r) && r.text && current.includes(r.text)))
+      // 仅去掉本轮刚到达且已包含在 current 中的最新那条（含分段发送中穿插到达的新消息），不误删更早轮次里重复出现的「嗯」「好」等短回应
+      const lastOutIdx = rows.findLastIndex((r) => r.dir === 'out')
+      /** @type {Set<string>} */
+      const strippedIn = new Set()
+      /** @type {Set<number>} */
+      const dropIndices = new Set()
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const r = rows[i]
+        if (!fresh(r)) continue
+        const body = String(r.text || '').trim()
+        if (!body || !current.includes(body)) continue
+        // 位于最后一条己方回复之后：属于本轮待回消息；位于之前：仅当该内容尚未被本轮更晚的同类短句消费过时才剔除（兼容分段发出期间插进来的新句）
+        if (i > lastOutIdx || !strippedIn.has(body)) {
+          dropIndices.add(i)
+          strippedIn.add(body)
+        }
+      }
+      kept = rows.filter((_, i) => !dropIndices.has(i))
     } else {
       let end = rows.length
       while (end > 0 && fresh(rows[end - 1])) end--
@@ -52,16 +69,29 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
     }
     const tz = mind.identity().timezone
     /** @param {HistoryLine} r */
-    const format = (r) => {
-      const who = r.dir === 'out' ? '你' : (mind.person(r.who)?.name || r.who)
-      return `${dayKey(r.at, tz)} ${who}：${String(r.text).replace(/\s+/g, ' ').slice(0, 200)}`
-    }
-    const seenTexts = new Set()
+    const stamp = (r) => (shortTime ? shortTime(r.at, tz) : dayKey(r.at, tz))
     /** @param {HistoryLine} r */
+    const speakerOf = (r) => {
+      if (r.dir === 'out') return '我（自己）'
+      const name = mind.person(r.who)?.name
+      if (name) return name
+      if (mind.isOwner(r.who)) return isOwnerChat(window) ? (mind.self?.ownerCall?.() || '管理员') : '管理员'
+      return r.who
+    }
+    /** @param {HistoryLine} r */
+    const format = (r) => `${stamp(r)} ${speakerOf(r)}：${String(r.text).replace(/\s+/g, ' ').trim().slice(0, 360)}`
+    /** @type {Set<HistoryLine>} */
+    const seenRefs = new Set()
+    /** @type {Set<string>} */
+    const seenExact = new Set()
+    /** 仅避免同一条记录重复写入（如 earlier 与 recent 重叠），保留跨轮次自然短反应（嗯/哈哈/好）与节奏。 @param {HistoryLine} r */
     const markSeen = (r) => {
-      const norm = `${r.dir}:${String(r.text || '').replace(/\s+/g, ' ').trim()}`
-      if (!r.text || seenTexts.has(norm)) return false
-      seenTexts.add(norm)
+      const body = String(r.text || '').replace(/\s+/g, ' ').trim()
+      if (!body || seenRefs.has(r)) return false
+      const exactKey = `${r.at}:${r.dir}:${r.who}:${body}`
+      if (seenExact.has(exactKey)) return false
+      seenRefs.add(r)
+      seenExact.add(exactKey)
       return true
     }
     /** @type {string[]} */
@@ -92,7 +122,7 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, p
     lines.unshift(...earlier)
     if (!lines.length) return ''
     const range = earlier.length ? '同一聊天的近期原话和相关旧消息' : `你自己记得的最近 ${lines.length} 条`
-    return `【接着之前的聊天（${range}）】\n${lines.join('\n')}\n【以上是之前的，下面是新的】`
+    return `【接着之前的聊天（${range}；请顺着这段对话的语感、节奏与称呼自然往下接）】\n${lines.join('\n')}\n【以上是之前的原话，下面是新的】`
   }
 
   /** 每轮给她的「此刻」：按她的时区；生日那天告诉她。

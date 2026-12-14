@@ -31,9 +31,10 @@
  *   targetModel: (chat: ResolveChat) => ResolveTargetModel | null | undefined,
  *   turnState: Map<string, unknown>,
  *   handoffEncodings: Map<string, { task: Promise<unknown>, wait: Promise<unknown> | null }>,
+ *   handoffWaitMs?: number,
  * }} deps
  */
-export function createAgentResolve({ applyModel, archiveQuietly, assertActive, audienceRevision, controller, createSession, dsh, getConfig, getMind, keyOf, levelFor, log, map, modelContextWindow, mount, optionalService, parseChat, presetFor, resolveTarget, running, saveMap, sessionKey, sessionTarget, sessionToChat, targetModel, turnState, handoffEncodings }) {
+export function createAgentResolve({ applyModel, archiveQuietly, assertActive, audienceRevision, controller, createSession, dsh, getConfig, getMind, keyOf, levelFor, log, map, modelContextWindow, mount, optionalService, parseChat, presetFor, resolveTarget, running, saveMap, sessionKey, sessionTarget, sessionToChat, targetModel, turnState, handoffEncodings, handoffWaitMs = 3000 }) {
   /** @param {unknown} err */
   const errMsg = (err) => (err instanceof Error ? err.message : String(err))
   /** @param {string} sid */
@@ -65,8 +66,8 @@ export function createAgentResolve({ applyModel, archiveQuietly, assertActive, a
     if (!handoff.wait) {
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer
-      // 模型慢或额度不足时先用同聊天的近期原话接续，经历在后台接着记。
-      handoff.wait = Promise.race([handoff.task, new Promise((resolve) => { timer = setTimeout(resolve, 1500) })])
+      // 放宽至 3000ms 等待交接编码完成；超时后先由 carryOver 完整带上未编码的近期原始对话，经历在后台接着记。
+      handoff.wait = Promise.race([handoff.task, new Promise((resolve) => { timer = setTimeout(resolve, handoffWaitMs) })])
         .finally(() => clearTimeout(timer))
     }
     await handoff.wait

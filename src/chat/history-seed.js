@@ -1,4 +1,4 @@
-// 新会话第一次说话时「补看最近几条历史」（默认关，开 chat.seedHistory 才生效）：
+// 新会话第一次说话时「补看最近几条历史」（默认开，由 chat.seedHistory 控制）：
 // 先把心智核心记得的旧对话接上（carryOver），再按需拉渠道历史、按人过滤后塞进上下文最前面。
 // 从 chat/hub.js 拆出（2026-11-30 R3 第八刀）。
 
@@ -16,7 +16,7 @@
  * }} deps
  */
 export function createHistorySeeding({ sessionKey, getConfig, cleaningFor, mind, log, targetOf, channelOf, flatHistory }) {
-  // 新会话第一次收到消息时，补看最近几条历史（默认关，开 chat.seedHistory 才生效）
+  // 新会话第一次收到消息时，补看最近几条历史（默认开，由 chat.seedHistory 控制）
   /** @type {Set<string>} */
   const historySeeded = new Set()
   /** @type {Map<string, Promise<unknown[]>>} */
@@ -49,12 +49,21 @@ export function createHistorySeeding({ sessionKey, getConfig, cleaningFor, mind,
         log.info(`${chat.chatId}：新会话，接上之前的聊天`)
         return withRecent
       }
-      if (!cfg.chat?.seedHistory) return content
+      if (!cfg.chat?.seedHistory) {
+        historySeeded.add(key)
+        return content
+      }
       const count = Math.min(50, Math.max(1, Number(cfg.chat?.seedHistoryCount) || 20))
       const tgt = targetOf(chat.chatId)
-      if (!tgt) return withRecent
+      if (!tgt) {
+        historySeeded.add(key)
+        return withRecent
+      }
       const channel = channelOf(chat.chatId)
-      if (!channel?.history || !channel.caps?.history) return withRecent
+      if (!channel?.history || !channel.caps?.history) {
+        if (channel) historySeeded.add(key)
+        return withRecent
+      }
       let reading = historyReads.get(key)
       if (!reading) {
         const histFn = channel.history

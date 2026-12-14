@@ -463,7 +463,7 @@ test('你回了她开心、下次更愿意找你；一直不回她有点失落',
   assert.ok(a.mind.emotion.state().active.some((e) => e.name === '快乐' && e.why === '找他，他回了'))
   set(T0 + 3 * H)
   await a.reachOwner('又想他了')
-  set(T0 + 6 * H)
+  set(T0 + 8 * H)
   await a.innerTick()
   assert.ok(a.mind.emotion.state().active.some((e) => e.name === '失落' && e.why === '找他，他没回'))
 })

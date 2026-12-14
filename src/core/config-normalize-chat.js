@@ -57,8 +57,8 @@ function normalizeGroupAndFilter(c, { BIG, isObj, num, bool, qqList }) {
 
   const merge = /** @type {Record<string, unknown>} */ (c.merge)
   merge.enabled = bool(merge.enabled, true)
-  merge.waitSec = num(merge.waitSec, 2.5, 0, BIG)
-  merge.maxSec = Math.max(Number(merge.waitSec), num(merge.maxSec, 8, 0, BIG))
+  merge.waitSec = num(merge.waitSec, 3, 0, BIG)
+  merge.maxSec = Math.max(Number(merge.waitSec), num(merge.maxSec, 9, 0, BIG))
   merge.groupWaitSec = num(merge.groupWaitSec, 5, 0, BIG)
   merge.groupMaxSec = Math.max(Number(merge.groupWaitSec), num(merge.groupMaxSec, 15, 0, BIG))
 
@@ -92,7 +92,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
 
   const chat = isObj(c.chat) ? c.chat : {}
   c.chat = chat
-  chat.seedHistory = bool(chat.seedHistory, false)
+  chat.seedHistory = bool(chat.seedHistory, true)
   chat.seedHistoryCount = num(chat.seedHistoryCount, 20, 1, BIG)
   chat.everyStep = bool(chat.everyStep, false)
   chat.rescueFromThinking = bool(chat.rescueFromThinking, false)
@@ -105,7 +105,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   chat.clicheFilters = (Array.isArray(chat.clicheFilters) ? chat.clicheFilters : String(chat.clicheFilters || '').split(/[\n,，;；]+/))
     .map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
   const rawCompaction = isObj(chat.compaction) ? chat.compaction : {}
-  const triggerRatio = Math.round(num(rawCompaction.triggerRatio, 0.25, 0.1, 0.9) * 1000) / 1000
+  const triggerRatio = Math.round(num(rawCompaction.triggerRatio, 0.55, 0.1, 0.9) * 1000) / 1000
   const rawKeepRatio = Math.round(num(rawCompaction.keepRatio, 0.05, 0.01, 0.5) * 1000) / 1000
   const keepRatio = Math.min(rawKeepRatio, Math.max(0.01, Math.round((triggerRatio - 0.01) * 1000) / 1000))
   chat.compaction = { triggerRatio, keepRatio }

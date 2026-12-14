@@ -12,6 +12,20 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.3.0 · Milestone 1 活人感全面升级（M1-A / M1-B / M1-C / M1-D 整期验收）
+
+- **变更范围**：
+  - **M1-A（`7a9c3a5e`）**：情绪评估扩展、全部情绪信号与复合情绪、环境氛围评估（`emotion.appraiseAmbient = true`）与睡后情绪软化（`emotion.sleepSoften = 0.45`）；
+  - **M1-B（`c49e7094`）**：去 AI 味提示词瘦身、统一对外人格风格派生（`src/mind/self/public-style.js` 章节标题隐私 fail-closed）与短睡无质量分边界修复；
+  - **M1-C（`b247edfd`）**：解除 240 字长文本分段死锁、群聊保媒体合并、微反应 `220–450ms` 快连发与语音 `1500–4500ms` 录音停顿、私聊 `<reply:编号>` 与群聊去冗余双锚定、私聊多气泡投递期插话优雅中断、`maybeReact` 门禁后执行 + `1200–3500ms` 阅读延迟 + 语境情绪选池、`pickForReply` 取消盲抽、场景化单条短语音与表情文字自然停顿；
+  - **M1-D**：
+    - Task 0：修复含代码块回复不误转语音（`!interim`）、合并转语音保留首个 `replyTo`、`recoverReply` 尊重 `turnEpochs.interrupted`；
+    - Task 1：升级 `carryOver()`（`MM-DD HH:MM`、360 字单行、保留自然短反应与「我（自己）」语感）、放宽 `waitForHandoff` 至 `3000ms`、升级 `recoverReply()` 保留核心规则与精简交接语境并支持多模态输入降级兜底、修复 `history-seed.js` 关闭 `seedHistory` 时首轮未标记 `historySeeded` 的边界；
+    - Task 2：全插件拟人推荐默认参数调优（`stickers.react/reactChance/autoChance/caption`、`voice.autoChance/autoMaxChars`、`merge.waitSec/maxSec`、`chat.compaction.triggerRatio/seedHistory`、`motivation.dailyOutreachCap/outreachWaitHours`、`relations.ignoreDisliked`）与 `client/src/` 面板文案同步。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`（0 error / 0 warning）、`arch:check`（0 violation）、`check`、`inventory`（待审 0）、`ui-shot.mjs`（`overview,people,mindsettings,extensions` + WCAG AA 对比度达标）、`caffeinate -dimsu npm test`（全量 fast 单测 + 全量 110 项 E2E）100% 通过。
+
+---
+
 ## v2.2.2 · 根治出站隐私比对 `PRIVACY_TIMEOUT` 误吞群聊回复
 
 - **变更范围**：

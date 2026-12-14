@@ -77,7 +77,7 @@ export const DEFAULTS = {
   model: { provider: '', model: '', reasoningEffort: 'low', vision: 'auto', visionModel: { provider: '', model: '' }, visionReasoningEffort: 'low' }, // 留空 = 跟随 DSH 默认；vision: auto/on/off；visionModel 单独指定看图模型
   // 按聊天选模型（管理员在面板「模型」页设）：私聊 QQ 号 > 群号 > 所有私聊 / 所有群默认 > 上面的全局模型；没写的一级退到下一级
   chatModels: { privateDefault: { provider: '', model: '', reasoningEffort: '' }, groupDefault: { provider: '', model: '', reasoningEffort: '' }, privates: {}, groups: {} },
-  merge: { enabled: true, waitSec: 2.5, maxSec: 8, groupWaitSec: 5, groupMaxSec: 15 }, // 连发合并：对方停顿 waitSec 秒再一起回，最多等 maxSec 秒；群里等得久一点，把一段话攒齐
+  merge: { enabled: true, waitSec: 3, maxSec: 9, groupWaitSec: 5, groupMaxSec: 15 }, // 连发合并：对方停顿 waitSec 秒再一起回，最多等 maxSec 秒；群里等得久一点，把一段话攒齐
   imageGen: {
     enabled: false,
     provider: 'openai', // openai / seedream / xai / gemini / custom / codex / local
@@ -165,8 +165,8 @@ export const DEFAULTS = {
     voice: 'zh-CN-XiaoyiNeural',
     rate: '+0%',
     pitch: '+0Hz',
-    autoChance: 0, // 短回复自动变语音的概率（默认关）
-    autoMaxChars: 80,
+    autoChance: 0.10, // 短回复按概率自动转短语音（默认 10%，支持混合轮次单条短气泡转换）
+    autoMaxChars: 65,
     asr: true, // 听语音
     asrApi: { provider: '', baseUrl: '', model: '', apiKey: '', language: '', prefer: 'qq' },
     emojiSeparate: true, // 语音条里的表情/emoji 不念出来，单独补一条文字发出去
@@ -177,11 +177,10 @@ export const DEFAULTS = {
   stickers: {
     enabled: true,
     faces: true, // 回复里能夹 QQ 自带的小黄脸（<face:名字>）
-    autoChance: 0.35, // 文字回复自动配一张表情的概率
-    // 主动给对方的原消息贴 QQ 表情：这是新行为，默认关；开了之后按自己的概率算，
-    // 不从 autoChance 取值（两者是不同动作，隐式联动会让升级后的人莫名其妙被贴表情，#216 review）
-    react: false, // 主动贴表情总开关，默认关
-    reactChance: 0.15, // 主动贴表情的概率，独立默认值
+    autoChance: 0.12, // 文字回复按语义/情绪自动配一张表情的概率
+    // 主动给对方的原消息贴 QQ 表情：通过群聊与心智门禁并经拟人阅读停顿后，按语境与心情独立计算概率（负面/求助自动避让）
+    react: true, // 主动贴表情总开关，默认开
+    reactChance: 0.12, // 主动贴表情的概率，独立默认值
     reactMaxPerHour: 10, // 每个会话每小时最多主动贴几次
     collect: true, // 偷表情
     // 怎么偷：auto = 看到就收（默认，保持原行为）；ask = 她挑（先记着，喜欢才凭编号收）；owner = 只听管理员的（只有管理员语境下才提示/允许收）
@@ -190,7 +189,7 @@ export const DEFAULTS = {
     fromPrivate: true,
     maxPerHour: 20,
     maxLibrary: 300, // 表情库最多存多少张（QQ 收藏表情有上限），超了就清掉最少用的
-    caption: false, // 用视觉模型起备注（默认关）
+    caption: true, // 用视觉模型起备注（默认开，配合语义匹配）
     webp: false, // 表情入库时统一转 WebP（GIF 保留原格式，需要 sharp）
     // 起名单独挑的模型：{ provider, model }；留空 = 跟随聊天用的模型
     captionModel: { provider: '', model: '' },
@@ -253,11 +252,11 @@ export const DEFAULTS = {
     like: true, // 互动时顺手点赞
     maxPerDay: 8, // 每天最多评论几条（点赞不算）
   },
-  // seedHistory：新会话第一次说话时先补最近几条历史（默认关）
+  // seedHistory：新会话第一次说话时先补最近几条历史（默认开，配合换会话防失忆）
   // everyStep：一轮里她分几段说就发几条（默认关 = 只发最后一段）
   // rescueFromThinking：整轮一段正文都没写时，从思考里捞出她自己定稿的那段（默认关，捞不到就不发）
   // turnTimeoutMinutes：一轮跑超过这么多分钟就强制放开（模型 / 工具卡死时私聊会一直不理人）；0 = 不兜底
-  chat: { seedHistory: false, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], compaction: { triggerRatio: 0.25, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
+  chat: { seedHistory: true, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, clicheFilters: [], compaction: { triggerRatio: 0.55, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
   // 聊天流水 chatlog/ 留多久（记忆本身在心智核心里）
   memory: { keepChatlogDays: 7 },
   song: {

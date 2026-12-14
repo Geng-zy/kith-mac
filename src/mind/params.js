@@ -118,12 +118,12 @@ export const PARAMS = [
   // ---------- 动机与行动 ----------
   { key: 'motivation.actThreshold', group: 'motivation', label: '去做事的动力门槛', def: 0.5, min: 0.1, max: 0.95, step: 0.05, source: 'Steel 2007（时间动机理论的结构；门槛为经验值）', hint: '动力超过这个值才会真的去做；越高越容易犯懒。' },
   { key: 'motivation.pickTemperature', group: 'motivation', label: '在几件想做的事之间摇摆', def: 0.35, min: 0, max: 1, step: 0.05, source: EXP, hint: '几件事动力接近时，她有多可能在它们之间临时改主意；0 = 永远选最高分，1 = 更随性。' },
-  { key: 'motivation.dailyOutreachCap', group: 'motivation', label: '每天最多主动找人几次', def: 0, min: 0, max: 50, step: 1, source: '设计决定', hint: '0 表示不设上限，由她自己拿捏分寸。' },
+  { key: 'motivation.dailyOutreachCap', group: 'motivation', label: '每天最多主动找管理员几次', def: 2, min: 0, max: 10, step: 1, source: '设计决定', hint: '每天最多主动找管理员几次；默认 2 次，0 = 不限制。' },
   { key: 'motivation.speakUp', group: 'motivation', label: '会主动找管理员聊天', def: true, source: '设计决定', hint: '关闭后不在私聊里主动发起想念/搭话（已约定的定时提醒和权限询问不受影响）。' },
   { key: 'motivation.quietHours', group: 'motivation', label: '主动找你的勿扰时段', def: '', source: '设计决定', hint: '例如 00:00-08:00；留空表示不设，她按对你作息的了解自己判断。' },
   { key: 'motivation.rewardLearning', group: 'motivation', label: '从结果里学的快慢', def: 0.2, min: 0, max: 1, step: 0.05, source: 'Lefebvre 等 2017；2021 Scientific Reports（具体学习率待查，暂取中等）', hint: '一次结果比预想好/坏，对以后想不想做的影响有多大。' },
   { key: 'motivation.distractibility', group: 'motivation', label: '容易分心', def: 1, min: 0.2, max: 3, step: 0.1, source: 'Steel 2007（时间动机理论：容易分心 × 回报要等多久，越大越拖延）；以后由性格里的尽责性决定', hint: '越大，回报要等越久的事越容易拖着不做。' },
-  { key: 'motivation.outreachWaitHours', group: 'motivation', label: '主动找你后等多久算没回', def: 2, min: 0.5, max: 12, step: 0.5, unit: '小时', source: EXP, hint: '这么久你还没回，她会有点失落；没回之前她不会再追着发。' },
+  { key: 'motivation.outreachWaitHours', group: 'motivation', label: '主动找你后等多久算没回', def: 4, min: 0.5, max: 12, step: 0.5, unit: '小时', source: EXP, hint: '这么久你还没回，她会有点失落；没回之前她不会再追着发。' },
   { key: 'motivation.autonomousArt', group: 'motivation', ownerOnly: true, label: '允许她主动画画', def: false, source: '设计决定', hint: '会使用已配置的生图服务，成品保存到画作库。' },
   { key: 'motivation.autonomousSong', group: 'motivation', ownerOnly: true, label: '允许她主动唱歌', def: false, source: '设计决定', hint: '需要已配置翻唱环境。唱好会在合适时发到你的私聊。' },
 
@@ -140,7 +140,7 @@ export const PARAMS = [
   { key: 'relations.trustLossRatio', group: 'relations', label: '信任掉得比涨得快', def: 2, min: 1, max: 5, step: 0.5, unit: '倍', source: 'Slovic 1993；2023 研究（不对称是有条件的，取中等）', hint: '一次失信对信任的影响是一次守信的几倍。' },
   { key: 'relations.fadeDays', group: 'relations', label: '不联系多久开始变淡', def: 30, min: 3, max: 365, step: 1, unit: '天', source: EXP, hint: '长期不联系，亲近度慢慢下降。' },
   { key: 'relations.wakeCloseness', group: 'relations', label: '多亲近算「很亲近的人」', def: 0.7, min: 0.3, max: 1, step: 0.05, source: EXP, hint: '「谁能叫醒她」选了「管理员和很亲近的人」时，亲近度到这个数的人叫她也会醒。' },
-  { key: 'relations.ignoreDisliked', group: 'relations', label: '不想理讨厌的人的机会', def: 0.85, min: 0, max: 1, step: 0.05, source: EXP, hint: '她很不喜欢、或者有心结的人找她时，有这么大的机会她不想搭理（只是安静看着）。管理员不受影响。' },
+  { key: 'relations.ignoreDisliked', group: 'relations', label: '不想理讨厌的人的机会', def: 0.75, min: 0, max: 1, step: 0.05, source: EXP, hint: '她很不喜欢、或者有心结的人找她时，有这么大的机会她不想搭理（只是安静看着）。管理员不受影响。' },
   { key: 'relations.interjectScale', group: 'relations', label: '群里主动接话的倍数', def: 1, min: 0, max: 3, step: 0.1, source: '设计决定（插不插话由她的性格、心情、话题和在场的人决定，这里只整体放大缩小）', hint: '0 = 默认只在被叫到时说话。单独设为 100% 的群优先使用单群设置。' },
   { key: 'relations.interjectCapPerHour', group: 'relations', label: '每群每小时最多主动接几次', def: 0, min: 0, max: 60, step: 1, source: '设计决定', hint: '0 = 不设上限，由她自己拿捏（被叫到不算在内）。' },
   { key: 'relations.missOwnerHours', group: 'relations', label: '多久没见管理员会想', def: 24, min: 2, max: 168, step: 1, unit: '小时', source: '依恋理论（Bowlby；安全基地不在会不安）；时长是经验值', hint: '你这么久没理她，她会想你；依恋焦虑越高想得越早、越不安。' },

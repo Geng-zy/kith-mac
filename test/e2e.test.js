@@ -1306,10 +1306,13 @@ test('重新开始：归档会话，下一条消息开新会话', async () => {
 
 test('语音发不出去时退回成发文字', async () => {
   mock.state.failRecord = true
-  const n = sentTo('private', OWNER).length
-  mock.push(priv(OWNER, text('晚安')))
-  await until(() => sentTo('private', OWNER).slice(n).some((c) => c.params.message[0].type === 'text' && c.params.message[0].data.text.includes('晚安')), 20000)
-  mock.state.failRecord = false
+  try {
+    const n = sentTo('private', OWNER).length
+    mock.push(priv(OWNER, text('晚安')))
+    await until(() => sentTo('private', OWNER).slice(n).some((c) => c.params.message[0].type === 'text' && c.params.message[0].data.text.includes('晚安')), 20000)
+  } finally {
+    mock.state.failRecord = false
+  }
 })
 
 test('明确要语音但她只打了字：插件强制转成语音', async () => {
@@ -2267,7 +2270,7 @@ test('心智核心：会话重开后，新会话开头接上她自己记得的�
   await until(() => fake.turns.slice(before).some((t) => t.userText.includes('换会话以后的第一句')))
   const t = fake.turns.slice(before).find((x) => x.userText.includes('换会话以后的第一句'))
   assert.match(t.carried, /心智接续测试/, '之前说的话要接上')
-  assert.match(t.carried, /\n\d{4}-\d\d-\d\d 你：/, '她自己回过的话也带日期')
+  assert.match(t.carried, /\n\d\d-\d\d \d\d:\d\d 我（自己）：/, '她自己回过的话也带精确时间与说话人')
   assert.ok(!t.carried.includes('换会话以后的第一句'), '这一轮的新消息不重复放：' + t.carried)
 })
 

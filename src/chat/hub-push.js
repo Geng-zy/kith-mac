@@ -220,11 +220,17 @@ export function createPushToSession(deps) {
       st.retry = null
       try {
         const mindObj = /** @type {{ personaCard?: () => string, publicPersona?: () => { card: string } } | undefined} */ (mind?.mind)
-        if (mindObj && senderId && !opts.internal && opts.mindDirect !== false && userText.trim() && admitted.every((block) => block.type === 'text')) {
+        const mediaBlocks = admitted.filter((block) => block.type !== 'text')
+        const mediaNote = mediaBlocks.length > 0
+          ? `\n（本条消息附带了 ${mediaBlocks.length} 个图片/表情/媒体附件，当前降级兜底看不到原图，请基于文字或已知语境自然回应，不要编造画面细节。）`
+          : ''
+        const fallbackBody = userText.trim() || (mediaBlocks.length > 0 ? `对方发来了 ${mediaBlocks.length} 个图片/表情/媒体附件` : '')
+        const retryText = fallbackBody ? (fallbackBody.slice(-1600) + mediaNote) : ''
+        if (mindObj && senderId && !opts.internal && opts.mindDirect !== false && retryText) {
           const card = ownerPrivateChat(sessionId) ? mindObj.personaCard?.() : mindObj.publicPersona?.().card
           st.retry = {
             chat,
-            text: userText.slice(-1800),
+            text: retryText.slice(-1800),
             persona: String(card || '').slice(0, 4500),
             model: sessionTarget.get(key),
             sources,

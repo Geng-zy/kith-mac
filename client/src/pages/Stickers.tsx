@@ -301,12 +301,12 @@ export function Stickers({ draft, setDraft, toast }: { draft: KithConfig; setDra
   const safePage = Math.min(page, totalPages - 1)
   const visibleItems = items ? items.slice(safePage * STICKER_PAGE_SIZE, (safePage + 1) * STICKER_PAGE_SIZE) : []
 
-  const reactBase = Number(draft.stickers.reactChance ?? 0.15) || 0
+  const reactBase = Number(draft.stickers.reactChance ?? 0.12) || 0
 
   return (
     <div className="ab-grid">
       <Card title="表情包" right={f.sw('stickers.enabled')} desc="回复里写 <sticker:名字> 就会发对应的表情；也会按概率自动配一张。">
-        <Row label="自动配表情的概率">{f.percent('stickers.autoChance')}</Row>
+        <Row label="自动配表情的概率" hint="默认 12%，仅在标签/语义或当前情绪匹配时附带，无匹配不盲抽">{f.percent('stickers.autoChance')}</Row>
         <Row label="夹 QQ 小黄脸" hint="回复里能夹 QQ 自带的系统表情（/捂脸 /斜眼笑 这种），和文字在同一条消息里">{f.sw('stickers.faces')}</Row>
         <Row label="偷表情" hint="别人发的表情包会被收藏（普通照片不收）。">
           {f.sw('stickers.collect')}<span className="ab-muted">从群里</span>{f.sw('stickers.fromGroups')}<span className="ab-muted">从私聊</span>{f.sw('stickers.fromPrivate')}
@@ -376,9 +376,9 @@ export function Stickers({ draft, setDraft, toast }: { draft: KithConfig; setDra
             </div>
           )}
       </Card>
-      <Card title="贴表情" right={f.sw('stickers.react')} desc="默认关。打开后看到谁的消息，就可能贴个表情——不一定回话，只在旁边看着也行。emoji 直接给 Unicode 码点（🍬 127852、👍 128077），QQ 老表情是另一套编号（❓ 10068），两种混着用都行。">
-        <Row label="主动贴表情的概率" hint="默认 15%，和「表情包」那张卡里的自动配表情各算各的，互不影响；心情好会更频繁">
-          <Range min={0} max={100} value={pct(draft.stickers.reactChance ?? 0.15)} onChange={(v) => setDraft(setPath(draft, 'stickers.reactChance', v / 100))} fmt={(v) => v + '%'} />
+      <Card title="贴表情" right={f.sw('stickers.react')} desc="默认开。通过群聊与心智门禁并经拟人阅读停顿后，按语境与心情给消息贴表情（抱怨、难过、求助与严肃提问自动避让）。emoji 直接给 Unicode 码点（🍬 127852、👍 128077），QQ 老表情是另一套编号（❓ 10068）。">
+        <Row label="主动贴表情的概率" hint="默认 12%，和「表情包」那张卡里的自动配表情各算各的，互不影响；心情好会更频繁">
+          <Range min={0} max={100} value={pct(draft.stickers.reactChance ?? 0.12)} onChange={(v) => setDraft(setPath(draft, 'stickers.reactChance', v / 100))} fmt={(v) => v + '%'} />
         </Row>
         <Row label="概率表" hint="实际概率 = 拖拽条的值 × 心情系数（心情越高越爱贴；超过 100% 就是必贴）">
           <table className="ab-mood-table">
