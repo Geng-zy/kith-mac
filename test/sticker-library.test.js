@@ -27,10 +27,22 @@ test('matchSticker：备注/标签命中得分高，完全找不到返回 null',
   assert.equal(lib.matchSticker([], '任意'), null)
 })
 
-test('pickForReply：有「不随机」标记时不会随机挑', () => {
-  const items = [{ id: 'a', name: 'x', tags: [], file: 'a.png', from: 'tool' }]
-  // NEVER_RANDOM 是给调用方的约定值
+test('pickForReply：仅在标签/名称/语义或当前情绪命中时返回，无匹配返回 null 不盲抽', () => {
+  const items = [
+    { md5: 'a', name: '猫猫点头', tags: ['卖萌'], file: 'a.png' },
+    { md5: 'b', name: '熊猫无语', tags: ['无语'], file: 'b.png' },
+    { md5: 'c', name: '晚安猫猫', tags: ['早晚安'], file: 'c.png' },
+    { md5: 'd', name: '委屈巴巴', tags: ['委屈'], file: 'd.png' },
+    { md5: 'e', name: '禁随机', tags: [lib.NEVER_RANDOM, '开心'], file: 'e.png' },
+  ]
   assert.equal(typeof lib.NEVER_RANDOM, 'string')
+  assert.equal(lib.pickForReply(items, '明天上午十点开会讨论架构'), null, '无关文本必须返回 null，不随机盲抽')
+  assert.equal(lib.pickForReply(items, '好耶太开心了'), null, '唯一匹配项标了不随机时也返回 null')
+  assert.equal(lib.pickForReply(items, '这也太离谱了吧')?.md5, 'b', '语义命中「无语」')
+  assert.equal(lib.pickForReply(items, '晚安啦好梦')?.md5, 'c', '语义命中「早晚安」')
+  assert.equal(lib.pickForReply(items, '猫猫点头')?.md5, 'a', '名称直接命中')
+  assert.equal(lib.pickForReply(items, '嗯', { emotion: '委屈' })?.md5, 'd', '当前情绪命中')
+  assert.equal(lib.pickForReply(items, '嗯', { mood: '平平常常' }), null, '中性平静心情不强行配图')
 })
 
 test('pickEvict：先淘汰用得最少的，且不动管理员/收藏来源', () => {

@@ -97,7 +97,7 @@ export interface OnMessageDeps {
   checkAllowed: (cfg: Record<string, unknown>, msg: InboundMessage) => { allowed: boolean, reason?: string }
   decideGroupReply: (opts: { now: number, hour: number, [k: string]: unknown }) => { reply?: boolean, mode?: string, reason?: string }
   dislikes?: (uid: string, chatId: string) => boolean
-  enqueue: (chat: { chatId: string, kind: string, [k: string]: unknown }, content: Array<{ type: string, text?: string } & Record<string, unknown>>, senderId: string | undefined, wantVoice: boolean, mode?: string, extra?: { stickerPick?: number, observedText?: string, replyId?: unknown }) => void
+  enqueue: (chat: { chatId: string, kind: string, [k: string]: unknown }, content: Array<{ type: string, text?: string } & Record<string, unknown>>, senderId: string | undefined, wantVoice: boolean, mode?: string, extra?: { stickerPick?: number, observedText?: string, replyId?: unknown, messageId?: unknown }) => void
   forwardBody: (r: { lines: string[], images: unknown[], stickers: unknown[] }) => string
   getConfig: () => Record<string, unknown>
   groupBuf: Map<string, GroupContextEntry[]>

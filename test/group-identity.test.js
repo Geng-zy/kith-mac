@@ -4,8 +4,9 @@ import { pickAutoReply, sameNameNote } from '../src/chat/group-policy.js'
 
 const msg = (uid, mid, direct = false, nick = '小明') => ({ uid, mid, direct, nick })
 
-test('只有一个人说话且 @ 了她：自动引用并 @', () => {
-  assert.deepEqual(pickAutoReply([msg('1', 'a'), msg('1', 'b', true)]), { mid: 'b', uid: '1' })
+test('只有一个人说话且 @ 了她：紧邻最新一条只引用不机械叠加 @；非最新一条保留引用与 @', () => {
+  assert.deepEqual(pickAutoReply([msg('1', 'a'), msg('1', 'b', true)]), { mid: 'b', uid: '1', mention: false })
+  assert.deepEqual(pickAutoReply([msg('1', 'a', true), msg('1', 'b', false)]), { mid: 'a', uid: '1', mention: true })
 })
 
 test('多人说话时不自动 @，哪怕只有一个人 @ 了她（#160 情况 2）', () => {

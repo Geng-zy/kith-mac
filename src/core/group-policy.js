@@ -121,14 +121,17 @@ export function decideGroupReply(p) {
 }
 
 /**
- * 这一批要自动引用并 @ 谁。只有一个人在说话时才自动：多人时她回的可能是别人的话，
+ * 这一批要自动引用（以及是否需要同时 @）谁。只有一个人在说话时才自动：多人时她回的可能是别人的话，
  * 自动 @ 会把话安到错的人头上（#160）；想回某一条她自己会用编号引用。
+ * 仅一人发言且目标消息紧邻最新一条（无他人插话且无歧义）时，不再机械强制同时叠加「引用 + @」双锚定（mention=false）。
  * @param {Array<{ uid?: unknown, direct?: boolean, mid?: unknown }>} fresh
  */
 export function pickAutoReply(fresh) {
   if (new Set(fresh.map((x) => x.uid)).size !== 1) return null
   const target = fresh.filter((x) => x.direct).at(-1)
-  return target ? { mid: target.mid, uid: target.uid } : null
+  if (!target) return null
+  const isLatest = target === fresh.at(-1)
+  return { mid: target.mid, uid: target.uid, mention: !isLatest }
 }
 
 /** 接话时给她的提示：告诉她已经连着说了几次没人理，让她自己判断要不要停。 @param {number} [run] */

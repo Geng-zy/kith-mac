@@ -9,17 +9,19 @@ import { normalize } from '../src/core/config.js'
 
 const ON = { stickers: { enabled: true, react: true, reactChance: 1, reactMaxPerHour: 10 } }
 
-function setup(t, patch = {}, { failure = false } = {}) {
+function setup(t, patch = {}, { failure = false, reactPause } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kith-react-'))
   const old = process.env.KITH_DATA_DIR
   process.env.KITH_DATA_DIR = dir
   const calls = []
   const logs = []
+  const delays = []
   const cfg = normalize({ enabled: true, dryRun: false, workspaceDir: dir, ...patch })
   const hub = createHub({
     dsh: {},
     getConfig: () => cfg,
     log: Object.fromEntries(['info', 'warn', 'debug', 'error'].map((k) => [k, (...v) => logs.push(v.join(' '))])),
+    reactPause: reactPause || (async (ms) => { delays.push(ms) }),
     onebot: {
       async call(action, params) {
         calls.push({ action, params })
@@ -34,7 +36,7 @@ function setup(t, patch = {}, { failure = false } = {}) {
     else process.env.KITH_DATA_DIR = old
     rmSync(dir, { recursive: true, force: true })
   })
-  return { hub, cfg, logs, reacts: () => calls.filter((c) => c.action === 'set_msg_emoji_like') }
+  return { hub, cfg, logs, delays, reacts: () => calls.filter((c) => c.action === 'set_msg_emoji_like') }
 }
 
 const msg = { chatId: 'private:1', messageId: '1001' }
@@ -111,16 +113,17 @@ test('网关出错不影响主流程', async (t) => {
 // 心智核心在时：想不想贴、贴哪种由她（下面用假的 reactWish 看中枢是不是照她的意思办）
 function withMind(t, wish) {
   const s = setup(t, ON)
-  const said = [], calls = []
+  const said = [], calls = [], delays = []
   const hub = createHub({
     dsh: {},
     getConfig: () => s.cfg,
     log: { info() {}, warn() {}, debug() {}, error() {} },
+    reactPause: async (ms) => { delays.push(ms) },
     onebot: { async call(action, params) { calls.push({ action, params }); return {} } },
     mind: { reactWish: () => wish, said: (o) => { said.push(o); return true } },
   })
   t.after(() => hub.dispose())
-  return { hub, said, reacts: () => calls.filter((c) => c.action === 'set_msg_emoji_like') }
+  return { hub, said, delays, reacts: () => calls.filter((c) => c.action === 'set_msg_emoji_like') }
 }
 
 test('心智核心：她不想贴（睡着 / 讨厌 / 生 ta 气）就不贴', async (t) => {
@@ -129,12 +132,104 @@ test('心智核心：她不想贴（睡着 / 讨厌 / 生 ta 气）就不贴', a
   assert.equal(s.reacts().length, 0)
 })
 
-test('心智核心：贴她挑的那种，并记进她做过的事', async (t) => {
+test('心智核心：贴她挑的那种，并记进她做过的事（附带 1200–3500ms 拟人阅读停顿）', async (t) => {
   const s = withMind(t, { scale: 1, pool: ['爱心'], why: '心情不错' })
   await s.hub.maybeReact({ ...msg, userId: '2', nickname: '小明', text: '今天好累' })
+  assert.equal(s.delays.length, 1)
+  assert.ok(s.delays[0] >= 1200 && s.delays[0] <= 3500, `reading delay=${s.delays[0]}`)
   assert.equal(s.reacts().length, 1)
   assert.equal(s.reacts()[0].params.emoji_id, '66')
   assert.equal(s.said.length, 1)
   assert.match(s.said[0].message, /给小明刚才那条消息贴了个「爱心」/)
   assert.equal(s.said[0].kind, 'reaction')
+})
+
+test('语境感知：负面/抱怨屏蔽微笑、玫瑰、呲牙、调皮，求助/严肃问题直接不贴', async (t) => {
+  // 1) 即使心智给了违和笑脸池，负面抱怨时也全部过滤且宁可不贴
+  const sBad = withMind(t, { scale: 1, pool: ['微笑', '玫瑰', '呲牙', '调皮'], why: '开心' })
+  await sBad.hub.maybeReact({ ...msg, userId: '2', text: '今天又加班被老板骂了，烦死了' })
+  assert.equal(sBad.reacts().length, 0, '负面抱怨绝不能贴微笑/玫瑰/呲牙/调皮')
+
+  // 2) 无心智时，抱怨消息只允许安抚/共情表情，不贴笑脸
+  const sComplain = setup(t, ON)
+  await sComplain.hub.maybeReact({ ...msg, userId: '2', text: '今天又被坑了，好烦死' })
+  assert.equal(sComplain.reacts().length, 1)
+  assert.ok(!['14', '63', '13', '12'].includes(String(sComplain.reacts()[0].params.emoji_id)), '不得贴微笑(14)/玫瑰(63)/呲牙(13)/调皮(12)')
+
+  // 3) 求助 / 报错 / 严肃提问 / 重大负面：气氛不合适，直接不贴
+  const sHelp = setup(t, ON)
+  for (const text of ['服务报错崩溃了怎么办，急', '帮我看看这个 bug 怎么修', '为什么我的接口一直超时？', '家里有人生病住院了']) {
+    await sHelp.hub.maybeReact({ ...msg, messageId: String(Math.random()), userId: '2', text })
+  }
+  assert.equal(sHelp.reacts().length, 0, '求助/报错/严肃问题/重大负面不应贴表情')
+})
+
+test('门禁顺序：睡着/拒答/群聊不回时绝不触发 maybeReact', async () => {
+  const { createOnMessageHandler } = await import('../src/chat/on-message.js')
+  const reacted = []
+  const makeHandler = ({ groupReply = true, mindAllow = true } = {}) => createOnMessageHandler({
+    LEGACY_PLATFORM: 'qq',
+    addGroupImages: async () => {},
+    animatedNote: () => '',
+    bump: () => {},
+    canSeeFor: async () => true,
+    channelOf: () => ({ forward: async () => ({ lines: [], images: [], stickers: [] }) }),
+    checkAllowed: () => ({ allowed: true }),
+    decideGroupReply: () => ({ reply: groupReply, mode: groupReply ? 'must' : 'none', reason: groupReply ? 'ok' : '不回' }),
+    enqueue: () => {},
+    forwardBody: () => '',
+    getConfig: () => ({ enabled: true, botQQ: '999', ownerQQ: '1', group: {}, voice: {}, stickers: { collect: false } }),
+    groupBuf: new Map(),
+    groupEngaged: new Map(),
+    groupEngagedRun: new Map(),
+    groupInterjects: new Map(),
+    groupKey: (id) => id,
+    groupMusts: new Map(),
+    groupSaid: new Map(),
+    imagesOf: async () => [],
+    indentBody: (s) => s,
+    inlineLabel: (s) => s,
+    isMuted: () => false,
+    isOwner: () => false,
+    log: { info() {}, warn() {}, debug() {} },
+    logChat: () => {},
+    maybeReact: (m) => { reacted.push(m.messageId) },
+    mood: () => ({ chatty: 1 }),
+    normChat: (id) => id,
+    ownerAuthorizationRevision: () => '',
+    parseChat: () => ({ platform: 'qq' }),
+    pending: new Map(),
+    policyFor: () => ({ activeWindowSec: 300, interests: [], wakeWords: [] }),
+    privateSources: new Map(),
+    quoteImages: async () => [],
+    quoteInline: () => '',
+    quotedInfo: async () => null,
+    random: () => 0.5,
+    recentFiles: new Map(),
+    recentMedia: { remember: () => {} },
+    repliedToBot: async () => false,
+    sendSegments: async () => {},
+    senderLabel: () => '群友',
+    sentIds: new Set(),
+    sleep: async () => {},
+    stickerStash: { remember: () => 0 },
+    stickers: { collect: async () => ({ ok: false }) },
+    titleFilter: { shouldIgnore: async () => false },
+    lastPrivateAt: new Map(),
+    topicRelevance: () => 0,
+    transcribe: async () => '',
+    wantsVoice: () => false,
+    getMind: () => ({ gate: () => ({ reply: mindAllow, reason: mindAllow ? '' : '睡着了' }) }),
+    getSelfId: () => '999',
+    setSelfId: () => {},
+    setLastChat: () => {},
+    setLastOwner: () => {},
+    isDisposed: () => false,
+  })
+
+  const baseMsg = { chatId: 'group:100', kind: 'group', groupId: '100', userId: '2', nickname: '小甲', text: '哈哈哈', wakeText: '哈哈哈', images: [], stickers: [], records: [], files: [] }
+  await makeHandler({ groupReply: false, mindAllow: true })({ ...baseMsg, messageId: 'm-group-block' })
+  await makeHandler({ groupReply: true, mindAllow: false })({ ...baseMsg, messageId: 'm-mind-sleep' })
+  await makeHandler({ groupReply: true, mindAllow: true })({ ...baseMsg, messageId: 'm-pass' })
+  assert.deepEqual(reacted, ['m-pass'], '仅在群聊与心智门禁全部通过后才触发贴表情')
 })

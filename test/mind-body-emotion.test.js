@@ -451,6 +451,21 @@ test('睡眠自然释怀：sleepSoften 默认 0.45 柔化负面情绪，睡饱�
   t.after(() => m4.close())
   m4.emotion.afterSleep({ hours: 0, quality: 0, wokenUp: false })
   assert.ok(!m4.emotion.state().active.some((e) => e.name === '安心'), '0 小时且无有效睡眠质量时不得误生成安心')
+
+  const { m: m5 } = mind()
+  t.after(() => m5.close())
+  m5.emotion.afterSleep({ hours: 1, quality: 0, wokenUp: false })
+  assert.ok(!m5.emotion.state().active.some((e) => e.name === '安心'), '短睡 1 小时且质量分为 0 时不得误生成安心')
+
+  const { m: m6 } = mind()
+  t.after(() => m6.close())
+  m6.emotion.afterSleep({ hours: 6, quality: 0, wokenUp: false })
+  assert.ok(!m6.emotion.state().active.some((e) => e.name === '安心'), '未满 6.5 小时且未提供有效质量分时不得靠 hours/8 误判为睡饱')
+
+  const { m: m7 } = mind()
+  t.after(() => m7.close())
+  m7.emotion.afterSleep({ hours: 5, quality: 0.85, wokenUp: false })
+  assert.ok(m7.emotion.state().active.some((e) => e.name === '安心'), '显式有效质量分 >= 0.75 且自然醒时生成安心')
 })
 
 test('身体情绪联动：高饥饿与高困意温和注入「饿 / 困」，且节流去重不每分钟刷屏', async (t) => {

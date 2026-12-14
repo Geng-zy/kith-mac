@@ -294,8 +294,8 @@ export function createStickerStore({ dsh, getConfig, log, qq = null, downloadSeg
     library: loadLibrary,
     /** @param {unknown} q */
     match: (q) => matchSticker(loadLibrary().items, q),
-    /** @param {unknown} t */
-    pickForReply: (t) => pickForReply(loadLibrary().items, t),
+    /** @param {unknown} t @param {{ mood?: string, emotion?: string, emotions?: string[] }} [opts] */
+    pickForReply: (t, opts) => pickForReply(loadLibrary().items, t, opts),
   }
 }
 

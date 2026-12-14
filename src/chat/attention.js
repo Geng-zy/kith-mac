@@ -1,5 +1,5 @@
 /**
- * @typedef {{ chat: { chatId: string, kind: string }, texts: string[], images: Array<Record<string, unknown>>, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, senders: Set<string>, wantVoice: boolean, timer: ReturnType<typeof setTimeout> | null, firstAt: number, mode: string, count: number, waiting?: boolean, stickerPick?: number, mustReply?: boolean, nonOwnerCall?: boolean, query?: string, speakers?: string[], contextEntryIds?: string[], autoReply?: unknown, retryContent?: Array<Record<string, unknown>>, retryQuery?: string, retryObservations?: Array<{ speaker: string, text: string, replyId?: unknown }>, retrySpeakers?: string[], retryContextEntryIds?: string[], retryRefs?: Record<string, unknown> }} PendingBatch
+ * @typedef {{ chat: { chatId: string, kind: string }, texts: string[], privateMessages?: Array<{ text: string, mid?: string }>, images: Array<Record<string, unknown>>, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, senders: Set<string>, wantVoice: boolean, timer: ReturnType<typeof setTimeout> | null, firstAt: number, mode: string, count: number, waiting?: boolean, stickerPick?: number, mustReply?: boolean, nonOwnerCall?: boolean, query?: string, speakers?: string[], contextEntryIds?: string[], autoReply?: unknown, retryContent?: Array<Record<string, unknown>>, retryQuery?: string, retryObservations?: Array<{ speaker: string, text: string, replyId?: unknown }>, retrySpeakers?: string[], retryContextEntryIds?: string[], retryRefs?: Record<string, unknown> }} PendingBatch
  * @typedef {{ allowed: number, blocked: number, lastAt: number, days?: Record<string, { allowed: number, blocked: number }> }} SecretaryRow
  * @param {{
  *   MAX_MESSAGE_IMAGES: number,
@@ -24,6 +24,7 @@
  *   groupPrompt: (chat: { chatId: string, kind: string }, mode: string, images: Array<Record<string, unknown>>, refOffset?: number, opts?: { mustReply?: boolean }) => Promise<{ text: string, query: string, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, speakers: string[], contextEntryIds?: string[], autoReply?: unknown, images: Array<Record<string, unknown>> }>,
  *   groupRefs: Map<string, Record<string, unknown>>,
  *   isBusy: (chatId: string) => boolean,
+ *   interruptDelivery?: (chatId: string) => boolean,
  *   isDisposed: () => boolean,
  *   isOwner: (cfg: Record<string, unknown>, uid: string, chatId: string) => boolean,
  *   isSessionBackoff: (err: unknown) => boolean,
@@ -42,19 +43,27 @@
  *   writeJson: (file: string, data: unknown) => void,
  * }} deps
  */
-export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked, attentionPriority, attentionQueue, attentionRetryTimers, bump, busy, defaultModel, dsh, flushing, getConfig, getMind, groupBuf, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupPrompt, groupRefs, isBusy, isDisposed, isOwner, isSessionBackoff, lastSpeaker, log, pending, pushToSession, release, running, secretaryLogs, secretaryStats, secretaryStatsFile, stickerStash, targetModel, turnEpochs, writeJson }) {
+export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked, attentionPriority, attentionQueue, attentionRetryTimers, bump, busy, defaultModel, dsh, flushing, getConfig, getMind, groupBuf, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupPrompt, groupRefs, isBusy, interruptDelivery, isDisposed, isOwner, isSessionBackoff, lastSpeaker, log, pending, pushToSession, release, running, secretaryLogs, secretaryStats, secretaryStatsFile, stickerStash, targetModel, turnEpochs, writeJson }) {
   /** @param {unknown} err */
   const errMsg = (err) => (err instanceof Error ? err.message : String(err))
-  /** @param {{ chatId: string, kind: string }} chat @param {Array<{ type: string, text?: string } & Record<string, unknown>>} content @param {string | undefined} senderId @param {boolean} wantVoice @param {string} [mode] @param {{ stickerPick?: number, observedText?: string, replyId?: unknown }} [extra] */
+  /** @param {{ chatId: string, kind: string }} chat @param {Array<{ type: string, text?: string } & Record<string, unknown>>} content @param {string | undefined} senderId @param {boolean} wantVoice @param {string} [mode] @param {{ stickerPick?: number, observedText?: string, replyId?: unknown, messageId?: unknown }} [extra] */
   function enqueue(chat, content, senderId, wantVoice, mode = 'must', extra = {}) {
     const m = getConfig().merge
-    const p = pending.get(chat.chatId) || { chat, texts: [], images: [], observations: [], senders: new Set(), wantVoice: false, timer: null, firstAt: Date.now(), mode, count: 0 }
+    const p = pending.get(chat.chatId) || { chat, texts: [], privateMessages: [], images: [], observations: [], senders: new Set(), wantVoice: false, timer: null, firstAt: Date.now(), mode, count: 0 }
     p.chat = chat
     p.count++
     if ((RANK[mode] || 3) > (RANK[p.mode] || 3)) p.mode = mode
+    const mid = extra.messageId && String(extra.messageId) !== '0' ? String(extra.messageId) : ''
+    let midAttached = false
     for (const c of content) {
-      if (c.type === 'text' && typeof c.text === 'string') p.texts.push(c.text)
-      else if (c.type === 'image' && p.images.length < MAX_MESSAGE_IMAGES) p.images.push(c)
+      if (c.type === 'text' && typeof c.text === 'string') {
+        p.texts.push(c.text)
+        if (chat.kind === 'private') {
+          p.privateMessages ??= []
+          p.privateMessages.push({ text: c.text, ...(!midAttached && mid ? { mid } : {}) })
+          midAttached = true
+        }
+      } else if (c.type === 'image' && p.images.length < MAX_MESSAGE_IMAGES) p.images.push(c)
     }
     if (extra.stickerPick) p.stickerPick = (p.stickerPick || 0) + extra.stickerPick
     if (chat.kind === 'private' && senderId && extra.observedText) p.observations.push({ speaker: senderId, text: extra.observedText, replyId: extra.replyId })
@@ -63,6 +72,10 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     if (mode === 'must' && chat.kind === 'group' && senderId && !isOwner(getConfig(), senderId, chat.chatId)) p.nonOwnerCall = true
     p.wantVoice = p.wantVoice || wantVoice
     pending.set(chat.chatId, p)
+    // 私聊多气泡投递期（turn/end 已清 running，但仍在发旧气泡）：立刻优雅中止尚未发出的旧气泡，不等合批结束或 35 秒重试
+    if (chat.kind === 'private' && isBusy(chat.chatId) && !running.has(chat.chatId)) {
+      interruptDelivery?.(chat.chatId)
+    }
     if (p.timer) clearTimeout(p.timer)
     if (!m.enabled) return flush(chat.chatId)
     // 群里大家一来一回说得慢，多等一会儿把一段话攒齐
@@ -74,9 +87,15 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     p.timer.unref?.()
   }
 
-  /** @param {string} chatId @param {number} [delay] */
-  function scheduleAttentionRetry(chatId, delay = 30_000) {
-    if (isDisposed() || attentionRetryTimers.has(chatId)) return
+  /** @param {string} chatId @param {number} [delay] @param {{ reset?: boolean }} [opts] */
+  function scheduleAttentionRetry(chatId, delay = 30_000, { reset = false } = {}) {
+    if (isDisposed()) return
+    const existing = attentionRetryTimers.get(chatId)
+    if (existing) {
+      if (!reset) return
+      clearTimeout(existing)
+      attentionRetryTimers.delete(chatId)
+    }
     const timer = setTimeout(() => {
       attentionRetryTimers.delete(chatId)
       if (!isDisposed() && pending.get(chatId)?.waiting) flush(chatId).catch(() => {})
@@ -148,11 +167,49 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     if (p.timer) clearTimeout(p.timer)
     // 「她挑」的提示统一在这里补：私聊、群聊、插话三条路都要带上
     const hint = p.stickerPick ? '\n\n' + stickerStash.hint(p.stickerPick) : ''
+    /** 整理私聊消息文本并同步更新引用编号表（支持连发编号、steer 追加与无 mid 时清空旧表）。
+     * @param {PendingBatch} batch @param {{ mergeExistingRefs?: boolean }} [opts]
+     */
+    const formatPrivateBatch = (batch, { mergeExistingRefs = false } = {}) => {
+      /** @type {Array<{ text: string, mid?: string }>} */
+      const entries = batch.privateMessages || batch.texts.map((text) => ({ text, mid: undefined }))
+      const withMid = entries.filter((e) => Boolean(e.mid))
+      const gkey = groupKey(chatId)
+      const prevRefs = mergeExistingRefs ? { ...groupRefs.get(gkey) } : {}
+      /** @type {Record<string, { mid: string, mention: boolean }>} */
+      const refs = /** @type {Record<string, { mid: string, mention: boolean }>} */ (prevRefs)
+      let refIndex = mergeExistingRefs
+        ? Math.max(0, ...Object.keys(refs).map(Number).filter((n) => Number.isFinite(n) && n < 1000))
+        : 0
+      let joined = batch.texts.join('\n')
+      if (withMid.length > 0) {
+        if (batch.count > 1) {
+          const numbered = entries.map((e) => {
+            if (!e.mid) return e.text
+            refIndex++
+            refs[refIndex] = { mid: e.mid, mention: false }
+            refs[e.mid] = { mid: e.mid, mention: false }
+            return `[${refIndex}] ${e.text}`
+          })
+          joined = numbered.join('\n') + '\n（对方连发了多条消息，若要专门针对前面某条回复，可在句首写 <reply:编号>）'
+        } else {
+          const onlyMid = withMid[0].mid
+          if (onlyMid) {
+            refIndex++
+            refs[refIndex] = { mid: onlyMid, mention: false }
+            refs[onlyMid] = { mid: onlyMid, mention: false }
+          }
+        }
+      }
+      groupRefs.set(gkey, refs)
+      return joined
+    }
     // 私聊：她这一轮还在跑（想 / 调工具），新消息直接 steer 进当前这一轮，像在 DSH 界面里插话一样（#7）
     if (isBusy(chatId) && p.chat.kind === 'private' && running.has(chatId) && !turnEpochs.get(chatId)?.st?.rewriting) {
       pending.delete(chatId)
       if (p.count > 1) log.info(`${chatId}：合并了 ${p.count} 条消息一起插给她`)
-      const content = [{ type: 'text', text: p.texts.join('\n') + hint }, ...p.images]
+      const steeredText = formatPrivateBatch(p, { mergeExistingRefs: true })
+      const content = [{ type: 'text', text: steeredText + hint }, ...p.images]
       const query = p.observations.map((x) => x.text).join('\n')
       const [first, ...rest] = [...p.senders]
       try {
@@ -164,9 +221,13 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
       }
       return
     }
-    // 她还在回上一段：先攒着，回完了再交（release 会叫 flush）
+    // 她还在回上一段：私聊若处于多气泡投递窗口，优雅中止剩余旧气泡并让 release 立刻接力 flush；其余先攒着等 release
     if (isBusy(chatId)) {
       p.waiting = true
+      if (p.chat.kind === 'private' && !running.has(chatId) && interruptDelivery?.(chatId)) {
+        scheduleAttentionRetry(chatId, 5_000, { reset: true })
+        return
+      }
       scheduleAttentionRetry(chatId, 35_000)
       return
     }
@@ -217,7 +278,8 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
       p.contextEntryIds = [...new Set([...(p.retryContextEntryIds || []), ...(gp.contextEntryIds || [])])]
       p.autoReply = gp.autoReply
     } else {
-      content = [{ type: 'text', text: p.texts.join('\n') + hint }, ...p.images]
+      const joined = formatPrivateBatch(p)
+      content = [{ type: 'text', text: joined + hint }, ...p.images]
     }
     busy.set(chatId, Date.now())
     flushing.delete(chatId) // 后续消息由 isBusy/steer 处理，不再占用准备阶段的互斥
@@ -258,7 +320,10 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     if (next) {
       if (next.timer) clearTimeout(next.timer)
       p.texts.push(...next.texts)
-      if (p.chat.kind === 'private') p.observations.push(...next.observations)
+      if (p.chat.kind === 'private') {
+        p.privateMessages = [...(p.privateMessages || []), ...(next.privateMessages || [])]
+        p.observations.push(...next.observations)
+      }
       p.images = [...p.images, ...next.images]
       for (const sender of next.senders) p.senders.add(sender)
       p.count += next.count

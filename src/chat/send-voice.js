@@ -20,12 +20,23 @@ import { FILE_TIMEOUT_MS } from './file-policy.js'
  *   log: { warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
  *   failStore: import('node:async_hooks').AsyncLocalStorage<string[]>,
  *   definiteFailure: (chatId: string, err: unknown) => boolean,
+ *   pause?: (ms: number, signal?: AbortSignal) => Promise<void>,
+ *   random?: () => number,
  * }} deps
  */
 export function createVoiceSender({
   cleanOutboundText, cleaningFor, channelOf, getConfig, audienceRevision, outputScope,
-  mind, tts, sendText, sendSegments, log, failStore, definiteFailure,
+  mind, tts, sendText, sendSegments, log, failStore, definiteFailure, pause, random,
 }) {
+  const wait = typeof pause === 'function' ? pause : (/** @type {number} */ ms, /** @type {AbortSignal | undefined} */ signal) => {
+    if (signal?.aborted) return Promise.resolve()
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(undefined) }
+      const timer = setTimeout(done, ms)
+      signal?.addEventListener('abort', done, { once: true })
+    })
+  }
+  const rand = typeof random === 'function' ? random : Math.random
   /** @param {unknown} err */
   const errMsg = (err) => (err instanceof Error ? err.message : String(err))
   /** @param {string} chatId @param {string} text @param {unknown} [replyId] @param {unknown} [userId] @param {{ isCurrent?: () => boolean } & Record<string, unknown>} [opts] */
@@ -65,6 +76,11 @@ export function createVoiceSender({
       if (r || getConfig().dryRun || !getConfig().enabled) {
         if (extras && getConfig().voice.emojiSeparate !== false) {
           try {
+            if (!getConfig().dryRun && getConfig().enabled && !opts.simulate) {
+              const r0 = Math.min(1, Math.max(0, Number(rand()) || 0))
+              await wait(Math.round(350 + r0 * 450), /** @type {AbortSignal | undefined} */ (opts.signal))
+              if (!isCurrent()) return true
+            }
             const sent = await sendText(chatId, extras, undefined, undefined, undefined, { ...opts, quiet: true })
             log.debug(sent ? `语音后面补发了一条表情：${chatId}` : '表情没补发出去（不影响语音条）')
           } catch (error) {

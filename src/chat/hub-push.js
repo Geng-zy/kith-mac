@@ -69,7 +69,7 @@ export function createPushToSession(deps) {
    * @param {DynamicRecord & { chatId: string, kind: string, nickname?: string }} chat
    * @param {{ type: string, text?: string }[]} content
    * @param {unknown} senderId
-   * @param {DynamicRecord & { assertAuthorized?: () => void, confirmDelivery?: boolean, steer?: boolean, queryText?: string, internal?: boolean, extraSenders?: unknown[], mindDirect?: boolean, observations?: { replyId?: string }[], speakers?: unknown[], mustReply?: boolean, wantVoice?: boolean, autoReply?: unknown, contextEntryIds?: unknown[] }} [opts]
+   * @param {DynamicRecord & { assertAuthorized?: () => void, confirmDelivery?: boolean, steer?: boolean, queryText?: string, internal?: boolean, extraSenders?: unknown[], mindDirect?: boolean, observations?: { replyId?: string }[], speakers?: unknown[], mustReply?: boolean, wantVoice?: boolean, autoReply?: unknown, replyId?: unknown, contextEntryIds?: unknown[] }} [opts]
    */
   return async function pushToSession(chat, content, senderId, opts = {}) {
     const mind = getMind()
@@ -163,7 +163,9 @@ export function createPushToSession(deps) {
     else if (!opts.steer || quoteId) st.quoteId = quoteId
     st.speakers = (opts.speakers || (senderId ? [String(senderId), ...(opts.extraSenders || []).map(String)] : [])).map(String)
     if (opts.wantVoice) st.wantVoice = true
-    if (!opts.steer) st.autoReply = opts.autoReply || null
+    if (!opts.steer) {
+      st.autoReply = opts.autoReply || (opts.replyId && String(opts.replyId) !== '0' ? { mid: String(opts.replyId), mention: false } : null)
+    }
     content = /** @type {{ type: string, text?: string }[]} */ (await seedHistoryOnce(sessionId, chat, content, userText))
     const admitted = await admit(content)
     for (const block of admitted.filter((c) => c.type === 'text')) {

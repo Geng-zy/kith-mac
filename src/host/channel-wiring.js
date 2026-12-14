@@ -187,7 +187,7 @@ export function createMediaProxies(use) {
     match: (/** @type {unknown} */ q) => /** @type {import('../chat/send-sticker.js').StickerSendItem | null} */ (use('stickers')?.match?.(q) ?? null),
     segmentFor: (/** @type {import('../chat/send-sticker.js').StickerSendItem} */ it) => /** @type {{ type: string, data: Record<string, unknown> } | null} */ (use('stickers')?.segmentFor?.(it) ?? null),
     markUsed: (/** @type {string} */ md5) => { use('stickers')?.markUsed?.(md5) },
-    pickForReply: (/** @type {string} */ t) => /** @type {{ id: string, md5: string, text?: string } | null} */ (use('stickers')?.pickForReply?.(t) ?? null),
+    pickForReply: (/** @type {string} */ t, /** @type {Record<string, unknown> | undefined} */ opts) => /** @type {{ id: string, md5: string, text?: string } | null} */ (use('stickers')?.pickForReply?.(t, opts) ?? null),
     collect: async (/** @type {unknown} */ s, /** @type {string} */ chatId) => /** @type {{ ok: boolean, reason?: string }} */ (
       use('stickers')?.collect ? await use('stickers')?.collect(s, chatId) : { ok: false, reason: '表情包模块关着' }
     ),

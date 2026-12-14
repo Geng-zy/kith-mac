@@ -199,9 +199,10 @@ export function createEmotion(deps) {
    */
   function afterSleep(opts) {
     const baseK = clamp(Number(E('sleepSoften')) || 0, 0, 0.95)
-    const hasQuality = Boolean(opts && (Number(opts.quality) > 0 || Number(opts.hours) > 0))
+    const hasExplicitQuality = Boolean(opts && Number.isFinite(opts.quality) && Number(opts.quality) > 0)
+    const hasQuality = Boolean(opts && (hasExplicitQuality || Number(opts.hours) > 0))
     const q = hasQuality
-      ? (Number.isFinite(opts?.quality) && Number(opts?.quality) > 0 ? clamp(opts?.quality, 0, 1) : clamp((Number(opts?.hours) || 0) / 8, 0, 1))
+      ? (hasExplicitQuality ? clamp(opts?.quality, 0, 1) : clamp((Number(opts?.hours) || 0) / 8, 0, 1))
       : 1
     const negSoften = hasQuality ? clamp(baseK * (0.5 + 0.5 * q), 0, 0.9) : baseK
     const s = load()
@@ -221,7 +222,7 @@ export function createEmotion(deps) {
       return (e.valence ?? def?.v ?? 0) < -0.2 && e.i0 >= 0.45
     })
     save(s)
-    const wellRested = Boolean(opts && opts.wokenUp === false && ((hasQuality && q >= 0.75) || (Number(opts.hours) || 0) >= 6.5))
+    const wellRested = Boolean(opts && opts.wokenUp === false && ((hasExplicitQuality && q >= 0.75) || (Number(opts.hours) || 0) >= 6.5))
     if (wellRested && !hasStrongNegative) {
       feel([{ name: '安心', intensity: 0.28, why: '睡了个好觉', importance: 0.25 }], { source: 'body' })
     }

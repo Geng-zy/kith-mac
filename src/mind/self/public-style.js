@@ -208,7 +208,11 @@ export function publicPersonaStyle(card, self = {}) {
     if (!line) continue
     const heading = line.match(/^【([^】]+)】$/u)?.[1] || line.match(/^#{1,3}\s+(.+)$/u)?.[1]
     if (heading) {
-      // fail-closed：只有明确识别的公开章节才收集，未知标题（如自定义私密章节/示例）一律跳过
+      // fail-closed：先校验章节标题本身是否含私密/敏感/私密人名，再匹配公开章节
+      if (privateExact.has(heading.trim()) || isPrivateOrUnsafe(heading, privateSubstrings)) {
+        section = 'skip'
+        continue
+      }
       const hit = SECTION_MAP.find(([re]) => re.test(heading))
       section = hit ? hit[1] : 'skip'
       continue

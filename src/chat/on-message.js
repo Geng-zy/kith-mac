@@ -168,7 +168,6 @@ export function createOnMessageHandler(d) {
 
     if (fromOwner && /^\s*[/／]/.test(msg.text) && await gate.handleOwnerCommand(msg, ownerRevision)) return
     if (!await gate.checkPreReplyGates(msg, { cfg, mind })) return
-    void maybeReact(msg)
     if (isDisposed()) return
 
     let mode = 'must'
@@ -189,6 +188,8 @@ export function createOnMessageHandler(d) {
     const voiceText = voicePromise ? await voicePromise : msg.records.length ? '[发来一条语音]' : ''
     if (isDisposed()) return
     if (voiceText) text = (text ? text + ' ' : '') + voiceText
+    // 门禁、群聊/心智判断以及语音转写/转发文本展开完成后再异步贴表情，确保语音与转发消息也做语境判断
+    void maybeReact(text === msg.text ? msg : { ...msg, text })
     const quoted = msg.kind === 'private' && msg.replyId ? await quotedInfo(msg.replyId, msg) : null
     if (isDisposed()) return
     /** @type {Array<{ type: string, text?: string } & Record<string, unknown>>} */
@@ -213,6 +214,6 @@ export function createOnMessageHandler(d) {
     onActivity?.({ kind: 'in', chatId: msg.chatId, userId: msg.userId, nickname: msg.nickname, text, direct: msg.kind === 'private' || msg.mentioned || mode === 'must', owner: isOwner(cfg, msg.userId, msg.chatId) })
 
     const observedText = [msg.text, voiceText].filter(Boolean).join(' ')
-    enqueue({ chatId: msg.chatId, kind: msg.kind, userId: msg.userId, groupId: msg.groupId, nickname: msg.nickname }, content, msg.userId, wantsVoice(msg.text), mode, { stickerPick, observedText, replyId: msg.replyId })
+    enqueue({ chatId: msg.chatId, kind: msg.kind, userId: msg.userId, groupId: msg.groupId, nickname: msg.nickname }, content, msg.userId, wantsVoice(msg.text), mode, { stickerPick, observedText, replyId: msg.replyId, messageId: msg.messageId })
   }
 }

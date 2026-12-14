@@ -92,6 +92,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
  *   isMuted?: (chatId: string) => boolean,
  *   dislikes?: (uid: string, chatId: string) => boolean,
  *   random?: () => number,
+ *   reactPause?: (ms: number) => Promise<void>,
  *   moodEffects?: () => { sticker: number, voice: number, delay: number, chatty: number },
  *   localApi?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null,
  *   hooks?: HubHooks | null,
@@ -110,7 +111,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
 export function createHub(options) {
   const {
     dsh, getConfig, log, channels: initialChannels, onebot, outbox, stickers, tts, buildTools,
-    contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random,
+    contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random, reactPause,
     moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir,
   } = options
 
@@ -126,7 +127,10 @@ export function createHub(options) {
   const channelOfNotify = /** @type {Parameters<typeof createNotifyEvents>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))
   const channelOfReact = /** @type {Parameters<typeof createReactSticker>[0]['channelOf']} */ (/** @type {unknown} */ (runtime.channelOf))
 
-  const maybeReact = createReactSticker({ getConfig, log, mind, mood, channelOf: channelOfReact, reactStamps: runtime.reactStamps })
+  const maybeReact = createReactSticker({
+    getConfig, log, mind, mood, channelOf: channelOfReact, reactStamps: runtime.reactStamps,
+    pause: reactPause || runtime.pause, random, isDisposed: runtime.isDisposed,
+  })
   const titleFilter = createTitleFilter({
     getConfig,
     onebot: {
@@ -290,7 +294,7 @@ export function createHub(options) {
     attentionPriority: (c, p) => attentionRanking?.priority(c, p) ?? 0,
     attentionQueue: runtime.attentionQueue, attentionRetryTimers: runtime.attentionRetryTimers, bump: runtime.bump, busy: runtime.busy,
     defaultModel, dsh, flushing: runtime.flushing, getConfig, getMind, groupBuf: runtime.groupBuf, groupEngagedRun: runtime.groupEngagedRun,
-    groupInterjects: runtime.groupInterjects, groupKey, groupMusts: runtime.groupMusts, groupPrompt, groupRefs: runtime.groupRefs, isBusy,
+    groupInterjects: runtime.groupInterjects, groupKey, groupMusts: runtime.groupMusts, groupPrompt, groupRefs: runtime.groupRefs, isBusy, interruptDelivery: runtime.interruptDelivery,
     isDisposed: runtime.isDisposed, isOwner, isSessionBackoff, lastSpeaker: runtime.lastSpeaker, log, pending: runtime.pending,
     pushToSession: (c, m, s, o) => pushToSession(c, /** @type {Parameters<typeof pushToSession>[1]} */ (m), s, o),
     release: runtime.release, running: runtime.running, secretaryLogs: runtime.secretaryLogs, secretaryStats: runtime.secretaryStats,

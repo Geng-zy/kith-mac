@@ -159,6 +159,7 @@ export function createHubDelivery({
     log,
     failStore: runtime.failStore,
     definiteFailure: runtime.definiteFailure,
+    pause: runtime.pause,
   })
 
   const sendVoiceFile = createVoiceFileSender({
@@ -253,6 +254,7 @@ export function createHubDelivery({
     silenceTurn: (/** @type {string} */ chatId) => silenceTurn(chatId),
     stickers,
     turnSendLocks: runtime.turnSendLocks,
+    deliverCancels: runtime.deliverCancels,
     workspaceDirOf,
     getMind,
     recordReply,

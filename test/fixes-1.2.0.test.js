@@ -91,15 +91,15 @@ test('聊天流水：群里和别人私聊可跨会话搜索，但看不到管�
   }
 })
 
-test('自动配表情：不随机的表情既不参与关键词匹配，也不参与随机兜底', (t) => {
+test('自动配表情：不随机的表情不参与匹配，未命中时不盲抽返回 null', (t) => {
   t.mock.method(Math, 'random', () => 0)
   const blocked = { md5: 'fictional-blocked', name: '特别的表情', tags: ['不随机', '开心'] }
   const allowed = { md5: 'fictional-allowed', name: '普通表情', tags: ['无语'] }
   const items = [blocked, allowed]
 
-  assert.equal(pickForReply(items, '今天很开心'), allowed)
+  assert.equal(pickForReply(items, '今天很开心'), null, '唯一带开心标签的表情标了不随机，未命中其它表情时返回 null')
   assert.equal(pickForReply(items, '有点无语'), allowed)
-  assert.equal(pickForReply(items, '天气不错'), allowed)
+  assert.equal(pickForReply(items, '天气不错'), null, '完全无关文本不得随机盲抽无关表情')
   assert.equal(matchSticker(items, '特别的表情'), blocked, '手动匹配仍然能找到不随机的表情')
 })
 

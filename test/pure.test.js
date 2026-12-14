@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseReply, stripMarkdown, bubbleDelay } from '../src/chat/reply.js'
+import { parseReply, stripMarkdown, bubbleDelay, compactGroupItems } from '../src/chat/reply.js'
 import { isFoodTopic, polishChatProse } from '../src/chat/reply-style.js'
 import { decideGroupReply, engagedHint, policyFor, inQuietHours, DEFAULT_GROUP_POLICY } from '../src/chat/group-policy.js'
 import { parseMessageEvent, isStickerSegment } from '../src/channels/qq/convert.js'
@@ -77,19 +77,86 @@ test('stripMarkdown 洗掉 Markdown', () => {
   assert.equal(stripMarkdown('**好耶** `x` \n# 标题\n- 列表'), '好耶 x\n标题\n列表')
 })
 
-test('bubbleDelay 按下一条长短停顿', () => {
-  assert.equal(bubbleDelay('嗯', () => 0), 560)
-  assert.ok(bubbleDelay('这是一句比较长的话，要打好一会儿才打得完呢', () => 0) > bubbleDelay('嗯', () => 0))
+test('bubbleDelay：微反应快连发、正常打字节奏与语音录音停顿', () => {
+  // 1–4 字微反应气泡：220–450ms 快连发
+  for (const short of ['？', '好', '嗯', '等会', '笑死', '收到啦！']) {
+    const lo = bubbleDelay(short, () => 0)
+    const hi = bubbleDelay(short, () => 1)
+    assert.ok(lo >= 220 && lo <= 450, `${short} min=${lo}`)
+    assert.ok(hi >= 220 && hi <= 450, `${short} max=${hi}`)
+    assert.ok(hi >= lo)
+  }
+  // 正常文本按长度增加停顿
+  assert.ok(bubbleDelay('这是一句比较长的话，要打好一会儿才打得完呢', () => 0) > bubbleDelay('笑死', () => 1))
   assert.ok(bubbleDelay('x'.repeat(500), () => 1) <= 4500 * 1.3)
+  // 语音气泡按待朗读长度估算录音停顿（1500–4500ms），不按空字符串 700ms 敷衍
+  const vShort = bubbleDelay({ kind: 'voice', value: '晚安啦' }, () => 0)
+  const vLong = bubbleDelay({ kind: 'voice', value: '晚安啦做个好梦明天记得按时吃早饭不要又睡懒觉啦' }, () => 0.5)
+  const vMax = bubbleDelay({ kind: 'voice', value: '话'.repeat(120) }, () => 1)
+  assert.ok(vShort >= 1500 && vShort <= 4500, `vShort=${vShort}`)
+  assert.ok(vLong > vShort && vLong <= 4500, `vLong=${vLong}`)
+  assert.ok(vMax >= 1500 && vMax <= 4500, `vMax=${vMax}`)
 })
 
-test('回复按行拆成多条气泡；列表、代码、长文不拆；最多 5 条', () => {
+test('回复按行/段落拆成多条气泡：解除 240 字拆分死锁，保留列表与代码块完整性，最多 5 条', () => {
   const NL = String.fromCharCode(10)
   assert.deepEqual(parseReply(['白米饭！必须是白米饭', '别的都能省 饭不能省'].join(NL)).items.map((x) => x.value), ['白米饭！必须是白米饭', '别的都能省 饭不能省'])
   assert.equal(parseReply(['1. 打开设置', '2. 点插件', '3. 保存'].join(NL)).items.length, 1)
   const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].join(NL)
   assert.equal(parseReply(seven).items.length, 5)
   assert.equal(parseReply(seven).items[4].value, ['e', 'f', 'g'].join(NL))
+
+  // 超过 240 字的非代码块长文本按自然段落/换行拆成多条气泡
+  const longParas = [
+    '第一段先说结论：' + '今天天气不错适合出门散步买点热乎的东西吃'.repeat(5),
+    '第二段补一句：' + '顺便把昨天落下的那件事也顺手收个尾免得明天赶'.repeat(5),
+    '第三段收尾：' + '晚上早点休息别再熬夜刷手机了'.repeat(4),
+  ].join('\n\n')
+  assert.ok(longParas.length > 240)
+  const parsedLong = parseReply(longParas)
+  assert.equal(parsedLong.items.length, 3, '超过 240 字的 3 个自然段应拆成 3 条气泡')
+
+  // 超过 240 字的有序/无序列表保持完整不拆碎
+  const longList = [1, 2, 3, 4].map((n) => `${n}. ` + '这是一条比较长的操作步骤说明请按顺序执行不要跳过'.repeat(3)).join(NL)
+  assert.ok(longList.length > 240)
+  assert.equal(parseReply(longList).items.length, 1, '长有序列表应保持整块完整')
+  const longUnorderedList = [1, 2, 3, 4].map((n) => `- 第${n}项：` + '这是一条比较长的无序清单项需要整块发给对方别拆散'.repeat(3)).join(NL)
+  assert.ok(longUnorderedList.length > 240)
+  assert.equal(parseReply(longUnorderedList).items.length, 1, '长无序 Markdown 列表应保持整块完整')
+
+  // 超过 240 字的代码块保持完整且标记 code=true
+  const longCode = '```js\n' + 'const line = "hello world";\n'.repeat(12) + '```'
+  assert.ok(longCode.length > 240)
+  const parsedCode = parseReply(longCode)
+  assert.equal(parsedCode.items.length, 1)
+  assert.equal(parsedCode.items[0].code, true)
+})
+
+test('compactGroupItems：群聊超过 3 条时合并相邻文本气泡并保留末尾表情/戳一戳', () => {
+  const items = [
+    { kind: 'text', value: '第一句', replyTo: '2' },
+    { kind: 'text', value: '第二句' },
+    { kind: 'text', value: '第三句' },
+    { kind: 'sticker', value: '开心' },
+  ]
+  const out = compactGroupItems(items, 3)
+  assert.equal(out.length, 3)
+  assert.deepEqual(out.map((i) => i.kind), ['text', 'text', 'sticker'])
+  assert.equal(out[0].replyTo, '2')
+  assert.equal(out[1].value, '第二句\n第三句')
+  assert.equal(out[2].value, '开心')
+
+  const withPoke = [
+    { kind: 'text', value: '一' },
+    { kind: 'text', value: '二' },
+    { kind: 'text', value: '三' },
+    { kind: 'sticker', value: '卖萌' },
+    { kind: 'poke', value: '' },
+  ]
+  const out2 = compactGroupItems(withPoke, 3)
+  assert.equal(out2.length, 3)
+  assert.deepEqual(out2.map((i) => i.kind), ['text', 'sticker', 'poke'])
+  assert.equal(out2[0].value, '一\n二\n三')
 })
 
 const base = (o) => ({

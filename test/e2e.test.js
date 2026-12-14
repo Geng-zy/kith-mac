@@ -229,7 +229,7 @@ test('主动联系只把 QQ 确认发出的消息记成等管理员回复', asyn
 test('人格与规则通过提示词变量注入', () => {
   assert.match(fake.variables.get('kith_persona')(), /大肥鱼/)
   assert.match(fake.variables.get('kith_persona')(), /鲸鱼/)
-  assert.match(fake.variables.get('kith_rules_social')(), /不能跑命令、不能读写电脑上的文件/)
+  assert.match(fake.variables.get('kith_rules_social')(), /不能跑命令、不能读写本机文件/)
   assert.match(fake.variables.get('kith_rules_private')(), /10000001/)
 })
 
@@ -240,7 +240,7 @@ test('管理员私聊「在吗」：建会话（完整权限 preset）、按 |||
   assert.deepEqual(msgs.slice(0, 2), ['在呢', '刚睡醒 嗯…'])
   const turn = fake.turns.at(-1)
   assert.equal(turn.preset, 'kith-private-long')
-  assert.match(turn.ctxText, /像手机聊天.*先接对方刚说的一个细节/)
+  assert.match(turn.ctxText, /按手机日常聊天语感回复.*直奔对方刚说的细节/)
   assert.ok(mock.sent('set_input_status').some((c) => c.params.user_id === Number(OWNER) && c.params.event_type === 1), '等回复时显示正在输入')
   assert.match(turn.userText, /^【私聊】xiaoming\(10000001\)：在吗/)
   const ws = fake.workspaces[0]
@@ -397,12 +397,12 @@ test('群聊：没叫她不回；@她必回（群聊 preset，只有管理员那
   await until(() => sentTo('group', '555').length >= 1)
   const turn = fake.turns.at(-1)
   assert.equal(turn.preset, 'kith-social')
-  assert.match(turn.ctxText, /像手机聊天.*先接对方刚说的一个细节/)
+  assert.match(turn.ctxText, /按手机日常聊天语感回复.*直奔对方刚说的细节/)
   assert.match(turn.userText, /@了你/)
   assert.match(turn.userText, /今天天气不错/, '带上了群里刚才的聊天')
   const reply = sentTo('group', '555').at(-1).params.message
   assert.equal(reply[0].type, 'reply', '回复引用了对方的消息')
-  assert.deepEqual(reply[1], { type: 'at', data: { qq: '777' } }, '回复真实 @ 对方')
+  assert.ok(!reply.some((seg) => seg.type === 'at'), '仅一人发言且紧邻最新一条时不机械叠加 @')
   const agent = fake.agents.get(turn.sessionId)
   assert.ok(!agent.tools.has('qq_send_qzone'), '群聊会话没有发空间这类管理员工具')
   assert.ok(agent.tools.has('qq_send_message'), '群聊会话有跨聊天发送工具，但 execute 里只放行「这一轮说话的全是管理员」')
@@ -429,7 +429,7 @@ test('群聊摸摸不复读饥饿，私聊也收掉套话，主动问饿不饿�
   }
   try {
     const group = await send(grp(groupId, '777', [{ type: 'at', data: { qq: BOT } }, ...text(comfort)]), '蹭蹭')
-    assert.match(group.ctxText, /身体感受自然影响语气/)
+    assert.match(group.ctxText, /不用主动报身体状态/)
     assert.doesNotMatch(group.ctxText, /有点饿|很饿/)
     const dm = await send(priv(OWNER, text('原有人物口吻回归')), '明天帮你看看。')
     assert.doesNotMatch(dm.ctxText, /有点饿|很饿/)
@@ -607,7 +607,7 @@ test('群聊一段一回：好几个人连着 @ 她，她看完整段只回一�
   const mine = fake.turns.slice(before).filter((t) => t.userText.includes('群聊'))
   assert.equal(mine.length, 1, '只交给她一次')
   for (const w of ['第一个人', '第二个人', '第三个人', '第四个人']) assert.ok(mine[0].userText.includes(w), w)
-  assert.match(mine[0].userText, /不要一条一条地挨个回/)
+  assert.match(mine[0].userText, /别逐条挨个回/)
   // 检索记忆用的只是大家说的话，不带提示词里的说明；也记下了这一段是谁在说
   const sid = api.hub.sessions()['group:558'].sessionId
   assert.doesNotMatch(api.hub.lastTextOf(sid), /挨个回|引用回复/)
@@ -632,7 +632,7 @@ test('群聊：她还在回上一段时新来的消息先攒着，回完再一�
   assert.ok(['补充一句A', '补充一句B', '补充一句C'].every((w) => mine[1].userText.includes(w)))
 })
 
-test('群聊被引用：引用她的消息后，回复引用并 @ 对方', async () => {
+test('群聊被引用：单人紧邻最新一条引用她的消息时，保留引用指向但不机械叠加 @', async () => {
   // 用独立群，避免前序 /silent、群聊状态用例把 555 的会话/静音状态带进来。
   const outgoing = await api.hub.sendText('group:556', '前一条测试消息')
   const sentId = String(outgoing.message_id)
@@ -642,7 +642,7 @@ test('群聊被引用：引用她的消息后，回复引用并 @ 对方', async
   await until(() => sentTo('group', '556').length > n)
   const segs = sentTo('group', '556').at(-1).params.message
   assert.deepEqual(segs[0], { type: 'reply', data: { id: String(target.message_id) } })
-  assert.deepEqual(segs[1], { type: 'at', data: { qq: '779' } })
+  assert.ok(!segs.some((seg) => seg.type === 'at'), '仅一人发言且紧邻最新一条时不机械叠加 @')
 })
 
 test('群聊引用回复：她写 <reply:编号>，发出去的那条带上对应消息的引用', async () => {

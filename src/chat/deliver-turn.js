@@ -1,10 +1,13 @@
+import { compactGroupItems } from './reply.js'
+import { splitSpeakable } from './tags.js'
+
 /**
  * @typedef {import('./reply.js').ReplyItem} DeliverItem
  * @typedef {{ chatId: string, delivered: Array<{ kind: string, value?: unknown }>, queued: number, simulated: number, blocked?: boolean, allowPromptEcho?: boolean, checkedText?: Set<string>, feed?: unknown }} DeliverScope
  * @param {{
  *   audienceRevision: (chatId: string) => string,
  *   blockSessionPrivacy: (chatId: string, key?: string) => void,
- *   bubbleDelay: (next?: string | (() => number), rand?: () => number) => number,
+ *   bubbleDelay: (next?: string | { kind?: string, value?: unknown } | (() => number), rand?: () => number) => number,
  *   capOutboundText: (items: DeliverItem[], get: (item: DeliverItem) => string | undefined, set: (item: DeliverItem, v: string) => DeliverItem) => DeliverItem[],
  *   chatInfo: (chatId: string) => { kind: string, id: string, platform: string },
  *   cleanOutboundSegments: typeof import('../security/outbound-clean.js').cleanOutboundSegments,
@@ -14,7 +17,7 @@
  *   failStore: import('node:async_hooks').AsyncLocalStorage<string[]>,
  *   getConfig: () => import('./file-policy.js').FilePolicyConfig & { chat?: { thinkingGuard?: boolean, clicheFilters?: string | string[] }, voice: { enabled?: boolean, autoMaxChars: number, autoChance: number }, stickers: { enabled?: boolean, autoChance: number } },
  *   groupKey: (chatId: string) => string,
- *   groupRefs: Map<string, Record<string, { mid?: string, direct?: boolean, uid?: string }>>,
+ *   groupRefs: Map<string, Record<string, { mid?: string, direct?: boolean, uid?: string, mention?: boolean }>>,
  *   guardReply: (text: unknown) => string,
  *   hooks?: { reply?: (text: string, info: { chatId: string, userText: string }) => Promise<string | null | undefined>, items?: (items: DeliverItem[], info: { chatId: string, text: string, userText: string }) => Promise<DeliverItem[] | null | undefined> } | null,
  *   isDisposed: () => boolean,
@@ -23,23 +26,26 @@
  *   mood: () => { voice: number, sticker: number, delay: number },
  *   outputScope: import('node:async_hooks').AsyncLocalStorage<DeliverScope>,
  *   parseReply: (text: unknown, opts?: Parameters<typeof import('./reply.js').parseReply>[1]) => { silent: boolean, items: DeliverItem[] },
- *   pause: (ms: number) => Promise<void>,
+ *   pause: (ms: number, signal?: AbortSignal) => Promise<void>,
  *   polishChatProse: (text: string, userText?: string, custom?: string | string[]) => string,
  *   sendImage: (chatId: string, src: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   sendSticker: (chatId: string, query: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   sendText: (chatId: string, text: string, replyId?: unknown, missed?: string[], userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   sendVoice: (chatId: string, text: string, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   silenceTurn: (chatId: string) => void,
- *   stickers: { pickForReply: (text: string) => unknown, match: (q: unknown) => unknown },
+ *   stickers: { pickForReply: (text: string, opts?: Record<string, unknown>) => unknown, match: (q: unknown) => unknown },
  *   turnSendLocks: Map<string, Promise<unknown>>,
+ *   deliverCancels?: Map<string, () => void>,
  *   workspaceDirOf: (cfg: import('./file-policy.js').FilePolicyConfig) => string,
- *   getMind: () => { checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean> } | null | undefined,
+ *   getMind: () => { checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean>, mind?: { emotion?: { state?: () => { mood?: { label?: string }, active?: Array<{ name?: string, intensity?: number }> } } } } | null | undefined,
  *   recordReply: (chatId: string, delivered: Array<{ kind: string, value?: unknown }>, opts?: { own?: boolean, userText?: string }) => void,
  *   pokeBack: (chatId: string) => Promise<unknown>,
+ *   random?: () => number,
  * }} deps
  */
-export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments, cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks, isDisposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse, sendImage, sendSticker, sendText, sendVoice, silenceTurn, stickers, turnSendLocks, workspaceDirOf, getMind, recordReply, pokeBack }) {
-  /** @param {string} chatId @param {string} text @param {{ isCurrent?: () => boolean, userText?: string, own?: boolean, interim?: boolean, wantVoice?: boolean, autoReply?: { mid?: string, direct?: boolean, uid?: string } | null, feed?: unknown, confirmDelivery?: boolean, simulate?: boolean }} [opts] */
+export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments, cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks, isDisposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse, sendImage, sendSticker, sendText, sendVoice, silenceTurn, stickers, turnSendLocks, deliverCancels, workspaceDirOf, getMind, recordReply, pokeBack, random }) {
+  const rand = typeof random === 'function' ? random : () => Math.random()
+  /** @param {string} chatId @param {string} text @param {{ isCurrent?: () => boolean, userText?: string, own?: boolean, interim?: boolean, wantVoice?: boolean, autoReply?: { mid?: string, direct?: boolean, uid?: string, mention?: boolean } | null, replyId?: string | number, feed?: unknown, confirmDelivery?: boolean, simulate?: boolean }} [opts] */
   return async function deliverTurn(chatId, text, opts = {}) {
     const mind = getMind()
     const scope = outputScope.getStore()
@@ -77,19 +83,47 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
       const spoken = items.filter((i) => i.kind === 'text').map((i) => i.value).join('，')
       if (spoken && spoken.length <= 300) items = [{ kind: 'voice', value: spoken }, ...items.filter((i) => i.kind !== 'text')]
     }
-    // 短回复按概率整条变语音
+    // 场景化短语音：不再要求整轮 100% 纯文本；含表情/混合气泡时，若存在适合口语的短文本气泡（非代码、<= autoMaxChars），可单条转语音并保留其余气泡
+    /** @param {DeliverItem} item */
+    const isSpeakableShort = (item) => (
+      item.kind === 'text'
+      && !item.code
+      && item.value.length <= cfg.voice.autoMaxChars
+      && !/https?:\/\/|```/.test(item.value)
+      && Boolean(splitSpeakable(item.value).spoken.trim())
+    )
     const texts = items.filter((i) => i.kind === 'text')
-    if (!interim && cfg.voice.enabled && items.length === texts.length && texts.length > 0) {
-      const all = texts.map((t) => t.value).join('，')
-      if (all.length <= cfg.voice.autoMaxChars && Math.random() < cfg.voice.autoChance * mood().voice) items = [{ kind: 'voice', value: all }]
+    if (!opts.interim && cfg.voice.enabled && !items.some((i) => i.kind === 'voice')) {
+      const allPureShortText = items.length === texts.length && texts.length > 0 && texts.every((t) => isSpeakableShort(t))
+      const allJoined = allPureShortText ? texts.map((t) => t.value).join('，') : ''
+      if (allPureShortText && allJoined.length <= cfg.voice.autoMaxChars) {
+        if (rand() < cfg.voice.autoChance * mood().voice) items = [{ kind: 'voice', value: allJoined }]
+      } else {
+        const candidates = items.map((item, idx) => ({ item, idx })).filter(({ item }) => isSpeakableShort(item))
+        if (candidates.length > 0 && rand() < cfg.voice.autoChance * mood().voice) {
+          const picked = candidates.find(({ item }) => !item.replyTo) || candidates[0]
+          items = items.map((item, idx) => (idx === picked.idx ? { kind: 'voice', value: item.value, ...(item.replyTo ? { replyTo: item.replyTo } : {}) } : item))
+        }
+      }
     }
     const inGroup = chatInfo(chatId).kind === 'group'
-    // 群里别刷屏：一段最多 3 条
-    if (inGroup && items.length > 3) items = items.slice(0, 3)
-    // 按概率补一张表情（群里已经有两条以上就不补了）
-    if (!interim && cfg.stickers.enabled && !items.some((i) => i.kind === 'sticker') && !(inGroup && items.length >= 2) && Math.random() < cfg.stickers.autoChance * mood().sticker) {
-      const pick = stickers.pickForReply(texts.map((t) => t.value).join(' '))
-      if (pick) items.push({ kind: 'sticker', value: String(pick) })
+    // 群里别刷屏：一段最多 3 条，优先合并相邻文本气泡并保留末尾的 <sticker> / <poke> 等媒体互动动作
+    if (inGroup && items.length > 3) items = compactGroupItems(items, 3)
+    // 按概率补一张表情（群里已经有两条以上就不补了；按语义与情绪匹配，无匹配不硬塞）
+    if (!interim && cfg.stickers.enabled && !items.some((i) => i.kind === 'sticker') && !(inGroup && items.length >= 2) && rand() < cfg.stickers.autoChance * mood().sticker) {
+      let emotionCtx
+      try {
+        const st = mind?.mind?.emotion?.state?.()
+        if (st) {
+          const emotions = (st.active || [])
+            .filter((e) => (e.intensity ?? 0) >= 0.2 && e.name)
+            .map((e) => String(e.name))
+          emotionCtx = { mood: st.mood?.label || '', emotions }
+        }
+      } catch {}
+      const spoken = items.filter((i) => i.kind === 'text' || i.kind === 'voice').map((i) => i.value).join(' ')
+      const pick = stickers.pickForReply(spoken, emotionCtx)
+      if (pick) items.push({ kind: 'sticker', value: /** @type {string} */ (pick) })
     }
     if (hooks?.items) {
       try {
@@ -124,9 +158,11 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
       (item, value) => ({ ...item, value }))
     const sChecked = outputScope.getStore()
     if (sChecked) sChecked.checkedText = new Set(items.filter((item) => ['text', 'voice'].includes(item.kind)).map((item) => item.value))
-    // 一段只有一个人明确 @ / 引用她时，第一条回复引用并 @ 那个人；多人同时叫她不猜。
+    // 一段只有一个人明确 @ / 引用她时，保留清晰指向（紧邻最新一条不机械叠加「引用 + @」双锚定）；多人同时叫她不猜。
+    // 私聊连发多条或显式透传 replyId 时也支持按编号或 replyId 引用回复（私聊不 @）。
     // 模型明确选了引用编号时尊重它，不再自动引用另一条。
-    const refs = inGroup ? groupRefs.get(groupKey(chatId)) || {} : {}
+    const refs = groupRefs.get(groupKey(chatId)) || {}
+    const autoTarget = opts.autoReply || (opts.replyId && String(opts.replyId) !== '0' ? { mid: String(opts.replyId), mention: false } : null)
     const explicit = items.some((item) => item.replyTo)
     const firstSendable = items.findIndex((item) => item.kind === 'text' || item.kind === 'voice' || item.kind === 'image' || (item.kind === 'sticker' && cfg.stickers.enabled && Boolean(item.value && typeof item.value === 'object' ? item.value : stickers.match(item.value))))
     const feedIndex = opts.feed ? items.findLastIndex(({ kind }) => kind === 'text' || kind === 'voice') : -1
@@ -137,20 +173,32 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     let unconfirmed = items.length
     /** @type {{ promise: Promise<void>, resolve: () => void }} */
     const { promise: turnSendGate, resolve: releaseTurnSend } = Promise.withResolvers()
+    let interrupted = false
+    const abortCtrl = new AbortController()
+    /** @type {{ promise: Promise<void>, resolve: () => void }} */
+    const { promise: interruptGate, resolve: resolveInterrupt } = Promise.withResolvers()
+    const interrupt = () => {
+      if (interrupted) return
+      interrupted = true
+      abortCtrl.abort()
+      resolveInterrupt()
+    }
+    const stillCurrent = () => !interrupted && current()
     turnSendLocks.set(chatId, turnSendGate)
+    if (!opts.simulate) deliverCancels?.set(chatId, interrupt)
     try {
     await failStore.run(failures, async () => {
       for (let i = 0; i < items.length; i++) {
-        if (!current()) return
+        if (!stillCurrent()) break
         const it = items[i]
         scope.feed = i === feedIndex ? opts.feed : undefined
         const receipts = scope.delivered.length + scope.queued + scope.simulated
-        const selected = it.replyTo ? refs[it.replyTo] : (!explicit && i === firstSendable ? opts.autoReply : null)
+        const selected = it.replyTo ? refs[it.replyTo] : (!explicit && i === firstSendable ? autoTarget : null)
         const replyId = selected?.mid
-        // 她自己引用了 @ 她的人就照常 @；自动回复只有一个人说话时才有（#160）
-        const userId = selected && (selected.direct || opts.autoReply?.uid === selected.uid) ? selected.uid : undefined
+        // 群聊仅一人且目标紧邻最新一条时（mention === false）不再机械叠加「引用 + @」；私聊不 @
+        const userId = inGroup && selected && selected.mention !== false && (selected.direct || autoTarget?.uid === selected.uid) ? selected.uid : undefined
         if (it.replyTo && !replyId) log.debug(`${chatId}：引用的编号 ${it.replyTo} 对不上，正常发`)
-        const sendOptions = { isCurrent: current, allowQueue: !opts.confirmDelivery }
+        const sendOptions = { isCurrent: stillCurrent, allowQueue: !opts.confirmDelivery, signal: abortCtrl.signal }
         if (it.kind === 'text') await sendText(chatId, it.value, replyId, missedAt, userId, { ...sendOptions, literalCode: it.code })
         else if (it.kind === 'voice') {
           if (cfg.voice.enabled) await sendVoice(chatId, it.value, replyId, userId, sendOptions)
@@ -164,10 +212,15 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
           else await sendImage(chatId, it.value, replyId, userId, sendOptions)
         }
         if (scope.delivered.length + scope.queued + scope.simulated > receipts) unconfirmed--
-        if (i < items.length - 1 && !opts.simulate) await pause(bubbleDelay(items[i + 1].kind === 'text' ? items[i + 1].value : '') * mood().delay)
+        if (i < items.length - 1 && !opts.simulate) {
+          if (!stillCurrent()) break
+          await Promise.race([pause(bubbleDelay(items[i + 1]) * mood().delay, abortCtrl.signal), interruptGate])
+          if (!stillCurrent()) break
+        }
       }
     })
     } finally {
+      if (deliverCancels?.get(chatId) === interrupt) deliverCancels.delete(chatId)
       releaseTurnSend()
       if (turnSendLocks.get(chatId) === turnSendGate) turnSendLocks.delete(chatId)
     }
@@ -176,6 +229,6 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     if ((scope.blocked || opts.confirmDelivery) && !delivered) return silenceTurn(chatId)
     if (opts.simulate) return items
     if (delivered) recordReply(chatId, scope.delivered, opts)
-    return { missedAt, failed: failures.length, errors: failures, delivered, queued: scope.queued, simulated: scope.simulated, unconfirmed }
+    return { missedAt, failed: failures.length, errors: failures, delivered, queued: scope.queued, simulated: scope.simulated, unconfirmed, interrupted }
   }
 }

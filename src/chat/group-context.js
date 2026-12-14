@@ -11,7 +11,7 @@
  *   groupEngagedRun: Map<string, number>,
  *   groupKey: (chatId: string) => string,
  *   groupName: (groupId: unknown) => Promise<string>,
- *   groupRefs: Map<string, Record<string, { mid: string, uid: string, direct?: boolean }>>,
+ *   groupRefs: Map<string, Record<string, { mid: string, uid?: string, direct?: boolean, mention?: boolean }>>,
  *   imagesOf: (msg: { chatId: string, stickers: unknown[], images: unknown[] }) => Promise<Array<{ data: string, mediaType: string, frames: number }>>,
  *   indentBody: (body: unknown) => string,
  *   inlineLabel: (name: unknown) => string,
@@ -112,13 +112,17 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
       return `${inlineLabel(x.nick)}(${x.uid})${atText}：${indentBody(body)}${x.quote ? ' ' + quoteInline(x.quote) : ''}`
     }
     // 新消息带编号，她想专门回某一条时可以引用；编号 → QQ 消息 ID 记下来，发的时候换成引用
-    /** @type {Record<string, { mid: string, uid: string, direct?: boolean }>} */
+    /** @type {Record<string, { mid: string, uid: string, direct?: boolean, mention?: boolean }>} */
     const refs = {}
     /** @type {Map<CtxGroupRow, number>} */
     const imageRefs = new Map()
+    const singleSpeaker = new Set(fresh.map((x) => x.uid)).size === 1
     const numbered = fresh.map((x, i) => {
       imageRefs.set(x, i + 1 + refOffset)
-      if (x.mid && x.mid !== '0') refs[i + 1 + refOffset] = { mid: x.mid, uid: x.uid, direct: Boolean(x.direct) }
+      if (x.mid && x.mid !== '0') {
+        const isLatestOnly = singleSpeaker && i === fresh.length - 1
+        refs[i + 1 + refOffset] = { mid: x.mid, uid: x.uid, direct: Boolean(x.direct), ...(isLatestOnly ? { mention: false } : {}) }
+      }
       return `[${i + 1 + refOffset}] ${line(x)}\n【本条来源】${x.mid && x.mid !== '0' ? '平台收到的' + senderLabel(chat.chatId, x.uid) + '的消息' : '会话事件'}`
     })
     groupRefs.set(groupKey(chat.chatId), refs)

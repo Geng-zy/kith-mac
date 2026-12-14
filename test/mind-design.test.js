@@ -245,6 +245,12 @@ test('publicPersonaStyle：任意自定义人格卡也能动态派生对外风�
     '- 管理员是你的合租室友阿哲，你们私下约好每周五晚去吃宵夜，暗号是「老位置」。',
     '【我们的回忆】',
     '- 去年冬天一起在山顶看流星雨。',
+    '【和阿哲的日常】',
+    '- 每天清晨去河边慢跑两公里。',
+    '【私密关系】',
+    '- 周末固定一起逛花市。',
+    '【秘密生活】',
+    '- 藏了一整柜限量版黑胶唱片。',
   ].join('\n')
   const customOut = publicPersonaStyle(customCard, { privateNames: ['阿哲'] })
   const customDerived = customOut.split('\n').slice(1).join('\n')
@@ -253,7 +259,7 @@ test('publicPersonaStyle：任意自定义人格卡也能动态派生对外风�
   assert.match(customDerived, /冷静.*慢热|毒舌|讲义气/)
   assert.match(customDerived, /手冲|爵士乐|旧书店/)
   assert.match(customDerived, /话少直接|冷幽默/)
-  assert.doesNotMatch(customDerived, /管理员|阿哲|私下|宵夜|老位置|烤串|流星雨/)
+  assert.doesNotMatch(customDerived, /管理员|阿哲|私下|宵夜|老位置|烤串|流星雨|慢跑|花市|黑胶唱片/)
 
   // 3) 无分节自由段落自定义人格卡 + self 画像补充
   const freeform = '你是一个在京都古书店打工的社恐狐狸，性格安静害羞、好奇心强，平时喜欢喝抹茶和看推理小说。说话轻声细语、带一点克制。私下你叫管理员「大笨蛋」，你们偷偷约定年底去看雪。'

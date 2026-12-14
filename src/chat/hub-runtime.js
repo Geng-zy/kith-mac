@@ -163,7 +163,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const groupSaid = new Map()
   /** @type {Map<string, number[]>} */
   const groupMusts = new Map()
-  /** @type {Map<string, Record<string, { mid: string, uid: string, direct?: boolean }>>} */
+  /** @type {Map<string, Record<string, { mid: string, uid?: string, direct?: boolean, mention?: boolean }>>} */
   const groupRefs = new Map()
   /** @type {Map<string, number>} */
   const groupEngaged = new Map()
@@ -208,7 +208,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const flushing = new Set()
   /** @type {Map<string, number>} */
   const running = new Map()
-  /** @type {Map<string, { token: number, st?: TurnStateEntry }>} */
+  /** @type {Map<string, { token: number, st?: TurnStateEntry, interrupted?: boolean }>} */
   const turnEpochs = new Map()
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const runningTimers = new Map()
@@ -227,6 +227,8 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const outputScope = new AsyncLocalStorage()
   /** @type {Map<string, Promise<unknown>>} */
   const turnSendLocks = new Map()
+  /** @type {Map<string, () => void>} */
+  const deliverCancels = new Map()
   /** @type {Map<string, (text: string) => void>} */
   const debugWaiters = new Map()
   /** @type {Set<string>} */
@@ -289,14 +291,39 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     return next
   }
 
-  /** @param {number} ms */
-  function pause(ms) {
-    if (disposed) return Promise.resolve()
+  /** @param {number} ms @param {AbortSignal} [signal] */
+  function pause(ms, signal) {
+    if (disposed || signal?.aborted) return Promise.resolve()
     return new Promise((resolve) => {
-      const done = () => { clearTimeout(timer); pauses.delete(done); resolve(undefined) }
+      const done = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', done)
+        pauses.delete(done)
+        resolve(undefined)
+      }
       const timer = setTimeout(done, ms)
+      signal?.addEventListener('abort', done, { once: true })
       pauses.add(done)
     })
+  }
+
+  /**
+   * 中止指定聊天正在进行的多气泡投递（主要用于私聊投递期收到用户新插话）。
+   * 仅中止尚未发出的旧气泡，保留已发记录并由 deliverTurn 的 finally 正常释放锁。
+   * @param {string} chatId
+   * @returns {boolean} 是否命中正在进行的投递
+   */
+  function interruptDelivery(chatId) {
+    const cancel = deliverCancels.get(chatId)
+    const epoch = turnEpochs.get(chatId)
+    const inPostTurnDelivery = Boolean(epoch && !running.has(chatId))
+    if (!cancel && !inPostTurnDelivery && !sendChain.has(chatId)) return false
+    if (epoch) epoch.interrupted = true
+    if (cancel) {
+      log.debug(`${chatId}：收到新插话，优雅中止尚未发出的旧气泡`)
+      try { cancel() } catch {}
+    }
+    return true
   }
 
   /** @param {string} [key] */
@@ -379,6 +406,11 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
       state.deliveryTokens = 0
     }
     turnEpochs.delete(chatId)
+    const retryTimer = attentionRetryTimers.get(chatId)
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      attentionRetryTimers.delete(chatId)
+    }
     const waiter = debugWaiters.get(chatId)
     if (waiter) { debugWaiters.delete(chatId); waiter('') }
     busy.delete(chatId)
@@ -460,7 +492,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     flushing.clear()
     sentIds.clear()
     for (const collection of [
-      groupBuf, recentFiles, sendChain, turnSendLocks, reactStamps, noticesFor,
+      groupBuf, recentFiles, sendChain, turnSendLocks, deliverCancels, reactStamps, noticesFor,
       saidElsewhere, groupSaid, groupInterjects, groupMusts, groupRefs, groupEngaged,
       groupEngagedRun, groupNames, groupMembers, lastPoker, lastSpeaker, pokeAt, lastPrivateAt,
       attentionQueue, debugWaiters, handoffEncodings, sessionFailures, sessionCreating,
@@ -529,6 +561,8 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     outputSources,
     outputScope,
     turnSendLocks,
+    deliverCancels,
+    interruptDelivery,
     debugWaiters,
     sentIds,
     stats,

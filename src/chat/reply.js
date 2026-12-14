@@ -111,8 +111,9 @@ function capBubbles(items) {
   if (texts.length <= MAX_BUBBLES) return items
   const keep = new Set(texts.slice(0, MAX_BUBBLES - 1))
   const tail = texts.slice(MAX_BUBBLES - 1)
+  const tailReply = tail.find((t) => t.replyTo)?.replyTo
   /** @type {ReplyItem} */
-  const merged = { kind: 'text', value: tail.map((t) => t.value).join('\n') }
+  const merged = { kind: 'text', value: tail.map((t) => t.value).join('\n'), ...(tailReply ? { replyTo: tailReply } : {}) }
   /** @type {ReplyItem[]} */
   const out = []
   let placed = false
@@ -124,20 +125,97 @@ function capBubbles(items) {
 }
 
 /**
+ * 群聊防刷屏压缩：优先合并相邻文本气泡，尽量保留末尾的 `<sticker>` / `<poke>` 等媒体互动动作，不再静默截断丢媒体。
+ * @param {ReplyItem[]} items
+ * @param {number} [max]
+ * @returns {ReplyItem[]}
+ */
+export function compactGroupItems(items, max = 3) {
+  if (!Array.isArray(items) || items.length <= max) return items
+  const out = items.map((it) => ({ ...it }))
+  /** @param {number} a @param {number} b */
+  const mergePair = (a, b) => {
+    const first = out[a]
+    const second = out[b]
+    const replyTo = first.replyTo || second.replyTo
+    out[a] = {
+      ...first,
+      value: `${first.value}\n${second.value}`,
+      ...(replyTo ? { replyTo } : {}),
+      ...(first.code || second.code ? { code: true } : {}),
+    }
+    out.splice(b, 1)
+  }
+  // 1) 优先从后往前合并相邻非代码文本气泡（保留首条的节奏和末尾的媒体动作）
+  while (out.length > max) {
+    let idx = -1
+    for (let i = out.length - 2; i >= 0; i--) {
+      if (out[i].kind === 'text' && out[i + 1].kind === 'text' && !out[i].code && !out[i + 1].code) {
+        idx = i
+        break
+      }
+    }
+    if (idx < 0) break
+    mergePair(idx, idx + 1)
+  }
+  // 2) 若仍超出且存在多条文本气泡（被媒体隔开），把靠后的非代码文本并入前一条文本，保留全部媒体动作
+  while (out.length > max) {
+    /** @type {number[]} */
+    const textIndices = []
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].kind === 'text' && !out[i].code) textIndices.push(i)
+    }
+    if (textIndices.length < 2) break
+    const last = textIndices[textIndices.length - 1]
+    const prev = textIndices[textIndices.length - 2]
+    mergePair(prev, last)
+  }
+  if (out.length <= max) return out
+  // 3) 若几乎全是媒体条仍超出上限，尽量保留末尾的 sticker / poke 互动动作，并保持原有顺序
+  /** @type {number[]} */
+  const keepIdx = []
+  const interactiveTail = []
+  for (let i = out.length - 1; i >= 0 && interactiveTail.length < max; i--) {
+    if (out[i].kind === 'sticker' || out[i].kind === 'poke') interactiveTail.push(i)
+    else break
+  }
+  const tailSet = new Set(interactiveTail)
+  for (let i = 0; i < out.length && keepIdx.length + tailSet.size < max; i++) {
+    if (!tailSet.has(i)) keepIdx.push(i)
+  }
+  for (const idx of interactiveTail.reverse()) keepIdx.push(idx)
+  keepIdx.sort((a, b) => a - b)
+  return keepIdx.map((i) => out[i])
+}
+
+/** @param {string[]} lines */
+const isListBlock = (lines) => lines.length > 1 && lines.filter((l) => /^(\d+[.、)]|[-*+•·])/.test(l)).length >= Math.ceil(lines.length / 2)
+
+/**
  * 一段文字拆成几条气泡：真人打字是一行一条发出去的。
- * 有代码块、或者是长篇内容（比如帮管理员查东西的结果）就整段发，不拆。
+ * 代码块与有序/无序列表保持完整；非代码块长文本（含 >240 字）也允许按自然段落/换行拆成合适长度的气泡。
  * @param {unknown} text
  */
 export function splitLines(text) {
   const t = String(text || '').trim()
   if (!t) return []
-  if (t.includes('```') || t.length > 240) return [t]
-  const lines = t.split(/\n+/).map((s) => s.trim()).filter(Boolean)
-  if (lines.length <= 1) return lines
-  // 像列表 / 步骤的多行内容（一大半以数字或符号开头）也整段发
-  const listy = lines.filter((l) => /^(\d+[.、)]|[-*•·])/.test(l)).length
-  if (listy >= Math.ceil(lines.length / 2)) return [t]
-  return lines
+  if (t.includes('```')) return [t]
+  const allLines = t.split(/\n+/).map((s) => s.trim()).filter(Boolean)
+  if (allLines.length <= 1) return allLines
+  // 像列表 / 步骤的多行内容（一大半以数字或符号开头）整段发，不拆碎步骤
+  if (isListBlock(allLines)) return [t]
+  if (t.length <= 240) return allLines
+  // 长文本优先按空行分段：既保留段落内部的列表/结构完整性，也把自然段拆成多条气泡
+  const paragraphs = t.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)
+  if (paragraphs.length <= 1) return allLines
+  /** @type {string[]} */
+  const out = []
+  for (const p of paragraphs) {
+    const pLines = p.split(/\n+/).map((s) => s.trim()).filter(Boolean)
+    if (pLines.length <= 1 || isListBlock(pLines) || p.length <= 180) out.push(p)
+    else out.push(...pLines)
+  }
+  return out
 }
 
 /**
@@ -189,9 +267,13 @@ export { describeDelivery } from '../core/delivery-text.js'
 
 /** @param {ReplyItem[]} items @param {unknown} s */
 function pushText(items, s) {
-  const t = stripMarkdown(String(s || '').replace(/<\/?reply[^>]*>/g, '')) // 写坏的引用标签直接去掉
-  if (!t || isSilence(t)) return
-  for (const line of splitLines(t)) if (!isSilence(line)) items.push({ kind: 'text', value: line })
+  const raw = String(s || '').replace(/<\/?reply[^>]*>/g, '').trim() // 写坏的引用标签直接去掉
+  if (!raw || isSilence(raw)) return
+  // 先按原始行结构拆分（保留 - / * / + 无序列表标记供 isListBlock 识别），再逐块洗 Markdown
+  for (const chunk of splitLines(raw)) {
+    const clean = stripMarkdown(chunk)
+    if (clean && !isSilence(clean)) items.push({ kind: 'text', value: clean })
+  }
 }
 
 /** 对方是不是明确要她发语音（「用语音说」「发个语音」「语音回我」……）。 @param {unknown} text */
@@ -202,16 +284,38 @@ export function wantsVoice(text) {
 }
 
 /**
- * 发下一条之前停多久（毫秒）：按「打字速度」算——下一条越长停越久，再加一点随机抖动。
- * @param {string | (() => number)} [next] 下一条要发的内容
+ * 发下一条之前停多久（毫秒）：
+ * - 1–4 字微反应气泡（如「？」「等会」「笑死」「好」）：220–450ms 快连发；
+ * - 正常文本：按自然打字速度 + 随机抖动；
+ * - 语音气泡（`{ kind: 'voice', value }`）：按待朗读文本长度估算录音停顿（1500–4500ms）。
+ * @param {string | { kind?: string, value?: unknown } | (() => number)} [next] 下一条要发的内容或气泡对象
  * @param {() => number} [rand]
  */
 export function bubbleDelay(next = '', rand = Math.random) {
   /** @type {() => number} */
   let rng = rand
-  let text = next
-  if (typeof text === 'function') { rng = text; text = '' }
-  const len = String(text || '').length
-  const typing = 350 + len * 110 // 大约每秒 9 个字
-  return Math.round(Math.min(4500, Math.max(700, typing)) * (0.8 + rng() * 0.5))
+  let kind = 'text'
+  let text = ''
+  if (typeof next === 'function') {
+    rng = next
+  } else if (next && typeof next === 'object') {
+    kind = String(next.kind || 'text')
+    text = String(next.value ?? '')
+  } else {
+    text = String(next || '')
+  }
+  const r = Math.min(1, Math.max(0, Number(rng()) || 0))
+  const trimmed = text.trim()
+  const chars = [...trimmed].length
+  if (kind === 'voice') {
+    const base = Math.min(4000, 1500 + chars * 110)
+    const jittered = Math.round(base * (0.9 + r * 0.25))
+    return Math.min(4500, Math.max(1500, jittered))
+  }
+  if (kind === 'text' && chars >= 1 && chars <= 4) {
+    const base = 220 + (chars - 1) * 45
+    return Math.min(450, Math.max(220, Math.round(base + r * 95)))
+  }
+  const typing = 350 + (kind === 'text' ? chars : 0) * 110 // 大约每秒 9 个字
+  return Math.round(Math.min(4500, Math.max(700, typing)) * (0.8 + r * 0.5))
 }

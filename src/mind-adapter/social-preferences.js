@@ -1,4 +1,6 @@
 // 关系上下文、群聊接话意愿、贴表情意愿、叫醒词。
+import { classifyReactContext, filterReactPool } from '../chat/react-sticker.js'
+
 /**
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
@@ -83,14 +85,20 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
       const expr = mind.personality.value('expressiveness')
       let scale = (effects()?.sticker ?? 1) * (0.4 + close) * (0.5 + expr)
       const t = String(text || '')
+      const tone = classifyReactContext(t)
+      if (tone === 'suppress') return { scale: 0, pool: [], why: '语境严肃或对方在求助，不贴表情' }
       let pool
-      if (/难过|伤心|想哭|哭了|呜呜|好累|累死|烦死|心累|唉|emo|😭|😢|💔/.test(t)) pool = v < 0 ? ['爱心', '可怜'] : ['爱心']
-      else if (/成功|过了|上岸|拿到|好消息|生日快乐|发工资|赢了|考完|搞定/.test(t)) pool = ['赞', '鼓掌']
-      else if (/哈哈|hhh|笑死|233|绷不住|😂|🤣/.test(t)) pool = v > -0.15 ? ['笑哭', '斜眼笑', '捂脸'] : ['捂脸']
-      else if (v >= 0.25 && a >= 0.3) pool = ['呲牙', '调皮', '偷笑', '赞']
-      else if (v >= 0.25) pool = ['微笑', '爱心', '可爱']
+      if (tone === 'sad') pool = v < 0 ? ['拥抱', '爱心', '可怜'] : ['拥抱', '爱心']
+      else if (tone === 'complain') { pool = ['拥抱', '捂脸', '无奈']; scale *= 0.6 }
+      else if (tone === 'celebrate') pool = ['赞', '鼓掌', '庆祝']
+      else if (tone === 'laugh') pool = v > -0.15 ? ['笑哭', '斜眼笑', '捂脸'] : ['捂脸']
+      else if (tone === 'warm') pool = ['爱心', '赞', '比心']
+      else if (v >= 0.25 && a >= 0.3) pool = ['赞', '偷笑', '可爱']
+      else if (v >= 0.25) pool = ['爱心', '赞', '可爱']
       else if (v > -0.15) pool = ['吃瓜', '托腮', '暗中观察', 'OK']
       else { pool = ['无奈', 'emm', '捂脸']; scale *= 0.5 }
+      pool = filterReactPool(pool, tone)
+      if (!pool.length) return { scale: 0, pool: [], why: '气氛不合适，不贴表情' }
       return { scale: Math.max(0, Math.min(2, scale)), pool, why: `${label}，亲近 ${close.toFixed(2)}，爱用表情 ${expr.toFixed(2)}` }
     } catch { 
       return null

@@ -47,7 +47,7 @@ import { isContentRejectionError } from '../core/input-rejection.js'
  *   debugWaiters: Map<string, (text: string) => void>,
  *   turnSessionCurrent: (chatId: string, key: string) => boolean,
  *   outputSources: Map<string, import('./privacy-cleaning.js').PromptSources>,
- *   turnEpochs: Map<string, { token: number, st?: HandlerTurnState }>,
+ *   turnEpochs: Map<string, { token: number, st?: HandlerTurnState, interrupted?: boolean }>,
  *   sendChain: Map<string, Promise<unknown>>,
  * }} deps
  */
@@ -156,7 +156,7 @@ export function createSessionEventHandler({
           log.debug(`${chatId}：分条发出上一段（${prev.length} 字）`)
           const receipt = st.deliveryReceipt
           const userText = st.lastText || ''
-          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => turnCurrent(chatId, key, token), confirmDelivery: Boolean(receipt), feed })
+          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => turnCurrent(chatId, key, token) && !turnEpochs.get(chatId)?.interrupted, confirmDelivery: Boolean(receipt), feed })
             .then((result) => { if (result?.delivered) receipt?.(true) }), '分条发送出错：')
         }
       }
@@ -267,7 +267,12 @@ export function createSessionEventHandler({
       // 没有中间段在发的时候就走原来的路径（同步开始、release 跟着这一条走），时序和以前一模一样；
       // 只有前面真有中间段没发完时才排队，保证最后一段一定是最后一条（#214 review）。
       const userText = st.lastText || ''
-      const isCurrent = () => turnSessionCurrent(chatId, key)
+      const isCurrent = () => {
+        if (!turnSessionCurrent(chatId, key)) return false
+        const epoch = turnEpochs.get(chatId)
+        if (!epoch) return true
+        return epoch.token === token && !epoch.interrupted
+      }
       const captured = outputSources.get(chatId)
       const sources = captured && { ...captured, system: new Map(captured.system), memory: [...(captured.memory || [])] }
       const receipt = st.deliveryReceipt
