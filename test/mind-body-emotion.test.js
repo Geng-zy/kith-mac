@@ -418,3 +418,67 @@ test('一轮聊完花精力；和管理员聊着会熬夜', () => {
   a.noteTurn('private:1', ['1'])
   assert.ok(a.mind._store.get('body').ownerAt > 0)
 })
+
+test('睡眠自然释怀：sleepSoften 默认 0.45 柔化负面情绪，睡饱自然醒且无强负情绪时产生轻度安心', (t) => {
+  const { m } = mind()
+  t.after(() => m.close())
+  assert.equal(m.setting('emotion.sleepSoften'), 0.45)
+
+  // 1) 轻中度负面情绪睡一觉（睡饱自然醒）按 0.45 消退近半，并生成轻度「安心」
+  m.emotion.feel([{ name: '难过', intensity: 0.6, why: '昨天被鸽了' }, { name: '快乐', intensity: 0.6, why: '吃到好吃的' }])
+  m.emotion.afterSleep({ hours: 8, quality: 1, wokenUp: false })
+  const active1 = m.emotion.state().active
+  const sad1 = active1.find((e) => e.name === '难过')
+  const happy1 = active1.find((e) => e.name === '快乐')
+  const calm1 = active1.find((e) => e.name === '安心')
+  assert.ok(sad1 && Math.abs(sad1.intensity - 0.6 * 0.55) < 0.02, `负面情绪应柔化约 45%，实际 ${sad1?.intensity}`)
+  assert.ok(happy1 && happy1.intensity > sad1.intensity, '正向情绪柔化应比负面温和')
+  assert.ok(calm1 && calm1.intensity >= 0.2 && calm1.intensity <= 0.35, '睡饱自然醒且无强负情绪应产生轻度安心')
+
+  // 2) 仍残留强负情绪或被提前叫醒时，不强行生成「安心」
+  const { m: m2 } = mind()
+  t.after(() => m2.close())
+  m2.emotion.feel([{ name: '生气', intensity: 0.95, why: '大吵一架' }])
+  m2.emotion.afterSleep({ hours: 8, quality: 1, wokenUp: false })
+  assert.ok(!m2.emotion.state().active.some((e) => e.name === '安心'), '残留强负情绪时不生成安心')
+
+  const { m: m3 } = mind()
+  t.after(() => m3.close())
+  m3.emotion.afterSleep({ hours: 8, quality: 1, wokenUp: true })
+  assert.ok(!m3.emotion.state().active.some((e) => e.name === '安心'), '被叫醒时不生成睡饱余韵')
+})
+
+test('身体情绪联动：高饥饿与高困意温和注入「饿 / 困」，且节流去重不每分钟刷屏', async (t) => {
+  // 1) 高饥饿触发「饿」，连续多次 bodyTick 节流去重
+  const envHungry = adapter()
+  t.after(() => envHungry.a.close())
+  envHungry.a.mind.updateSettings({ 'body.feedOnlyByOwner': true })
+  envHungry.set(T0 + 4 * H) // hunger >= 0.9
+  await envHungry.a.bodyTick()
+  const hungry1 = envHungry.a.mind.emotion.state().active.filter((e) => e.name === '饿')
+  assert.equal(hungry1.length, 1, '高饥饿应注入轻度「饿」')
+  assert.ok(hungry1[0].intensity >= 0.25 && hungry1[0].intensity <= 0.55)
+  const histBefore = envHungry.a.mind.emotion.history().filter((e) => e.name === '饿').length
+  assert.equal(histBefore, 1)
+
+  for (let i = 1; i <= 5; i++) {
+    envHungry.set(T0 + 4 * H + i * 60_000)
+    await envHungry.a.bodyTick()
+  }
+  assert.equal(envHungry.a.mind.emotion.history().filter((e) => e.name === '饿').length, 1, '连续每分钟 tick 绝不刷屏重复写历史')
+
+  // 2) 高困意触发「困」（熬夜未睡时），同样节流去重
+  const envSleepy = adapter()
+  t.after(() => envSleepy.a.close())
+  envSleepy.a.mind.updateSettings({ 'body.hunger': false, 'body.stayUpMinutes': 120 })
+  envSleepy.set(T0 + 16 * H) // 深夜 00:00，生物钟与睡眠压力都很高
+  envSleepy.a.mind.body.noteOwner() // 陪管理员熬夜暂不睡
+  await envSleepy.a.bodyTick()
+  const sleepy1 = envSleepy.a.mind.emotion.state().active.filter((e) => e.name === '困')
+  assert.equal(sleepy1.length, 1, '高困意未睡时应注入轻度「困」')
+  assert.ok(sleepy1[0].intensity >= 0.25 && sleepy1[0].intensity <= 0.55)
+
+  envSleepy.set(T0 + 16 * H + 60_000)
+  await envSleepy.a.bodyTick()
+  assert.equal(envSleepy.a.mind.emotion.history().filter((e) => e.name === '困').length, 1, '困意情绪同样节流不刷屏')
+})

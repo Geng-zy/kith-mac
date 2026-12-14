@@ -125,3 +125,48 @@ test('短追问只补同窗同人的近期线索，评价仍用这句话', async
   await mind.conversation.prepare({ window: WINDOW, people: [SPEAKER], text: '那换个话题，去哪里买咖啡？' })
   assert.equal(queries.at(-1), '那换个话题，去哪里买咖啡？')
 })
+
+test('细粒度 em 评价：合法同极性优先采纳，极性冲突与无 em 走细化 6 维兜底，旁听按低强度记入', async (t) => {
+  let reply = '{}'
+  const mind = createMind({ memoryDb: true, now: () => NOW, model: async () => reply })
+  t.after(() => mind.close())
+
+  // 1) 合法且极性一致的 em（含日常别名 无语 -> 无奈、佩服 -> 钦佩）
+  reply = evaluation('他把猫粮当零食吃了', { v: [3, 2, 4, 4, 3, 0], em: '好笑' })
+  await mind.conversation.prepare({ window: WINDOW, text: '他把猫粮当零食吃了', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '他把猫粮当零食吃了')?.name, '好笑')
+
+  reply = evaluation('又忘带钥匙了', { v: [3, -1, 4, 3, 1, 0], em: '无语' })
+  await mind.conversation.prepare({ window: WINDOW, text: '又忘带钥匙了', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '又忘带钥匙了')?.name, '无奈')
+
+  reply = evaluation('一晚上修好了三个大 bug', { v: [3, 3, 4, 4, 2, 0], em: '佩服' })
+  await mind.conversation.prepare({ window: WINDOW, text: '一晚上修好了三个大 bug', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '一晚上修好了三个大 bug')?.name, '钦佩')
+
+  // 2) 极性矛盾必须被拒绝，回退到 6 维映射（正事件给「生气」-> 回退为「快乐」）
+  reply = evaluation('发奖金了', { v: [4, 3, 4, 4, 2, 0], em: '生气' })
+  await mind.conversation.prepare({ window: WINDOW, text: '发奖金了', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '发奖金了')?.name, '快乐')
+
+  // 3) 负事件给「好笑」也被拒绝，且低强度可控负向不再一律塞进「失落」
+  reply = evaluation('下雨鞋湿了', { v: [3, -1, 4, 3, 1, 0], em: '好笑' })
+  await mind.conversation.prepare({ window: WINDOW, text: '下雨鞋湿了', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '下雨鞋湿了')?.name, '无奈')
+
+  reply = evaluation('排了半天队被插队', { v: [3, -1, 4, 3, 1, 1], em: '不存在的情绪' })
+  await mind.conversation.prepare({ window: WINDOW, text: '排了半天队被插队', people: [SPEAKER] })
+  assert.equal(mind.emotion.state().active.find((e) => e.why === '排了半天队被插队')?.name, '烦躁')
+
+  // 4) emotion.appraiseAmbient 默认开启，群聊旁听以较低强度感知氛围
+  assert.equal(mind.setting('emotion.appraiseAmbient'), true)
+  const ambientMind = createMind({ memoryDb: true, now: () => NOW, model: async () => evaluation('群里中奖了', { v: [4, 3, 4, 4, 2, 0], em: '快乐' }) })
+  const directMind = createMind({ memoryDb: true, now: () => NOW, model: async () => evaluation('群里中奖了', { v: [4, 3, 4, 4, 2, 0], em: '快乐' }) })
+  t.after(() => { ambientMind.close(); directMind.close() })
+  await ambientMind.conversation.prepare({ window: 'local:group:room', text: '群里中奖了', people: [SPEAKER], direct: false })
+  await directMind.conversation.prepare({ window: 'local:group:room', text: '群里中奖了', people: [SPEAKER], direct: true })
+  const ambientFeel = ambientMind.emotion.state().active.find((e) => e.name === '快乐')
+  const directFeel = directMind.emotion.state().active.find((e) => e.name === '快乐')
+  assert.ok(ambientFeel && directFeel, '旁听与直聊都应记录感受')
+  assert.ok(ambientFeel.intensity < directFeel.intensity, '群聊旁听情绪强度应低于直接对话')
+})

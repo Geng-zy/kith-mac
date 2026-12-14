@@ -327,5 +327,29 @@ export function createBody(deps) {
     return '【身体】' + parts.join('，')
   }
 
-  return { tick, wake, sleepNow, feed, spend, noteOwner, state, describe, prompt }
+  /** 身体高饥饿 / 高困意对应的温和情绪信号（不改变 tick().events 契约）。 @param {BodyView} [v] */
+  function feelings(v = state({ persist: false })) {
+    if (v.asleep) return []
+    /** @type {Array<{ name: '饿' | '困', intensity: number, why: string, importance: number }>} */
+    const out = []
+    if (B('hunger') !== false && v.hunger >= 0.75) {
+      out.push({
+        name: '饿',
+        intensity: clamp(0.25 + (v.hunger - 0.75) * 1.4, 0.25, 0.55),
+        why: v.hunger >= 0.9 ? '饿得受不了了' : '有点饿了',
+        importance: 0.2,
+      })
+    }
+    if (v.sleepiness >= 0.75) {
+      out.push({
+        name: '困',
+        intensity: clamp(0.25 + (v.sleepiness - 0.75) * 1.4, 0.25, 0.55),
+        why: v.sleepiness >= 0.88 ? '困得睁不开眼了' : '有点困了',
+        importance: 0.2,
+      })
+    }
+    return out
+  }
+
+  return { tick, wake, sleepNow, feed, spend, noteOwner, state, describe, prompt, feelings }
 }

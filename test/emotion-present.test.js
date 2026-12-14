@@ -2,6 +2,7 @@
 // 以前这段埋在 createEmotion 闭包里，只能连着 store/衰减/迁怒随机一起测。
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { EMOTIONS } from '../src/mind/emotion/catalog.js'
 import { createEmotionPresent } from '../src/mind/emotion/present.js'
 
 const mk = ({ mood = { v: 0, a: 0, label: '平静' }, active = [], displacement = 1, rnd = () => 0 } = {}) =>
@@ -67,4 +68,62 @@ test('describe：气冲着别人 + 很累时，迁怒按「倾向 ×（1−亲�
   assert.ok(!/气还没消/.test(mk({ active, displacement: 0, rnd: () => 0 }).describe({ people: [], body: worn })), '倾向为 0 不迁怒')
   const close = mk({ active, displacement: 1, rnd: () => 0 }).describe({ people: ['friend'], body: worn, name: (x) => x })
   assert.match(close, /气还没消/, '亲近度只影响概率，这里随机固定为 0 仍触发')
+})
+
+test('catalog 全部情绪均有细粒度行为倾向，无一例退化为「语气会跟着变一点」且不直报情绪名', () => {
+  const p = mk()
+  for (const def of EMOTIONS) {
+    const cue = p.emotionCue(def, def.name)
+    assert.ok(cue && cue.length >= 6, `${def.name} 应有具体行为倾向`)
+    assert.notEqual(cue, '语气会跟着变一点', `${def.name} 不能退化为泛化兜底文案`)
+    assert.ok(!cue.includes(def.name), `${def.name} 的行为倾向不应直接说出情绪标签名：${cue}`)
+    const out = mk({ active: [{ name: def.name, intensity: 0.6, def, target: '' }] }).prompt({})
+    assert.match(out, /^【此刻的你】/)
+    assert.ok(out.includes(cue), `${def.name} 的 prompt 应包含对应行为倾向`)
+    assert.ok(!out.includes(def.name), `${def.name} 的 prompt 不应直接泄漏情绪名：${out}`)
+  }
+})
+
+test('混合情绪保留：正负或心疼+生气并存时，prompt 明确呈现拉扯感而不被平均成心情平常', () => {
+  const neutralMood = { v: 0.05, a: 0, label: '平平常常' }
+
+  // 1) 好笑 + 无语（无奈），线性平均 mood 接近 0，不能被抹平成「心情平常」
+  const funnyAnnoyed = mk({
+    mood: neutralMood,
+    active: [
+      { name: '好笑', intensity: 0.65, def: EMOTIONS.find((e) => e.name === '好笑') },
+      { name: '无奈', intensity: 0.55, def: EMOTIONS.find((e) => e.name === '无奈') },
+    ],
+  }).prompt({})
+  assert.doesNotMatch(funnyAnnoyed, /心情平常/, '混合情绪不能被抹平成心情平常')
+  assert.match(funnyAnnoyed, /拉扯/)
+  assert.match(funnyAnnoyed, /接梗调侃/)
+  assert.match(funnyAnnoyed, /叹了口气/)
+  assert.doesNotMatch(funnyAnnoyed, /好笑|无奈/)
+
+  // 2) 心疼 + 生气
+  const tenderAngry = mk({
+    mood: { v: -0.4, a: 0.4, label: '有点烦' },
+    active: [
+      { name: '心疼', intensity: 0.7, def: EMOTIONS.find((e) => e.name === '心疼') },
+      { name: '生气', intensity: 0.6, def: EMOTIONS.find((e) => e.name === '生气') },
+    ],
+  }).prompt({})
+  assert.match(tenderAngry, /拉扯/)
+  assert.match(tenderAngry, /护一护对方/)
+  assert.match(tenderAngry, /话会比平时短/)
+  assert.doesNotMatch(tenderAngry, /心疼|生气/)
+
+  // 3) 怀旧 + 失落
+  const nostalgicLost = mk({
+    mood: neutralMood,
+    active: [
+      { name: '怀旧', intensity: 0.5, def: EMOTIONS.find((e) => e.name === '怀旧') },
+      { name: '失落', intensity: 0.5, def: EMOTIONS.find((e) => e.name === '失落') },
+    ],
+  }).prompt({})
+  assert.doesNotMatch(nostalgicLost, /心情平常/)
+  assert.match(nostalgicLost, /拉扯/)
+  assert.match(nostalgicLost, /回味感/)
+  assert.match(nostalgicLost, /不太想开玩笑/)
 })

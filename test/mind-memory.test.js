@@ -224,7 +224,7 @@ test('睡觉整理：提炼不同日子反复出现的事、建联系、改写�
   const ra = s.mem.row(a)
   assert.equal(ra.gist, '甲好像周一喝了奶茶')
   assert.equal(ra.data.original.gist, '甲周一喝奶茶', '原始记录留着')
-  assert.equal(ra.data.emotion.intensity, 0.45, '情绪淡了一点')
+  assert.equal(ra.data.emotion.intensity, 0.275, '情绪按默认 sleepSoften=0.45 淡了近半')
   assert.equal(s.mem.row(old).status, 'archived')
   assert.equal(report.dream.remembered, true)
   assert.equal(s.mem.list({ kind: 'dream' })[0].kind, 'dream')

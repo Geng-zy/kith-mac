@@ -187,25 +187,44 @@ export function createEmotion(deps) {
     const s = load()
     const at = now()
     const mood = updateMood(s, at, body)
-    const active = s.active.map((e) => ({ name: e.name, intensity: strength(e, at), target: e.target, why: e.why, hidden: e.hidden, window: e.window, source: e.source, eventId: e.eventId, at: e.startedAt ?? e.at, def: emotionOf(e.name) }))
+    const active = s.active.map((e) => ({ name: e.name, intensity: strength(e, at), ...(e.valence !== undefined ? { valence: e.valence } : {}), target: e.target, why: e.why, hidden: e.hidden, window: e.window, source: e.source, eventId: e.eventId, at: e.startedAt ?? e.at, def: emotionOf(e.name) }))
       .filter((e) => e.intensity >= 0.05)
       .sort((a, b) => b.intensity - a.intensity)
     return { mood: { ...mood, label: moodLabel(mood.v, mood.a) }, active }
   }
 
-  /** 睡一觉，情绪淡一点（只做很弱的缓和；研究结论不一致）。 */
-  function afterSleep() {
-    const k = Number(E('sleepSoften')) || 0
+  /**
+   * 睡一觉，昨日负面情绪按 sleepSoften 与睡眠质量自然消退；睡饱自然醒且无强负情绪时生成轻度「安心」。
+   * @param {{ hours?: number, quality?: number, wokenUp?: boolean }} [opts]
+   */
+  function afterSleep(opts) {
+    const baseK = clamp(Number(E('sleepSoften')) || 0, 0, 0.95)
+    const hasQuality = Boolean(opts && (Number(opts.quality) > 0 || Number(opts.hours) > 0))
+    const q = hasQuality
+      ? (Number.isFinite(opts?.quality) && Number(opts?.quality) > 0 ? clamp(opts?.quality, 0, 1) : clamp((Number(opts?.hours) || 0) / 8, 0, 1))
+      : 1
+    const negSoften = hasQuality ? clamp(baseK * (0.5 + 0.5 * q), 0, 0.9) : baseK
     const s = load()
     const at = now()
     updateMood(s, at, deps.body?.())
     for (const e of s.active) {
-      const i = strength(e, at) * (1 - k)
+      const def = emotionOf(e.name)
+      const isNegative = (e.valence ?? def?.v ?? 0) < 0
+      const soften = isNegative ? negSoften : negSoften * 0.4
+      const i = strength(e, at) * (1 - soften)
       e.startedAt ??= e.at
       e.i0 = i
       e.at = at
     }
+    const hasStrongNegative = s.active.some((e) => {
+      const def = emotionOf(e.name)
+      return (e.valence ?? def?.v ?? 0) < -0.2 && e.i0 >= 0.45
+    })
     save(s)
+    const wellRested = Boolean(opts && opts.wokenUp === false && (q >= 0.75 || (Number(opts.hours) || 0) >= 6.5))
+    if (wellRested && !hasStrongNegative) {
+      feel([{ name: '安心', intensity: 0.28, why: '睡了个好觉', importance: 0.25 }], { source: 'body' })
+    }
   }
 
   /** Reappraisal softens only feelings carried by the thoughts being reconsidered. @param {number[]} thoughtTimes */
