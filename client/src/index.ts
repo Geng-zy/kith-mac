@@ -20,7 +20,7 @@ import { WhaleIcon } from './components/WhaleIcon'
 import { inject } from './lib/api'
 import { PANEL_CACHE } from './lib/cache'
 import { AB_CONFIRM, useConfirm } from './lib/confirmBus'
-import { FIND_SECTIONS, NAV_GROUPS, TABS, normalizeTabRoute, visibleSectionsFor, visibleTabs } from './lib/navData'
+import { FIND_SECTIONS, NAV_GROUPS, TABS, availableSubTabsFor, normalizeTabRoute, resolveHubSubTab, sectionSubTabFor, visibleSectionsFor, visibleTabs } from './lib/navData'
 import { buildPageModel } from './lib/pageModel'
 import { PLATFORM_CATALOG, addedPlatformItems, buildClearedPlatformSavePatch, isPlatformAdded } from './lib/platforms'
 import { AB_TOAST } from './lib/toastBus'
@@ -45,6 +45,9 @@ export { inject, apply, KithPage, WhaleIcon }
 export const __panelTest = {
   visibleTabs,
   visibleSectionsFor,
+  sectionSubTabFor,
+  availableSubTabsFor,
+  resolveHubSubTab,
   normalizeTabRoute,
   NAV_GROUPS,
   TABS,

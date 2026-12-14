@@ -12,6 +12,17 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v2.2.1 · 修复 FFmpeg SHA256 404、找回关于侧栏与修复 Hub 分区锚点
+
+- **变更范围**：
+  - Task 1：`src/core/tools-managed.js` 新增 `resolveFinalDownloadUrl`（逐跳校验 `https:` 与 SSRF、最多 5 跳、支持 `HEAD` 404/405 降级 `GET` 探测 `Location`），`installManagedFfmpeg` 先解析最终下载 URL 再拉取 `${resolvedUrl}.sha256` 与对应 zip，`test/tools-managed.test.js` 补齐本地 mock HTTP 302/307 重定向与 SSRF 拦截用例；
+  - Task 2：`client/src/lib/navData.tsx` 在 `system` 分组末尾加回 `about`、`client/src/components/Navigation.tsx` 将左下角按钮文案改为 `关于 · v{version}` 并去除重复搜索条目，同步更新 `test/panel-mind.test.js`、`test/client-page-model.test.js`、`test/about-panel.test.js`；
+  - Task 3：`client/src/lib/navData.tsx`、`HubPages.tsx`、`KithPage.tsx`、`LocalApi.tsx`、`Navigation.tsx`、`scripts/ui-shot.mjs` 联动实现 `visibleSectionsFor` 按当前激活 `subTab` 过滤，有效分区 `<= 1` 时自动隐藏顶部快捷栏，并补齐 6 个 Hub 页子页签过滤单测；
+  - Task 4：核验根目录无历史 `.tgz` 残留且 `AGENTS.md` 已同步为 `Kith（kith-mac）` 与 `main` 发布工作流。
+- **门禁与测试**：`build:client`、`typecheck`、`oxlint`、`arch:check`、`check`、`inventory`（待审 0）、`ui-shot.mjs`（`runtime`、`about` 与全部 6 个 Hub 页及 WCAG AA 按钮对比度 `>= 4.5:1`）、`npm test` 全量通过。
+
+---
+
 ## v2.2.0 · 侧边栏与信息架构大瘦身 + 彻底消除全部 6 处重复设置
 
 - **变更范围**：

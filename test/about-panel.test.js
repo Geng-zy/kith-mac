@@ -24,10 +24,30 @@ function loadPanel() {
   return loader.factory((name) => (name === 'react' ? React : primitives)).__panelTest
 }
 
-test('关于页通过系统导航打开', () => {
-  assert.match(src, /id:\s*["']system["'][\s\S]*?id:\s*["']about["'],\s*label:\s*["']关于["']/)
-  assert.match(src, /id:\s*["']about["'][^\n]*search:\s*["'][^"']*版本/)
+test('关于页通过系统导航打开，且左下角按钮显示「关于 · v{version}」与无版本回退「关于」', () => {
+  const panel = loadPanel()
+  const systemGroup = panel.NAV_GROUPS.find((g) => g.id === 'system')
+  assert.ok(systemGroup, '存在 system 分组')
+  assert.equal(systemGroup.pages.at(-1).id, 'about', 'system 分组末尾包含 about')
+  assert.equal(systemGroup.pages.at(-1).label, '关于')
+  assert.match(systemGroup.pages.at(-1).search, /版本.*更新/)
   assert.match(src, /about:\s*About/)
+
+  const renderNav = (version, extra = {}) => JSON.stringify(panel.WorkspaceNav({
+    groups: panel.NAV_GROUPS,
+    current: { id: 'overview', label: '概览', group: 'home' },
+    go() {},
+    dirtyOf: () => false,
+    version,
+    collapsedGroup: null,
+    toggleGroup() {},
+    ...extra,
+  }))
+  assert.match(renderNav('2.2.1'), /关于 · v2\.2\.1/)
+  assert.doesNotMatch(renderNav(''), /关于 · v/)
+  assert.match(renderNav(''), /"ab-build"[\s\S]*"关于"/)
+  assert.match(renderNav('2.2.1', { hasUpdate: true }), /有更新/)
+  assert.match(renderNav('2.2.1', { pendingRestart: true }), /需重启/)
 })
 
 test('关于页的手册与版本指向本分支，上游链接用于署名', () => {

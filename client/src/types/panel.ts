@@ -205,4 +205,5 @@ export interface TabPageProps {
   embedded?: boolean
   updateInfo?: UpdateCheckResult | null
   onUpdateInfo?: (next: UpdateCheckResult | null) => void
+  onSubTabChange?: (pageId: string, subTab: string, userPicked?: boolean) => void
 }

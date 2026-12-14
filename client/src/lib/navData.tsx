@@ -49,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
+    { id: 'about', label: '关于', search: '版本 更新 镜像 仓库 手册 许可 鸣谢 开源 检查新版本 升级 重启' },
   ] },
 ]
 
@@ -159,22 +160,72 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['security-browser', 'DSH 侧边浏览器', '浏览器 侧边栏 Ego 共享 独立窗口'],
     ['mind-local-model', '本地小模型', '一键安装 本地念头 MLX Python'],
     ['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测'],
+    ['local-interface', '本地接口', '脚本 模板 GPT-SoVITS SD ComfyUI 本地服务'],
   ],
   extensions: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
   backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],
 }
 
+export function sectionSubTabFor(pageId: string, section: string): string | undefined {
+  if (pageId === 'mind') return section === 'mind-feelings' || section === 'mood-history' ? 'now' : 'inner'
+  if (pageId === 'memory') return section.startsWith('knowledge-') ? 'knowledge' : 'memory'
+  if (pageId === 'audio') return section.startsWith('song-') ? 'song' : section.startsWith('asr-') ? 'asr' : 'tts'
+  if (pageId === 'visual') return section.startsWith('video-') ? 'video' : section.startsWith('stickers-') ? 'stickers' : 'imagegen'
+  if (pageId === 'runtime') return section === 'mind-local-model' ? 'localModel' : section.startsWith('local-') ? 'local' : 'security'
+  if (pageId === 'extensions') return section.startsWith('market-') ? 'market' : 'installed'
+  return undefined
+}
+
+export function availableSubTabsFor(
+  pageId: string,
+  st: Pick<PanelState, 'modules'> | null | undefined,
+): string[] | null {
+  if (pageId === 'mind') return ['now', 'inner']
+  if (pageId === 'memory') return ['memory', 'knowledge']
+  if (pageId === 'audio') {
+    return [...(modOn(st, 'voice') ? ['tts', 'asr'] : []), ...(modOn(st, 'song') ? ['song'] : [])]
+  }
+  if (pageId === 'visual') {
+    return [
+      ...(modOn(st, 'imagegen') ? ['imagegen'] : []),
+      ...(modOn(st, 'video') ? ['video'] : []),
+      ...(modOn(st, 'stickers') ? ['stickers'] : []),
+    ]
+  }
+  if (pageId === 'runtime') return ['security', 'localModel', 'local']
+  if (pageId === 'extensions') return ['installed', 'market']
+  return null
+}
+
+export function resolveHubSubTab(
+  pageId: string,
+  st: Pick<PanelState, 'modules'> | null | undefined,
+  candidates: Array<string | undefined | null> = [],
+): string | undefined {
+  const avail = availableSubTabsFor(pageId, st)
+  if (!avail) return undefined
+  for (const cand of candidates) {
+    if (cand && avail.includes(cand)) return cand
+  }
+  return avail[0] || ''
+}
+
 export function visibleSectionsFor(
   pageId: string,
   st: Pick<PanelState, 'modules'> | null | undefined,
+  subTab?: string,
 ): Array<[string, string, string]> {
   return (FIND_SECTIONS[pageId] || []).filter(([section]) => {
     if (section === 'qq-group-admin') return modOn(st, 'group-admin')
     if (section.startsWith('diary-')) return modOn(st, section === 'diary-social' ? 'qzone-social' : 'diary')
-    if (section.startsWith('voice-')) return modOn(st, 'voice')
-    if (section.startsWith('song-')) return modOn(st, 'song')
-    if (section.startsWith('image-')) return modOn(st, 'imagegen')
-    if (section.startsWith('video-')) return modOn(st, 'video')
+    if (section.startsWith('voice-') && !modOn(st, 'voice')) return false
+    if (section.startsWith('song-') && !modOn(st, 'song')) return false
+    if (section.startsWith('image-') && !modOn(st, 'imagegen')) return false
+    if (section.startsWith('video-') && !modOn(st, 'video')) return false
+    if (subTab !== undefined) {
+      const ownerSubTab = sectionSubTabFor(pageId, section)
+      if (ownerSubTab !== undefined && ownerSubTab !== subTab) return false
+    }
     return true
   })
 }

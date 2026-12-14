@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Empty } from '../components/StateViews'
 import { cx } from '../lib/format'
-import { modOn } from '../lib/navData'
+import { modOn, sectionSubTabFor } from '../lib/navData'
 import type { JumpTarget, TabPageProps } from '../types'
 import { Asr } from './Asr'
 import { ImageGen } from './ImageGen'
@@ -42,6 +42,7 @@ export function HubTabs({
   emptyTitle = '相关模块尚未启用',
   emptyText = '去「扩展与模块」启用对应模块后，这里会自动显示对应功能标签。',
   onOpenExtensions,
+  onSubTabChange,
 }: {
   pageId: string
   ariaLabel: string
@@ -52,6 +53,7 @@ export function HubTabs({
   emptyTitle?: string
   emptyText?: string
   onOpenExtensions?: () => void
+  onSubTabChange?: (pageId: string, subTab: string, userPicked?: boolean) => void
 }) {
   const resolveTarget = (target: JumpTarget | null | undefined, available: HubSubTab[]): string => {
     if (target?.subTab && available.some((t) => t.id === target.subTab)) return target.subTab
@@ -87,7 +89,14 @@ export function HubTabs({
     }
   }, [jump, idsKey])
 
-  if (!tabs.length) {
+  const current = tabs.find((t) => t.id === activeId) || tabs[0]
+  const resolvedActiveId = current?.id || ''
+
+  useEffect(() => {
+    onSubTabChange?.(pageId, resolvedActiveId, false)
+  }, [pageId, resolvedActiveId, onSubTabChange])
+
+  if (!tabs.length || !current) {
     return (
       <div className="ab-grid">
         <Empty
@@ -101,10 +110,10 @@ export function HubTabs({
     )
   }
 
-  const current = tabs.find((t) => t.id === activeId) || tabs[0]!
   const pick = (id: string) => {
     setActiveId(id)
     writeStoredSubTab(pageId, id)
+    onSubTabChange?.(pageId, id, true)
   }
   const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx = -1
@@ -164,7 +173,8 @@ export function MindHub(props: TabPageProps) {
       tabs={tabs}
       jump={props.jump}
       defaultTab="now"
-      sectionToTab={(sec) => (sec === 'mind-feelings' || sec === 'mood-history' ? 'now' : 'inner')}
+      sectionToTab={(sec) => sectionSubTabFor('mind', sec)}
+      onSubTabChange={props.onSubTabChange}
     />
   )
 }
@@ -181,7 +191,8 @@ export function MemoryHub(props: TabPageProps) {
       tabs={tabs}
       jump={props.jump}
       defaultTab="memory"
-      sectionToTab={(sec) => (sec.startsWith('knowledge-') ? 'knowledge' : 'memory')}
+      sectionToTab={(sec) => sectionSubTabFor('memory', sec)}
+      onSubTabChange={props.onSubTabChange}
     />
   )
 }
@@ -206,7 +217,8 @@ export function AudioHub(props: TabPageProps) {
       ariaLabel="语音与翻唱分区"
       tabs={tabs}
       jump={props.jump}
-      sectionToTab={(sec) => (sec.startsWith('song-') ? 'song' : sec.startsWith('asr-') ? 'asr' : 'tts')}
+      sectionToTab={(sec) => sectionSubTabFor('audio', sec)}
+      onSubTabChange={props.onSubTabChange}
       emptyTitle="语音与翻唱模块均未启用"
       emptyText="在「扩展与模块」中开启语音（voice）或翻唱（song）模块后即可使用。"
       onOpenExtensions={() => props.go('extensions', { subTab: 'installed' })}
@@ -231,7 +243,8 @@ export function VisualHub(props: TabPageProps) {
       ariaLabel="视觉创作分区"
       tabs={tabs}
       jump={props.jump}
-      sectionToTab={(sec) => (sec.startsWith('video-') ? 'video' : sec.startsWith('stickers-') ? 'stickers' : 'imagegen')}
+      sectionToTab={(sec) => sectionSubTabFor('visual', sec)}
+      onSubTabChange={props.onSubTabChange}
       emptyTitle="视觉创作模块均未启用"
       emptyText="在「扩展与模块」中开启生图（imagegen）、生视频（video）或表情包（stickers）模块后即可使用。"
       onOpenExtensions={() => props.go('extensions', { subTab: 'installed' })}
@@ -252,7 +265,8 @@ export function RuntimeHub(props: TabPageProps) {
       tabs={tabs}
       jump={props.jump}
       defaultTab="security"
-      sectionToTab={(sec) => (sec === 'mind-local-model' ? 'localModel' : sec.startsWith('local-') ? 'local' : 'security')}
+      sectionToTab={(sec) => sectionSubTabFor('runtime', sec)}
+      onSubTabChange={props.onSubTabChange}
     />
   )
 }
@@ -269,7 +283,8 @@ export function ExtensionsHub(props: TabPageProps) {
       tabs={tabs}
       jump={props.jump}
       defaultTab="installed"
-      sectionToTab={(sec) => (sec.startsWith('market-') ? 'market' : 'installed')}
+      sectionToTab={(sec) => sectionSubTabFor('extensions', sec)}
+      onSubTabChange={props.onSubTabChange}
     />
   )
 }

@@ -96,7 +96,7 @@ test('工作台侧栏精简为 5 大功能组 + 概览，平台按接入状态�
   const tabGroups = () => new Map(panel.visibleTabs({ modules, config: { platforms: { qq: { enabled: true } } } }).map(({ id, group }) => [id, group]))
   const groups = tabGroups()
   assert.deepEqual([...panel.NAV_GROUPS.map((g) => g.id)], ['home', 'mind', 'platforms', 'qq', 'media', 'system'])
-  assert.equal(panel.TABS.length, 17, '静态侧栏精确为 概览 + 16 项功能')
+  assert.equal(panel.TABS.length, 18, '静态侧栏精确为 概览 + 17 项功能（含系统分组末尾的关于）')
   assert.equal(groups.get('mind'), 'mind')
   assert.equal(groups.get('memory'), 'mind')
   assert.equal(groups.get('people'), 'mind')
@@ -110,8 +110,9 @@ test('工作台侧栏精简为 5 大功能组 + 概览，平台按接入状态�
   assert.equal(groups.has('platform:feishu'), false, '未添加的平台默认不占用左侧栏')
   assert.equal(groups.get('runtime'), 'system')
   assert.equal(groups.get('extensions'), 'system')
-  assert.equal(groups.has('about'), false, 'about 已从系统侧栏移除，仅保留左下角版本入口与全局搜索')
-  assert.ok(visible.length === 18, '静态 17 项 + 已接入 QQ 1 项')
+  assert.equal(groups.get('about'), 'system', 'about 位于系统分组末尾，便于直接点击')
+  assert.equal(panel.NAV_GROUPS.find((g) => g.id === 'system').pages.at(-1).id, 'about')
+  assert.ok(visible.length === 19, '静态 18 项 + 已接入 QQ 1 项')
   for (const id of ['pet', 'douyin', 'heybox']) assert.equal(groups.has(id), false)
   modules.push({ id: 'pet', running: 'user' }, { id: 'douyin', running: null }, { id: 'heybox', running: 'user' })
   for (const id of ['pet', 'douyin', 'heybox']) assert.equal(tabGroups().has(id), false, `${id} 已经是外部模块，核心不再有页面`)
@@ -445,4 +446,48 @@ test('合并容器页：分段页签可按 jump.subTab 切换，且仅在安全�
   const audioHubProps = findAll(audioAllOff, panel.HubTabs)[0].props
   assert.equal(audioHubProps.tabs.length, 0)
   assert.match(audioHubProps.emptyTitle || '', /语音与翻唱模块均未启用/)
+})
+
+test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区 <= 1 时 SectionNav 自动隐藏', () => {
+  const { panel, render } = setupPanel()
+  const allMods = ['voice', 'song', 'imagegen', 'video', 'stickers', 'group-admin'].map((id) => ({ id, running: 'builtin' }))
+  const st = { modules: allMods }
+  const idsOf = (pageId, subTab) => [...panel.visibleSectionsFor(pageId, st, subTab)].map(([id]) => id)
+
+  // runtime Hub
+  assert.deepEqual(idsOf('runtime', 'security'), ['security-remote', 'security-download', 'security-browser'])
+  assert.deepEqual(idsOf('runtime', 'localModel'), ['mind-local-model'])
+  assert.deepEqual(idsOf('runtime', 'local'), ['local-ffmpeg', 'local-interface'])
+  // 不传 subTab（用于全局搜索）返回所有已启用分区
+  assert.equal(idsOf('runtime').length, 6)
+
+  // mind Hub
+  assert.deepEqual(idsOf('mind', 'now'), ['mind-feelings'])
+  assert.deepEqual(idsOf('mind', 'inner'), ['mind-journal', 'mind-wants', 'mind-actions', 'mind-outreach', 'mind-grants'])
+
+  // memory Hub
+  assert.deepEqual(idsOf('memory', 'memory'), ['memory-entries', 'memory-privacy', 'memory-vectors', 'memory-chat-log', 'memory-dreams'])
+  assert.deepEqual(idsOf('memory', 'knowledge'), ['knowledge-files'])
+
+  // audio Hub
+  assert.deepEqual(idsOf('audio', 'tts'), ['voice-rvc'])
+  assert.deepEqual(idsOf('audio', 'asr'), [])
+  assert.deepEqual(idsOf('audio', 'song'), ['song-effects', 'song-netease'])
+
+  // visual Hub
+  assert.deepEqual(idsOf('visual', 'imagegen'), ['image-fallbacks', 'image-appearance', 'image-library'])
+  assert.deepEqual(idsOf('visual', 'video'), ['video-backend', 'video-understand'])
+  assert.deepEqual(idsOf('visual', 'stickers'), [])
+
+  // extensions Hub
+  assert.deepEqual(idsOf('extensions', 'installed'), ['modules-simulate', 'modules-create'])
+  assert.deepEqual(idsOf('extensions', 'market'), [])
+
+  // SectionNav：分区数 <= 1 时返回 null（隐藏），>= 2 时渲染锚点栏
+  assert.equal(render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'localModel') }), null)
+  assert.equal(render(panel.SectionNav, { pageId: 'mind', go() {}, sections: panel.visibleSectionsFor('mind', st, 'now') }), null)
+  assert.equal(render(panel.SectionNav, { pageId: 'extensions', go() {}, sections: panel.visibleSectionsFor('extensions', st, 'market') }), null)
+  const localNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'local'), subTab: 'local' })
+  assert.ok(localNav && localNav.type === 'nav', 'runtime/local 有 2 个分区时渲染 SectionNav')
+  assert.equal(findAll(localNav, 'button').length, 2)
 })

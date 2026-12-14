@@ -7,7 +7,7 @@ import { WhaleIcon } from '../components/WhaleIcon'
 import { HOST, PANEL_ID, get, post } from '../lib/api'
 import { PANEL_CACHE } from '../lib/cache'
 import { clone } from '../lib/format'
-import { navIcon, normalizeTabRoute, visibleSectionsFor, visibleTabs } from '../lib/navData'
+import { navIcon, normalizeTabRoute, resolveHubSubTab, sectionSubTabFor, visibleSectionsFor, visibleTabs } from '../lib/navData'
 import { buildPageModel } from '../lib/pageModel'
 import { addedPlatformItems } from '../lib/platforms'
 import { isMacLike, primitives } from '../lib/primitives'
@@ -46,6 +46,11 @@ export function KithPage() {
     } catch { return null }
   })
   const [collapsedGroup, setCollapsedGroup] = useState<string | null>(null)
+  const [hubSubTabs, setHubSubTabs] = useState<Record<string, string>>({})
+  const onSubTabChange = useCallback((pageId: string, subTab: string, userPicked?: boolean) => {
+    setHubSubTabs((prev) => (prev[pageId] === subTab ? prev : { ...prev, [pageId]: subTab }))
+    if (userPicked) setJump(null)
+  }, [])
   const [wizardOpen, setWizardOpen] = useState(false)
   const [dismissedRestartVer, setDismissedRestartVer] = useState('')
   const restartDialogRef = useRef<HTMLDialogElement | null>(null)
@@ -329,6 +334,7 @@ export function KithPage() {
     pageState: { loading: !st, error: err, retry: reload },
     updateInfo: updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) ? updateInfo : null,
     onUpdateInfo: saveUpdateCache,
+    onSubTabChange,
   }
   const showWizard = !cfg.setupDone || wizardOpen
 
@@ -356,6 +362,13 @@ export function KithPage() {
       </div>
     )
   }
+  const activeSubTab = (() => {
+    let stored = ''
+    try { stored = localStorage.getItem('kith.subtab.' + current.id) || '' } catch {}
+    const fromJumpSection = jump?.section ? sectionSubTabFor(current.id, jump.section) : undefined
+    return resolveHubSubTab(current.id, st, [jump?.subTab, fromJumpSection, hubSubTabs[current.id], stored])
+  })()
+  const activeSections = visibleSectionsFor(current.id, st, activeSubTab)
   return (
     <div className="ab-root" ref={scrollRef}>
       <div className="ab-workspace">
@@ -390,7 +403,7 @@ export function KithPage() {
           {group.pages.length > 1 ? (
             <PageNav key={group.id} group={group} current={current} go={go} dirtyOf={tabDirty} expanded={collapsedGroup !== group.id} />
           ) : null}
-          <SectionNav pageId={current.id} go={go} sections={visibleSectionsFor(current.id, st)} activeId={jump?.section} />
+          <SectionNav pageId={current.id} go={go} sections={activeSections} activeId={jump?.section} subTab={activeSubTab} />
           <div key={current.id} className="ab-content" role="region" aria-label={current.label}>
             {current.id === 'overview' ? null : <h1 className="ab-page-title">{current.label}</h1>}
             {err ? <ErrorBlock title="读不到插件状态" message={err} hint="插件可能正在重载；也可以看一下日志页。" onRetry={() => reload()} /> : null}

@@ -92,7 +92,7 @@ export function LocalApi({ draft, setDraft, toast, slot }: { draft: KithConfig; 
       {slot === 'video' ? <Card title="本地视频脚本" desc="生成视频需要可用的本机服务和接入脚本。" /> : slot ? null : (
         <>
           <ManagedFfmpegCard draft={draft} setDraft={setDraft} toast={toast} />
-          <Card title="本地接口" desc="想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。">
+          <Card section="local-interface" title="本地接口" desc="想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。">
             <div className="ab-flex">
               <code className="ab-small ab-code-path">{st ? st.dir : '…'}</code>
               <Btn small={true} onClick={() => post('/local/open').then((r) => toast(r.message))}>打开文件夹</Btn>

@@ -654,7 +654,8 @@ window.__ModuleLoader__.load({
         { id: "runtime", label: "安全与本地运行", search: "安全防护 SSRF 内网 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI" },
         { id: "extensions", label: "扩展与模块", search: "已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式" },
         { id: "backup", label: "备份与恢复", search: "换电脑 迁移 导入 导出 WebDAV Gitee" },
-        { id: "logs", label: "日志", search: "诊断 报错" }
+        { id: "logs", label: "日志", search: "诊断 报错" },
+        { id: "about", label: "关于", search: "版本 更新 镜像 仓库 手册 许可 鸣谢 开源 检查新版本 升级 重启" }
       ] }
     ];
     var LEGACY_TAB_MAP = {
@@ -759,19 +760,58 @@ window.__ModuleLoader__.load({
         ["security-download", "SSRF 防护", "内网 下载 安全策略"],
         ["security-browser", "DSH 侧边浏览器", "浏览器 侧边栏 Ego 共享 独立窗口"],
         ["mind-local-model", "本地小模型", "一键安装 本地念头 MLX Python"],
-        ["local-ffmpeg", "FFmpeg 工具管理", "Apple Silicon 托管 安装 下载 探测"]
+        ["local-ffmpeg", "FFmpeg 工具管理", "Apple Silicon 托管 安装 下载 探测"],
+        ["local-interface", "本地接口", "脚本 模板 GPT-SoVITS SD ComfyUI 本地服务"]
       ],
       extensions: [["modules-simulate", "模拟测试", "扩展模块 接线 工具调试"], ["modules-create", "新建一个模块", "自定义 模板 插件"]],
       backup: [["backup-cloud", "云备份", "WebDAV Gitee 自动 定时"], ["backup-restore", "从备份恢复", "导入 换电脑 还原"]]
     };
-    function visibleSectionsFor(pageId, st) {
+    function sectionSubTabFor(pageId, section) {
+      if (pageId === "mind") return section === "mind-feelings" || section === "mood-history" ? "now" : "inner";
+      if (pageId === "memory") return section.startsWith("knowledge-") ? "knowledge" : "memory";
+      if (pageId === "audio") return section.startsWith("song-") ? "song" : section.startsWith("asr-") ? "asr" : "tts";
+      if (pageId === "visual") return section.startsWith("video-") ? "video" : section.startsWith("stickers-") ? "stickers" : "imagegen";
+      if (pageId === "runtime") return section === "mind-local-model" ? "localModel" : section.startsWith("local-") ? "local" : "security";
+      if (pageId === "extensions") return section.startsWith("market-") ? "market" : "installed";
+      return void 0;
+    }
+    function availableSubTabsFor(pageId, st) {
+      if (pageId === "mind") return ["now", "inner"];
+      if (pageId === "memory") return ["memory", "knowledge"];
+      if (pageId === "audio") {
+        return [...modOn(st, "voice") ? ["tts", "asr"] : [], ...modOn(st, "song") ? ["song"] : []];
+      }
+      if (pageId === "visual") {
+        return [
+          ...modOn(st, "imagegen") ? ["imagegen"] : [],
+          ...modOn(st, "video") ? ["video"] : [],
+          ...modOn(st, "stickers") ? ["stickers"] : []
+        ];
+      }
+      if (pageId === "runtime") return ["security", "localModel", "local"];
+      if (pageId === "extensions") return ["installed", "market"];
+      return null;
+    }
+    function resolveHubSubTab(pageId, st, candidates = []) {
+      const avail = availableSubTabsFor(pageId, st);
+      if (!avail) return void 0;
+      for (const cand of candidates) {
+        if (cand && avail.includes(cand)) return cand;
+      }
+      return avail[0] || "";
+    }
+    function visibleSectionsFor(pageId, st, subTab) {
       return (FIND_SECTIONS[pageId] || []).filter(([section]) => {
         if (section === "qq-group-admin") return modOn(st, "group-admin");
         if (section.startsWith("diary-")) return modOn(st, section === "diary-social" ? "qzone-social" : "diary");
-        if (section.startsWith("voice-")) return modOn(st, "voice");
-        if (section.startsWith("song-")) return modOn(st, "song");
-        if (section.startsWith("image-")) return modOn(st, "imagegen");
-        if (section.startsWith("video-")) return modOn(st, "video");
+        if (section.startsWith("voice-") && !modOn(st, "voice")) return false;
+        if (section.startsWith("song-") && !modOn(st, "song")) return false;
+        if (section.startsWith("image-") && !modOn(st, "imagegen")) return false;
+        if (section.startsWith("video-") && !modOn(st, "video")) return false;
+        if (subTab !== void 0) {
+          const ownerSubTab = sectionSubTabFor(pageId, section);
+          if (ownerSubTab !== void 0 && ownerSubTab !== subTab) return false;
+        }
         return true;
       });
     }
@@ -1481,12 +1521,12 @@ window.__ModuleLoader__.load({
           /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-rail-label" }, g.label, hasPages ? navIcon("chevron") : null),
           (!active || hasPages && !expanded) && g.pages.some((t) => dirtyOf(t.id)) ? unsavedDot() : null
         ), hasPages ? /* @__PURE__ */ import_react5.default.createElement(PageNav, { group: g, current: current2, go, dirtyOf, expanded, rail: true }) : null);
-      })), /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: "ab-build", onClick: () => go("about") }, /* @__PURE__ */ import_react5.default.createElement("span", null, "v" + version), pendingRestart ? /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-badge", style: { marginLeft: 6, background: "var(--ab-warn)", color: "var(--ab-on-accent)", fontSize: 10, padding: "1px 6px", borderRadius: 999 } }, "需重启") : hasUpdate ? /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-badge", style: { marginLeft: 6, background: "var(--ab-sea)", color: "var(--ab-on-accent)", fontSize: 10, padding: "1px 6px", borderRadius: 999 } }, "有更新") : null, navIcon("next")));
+      })), /* @__PURE__ */ import_react5.default.createElement("button", { type: "button", className: "ab-build", onClick: () => go("about") }, /* @__PURE__ */ import_react5.default.createElement("span", null, version ? `关于 · v${version}` : "关于"), pendingRestart ? /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-badge", style: { marginLeft: 6, background: "var(--ab-warn)", color: "var(--ab-on-accent)", fontSize: 10, padding: "1px 6px", borderRadius: 999 } }, "需重启") : hasUpdate ? /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-badge", style: { marginLeft: 6, background: "var(--ab-sea)", color: "var(--ab-on-accent)", fontSize: 10, padding: "1px 6px", borderRadius: 999 } }, "有更新") : null, navIcon("next")));
     }
-    function SectionNav({ pageId, go, sections, activeId }) {
+    function SectionNav({ pageId, go, sections, activeId, subTab }) {
       const list = (sections || []).filter((s) => s && s[0]);
       if (list.length < 2) return null;
-      return /* @__PURE__ */ import_react5.default.createElement("nav", { className: "ab-section-nav", "aria-label": "本页分区" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-section-nav-label" }, "分区"), list.map(([id, label]) => /* @__PURE__ */ import_react5.default.createElement("button", { key: id, type: "button", "aria-current": activeId === id ? "location" : void 0, onClick: () => go(pageId, { section: id }) }, label)));
+      return /* @__PURE__ */ import_react5.default.createElement("nav", { className: "ab-section-nav", "aria-label": "本页分区" }, /* @__PURE__ */ import_react5.default.createElement("span", { className: "ab-section-nav-label" }, "分区"), list.map(([id, label]) => /* @__PURE__ */ import_react5.default.createElement("button", { key: id, type: "button", "aria-current": activeId === id ? "location" : void 0, onClick: () => go(pageId, subTab ? { section: id, subTab } : { section: id }) }, label)));
     }
     function FeatureFinder({ groups, go, st, embeddedModules }) {
       const [find, setFind] = (0, import_react5.useState)(null);
@@ -1577,7 +1617,7 @@ window.__ModuleLoader__.load({
             path,
             search,
             section,
-            subTab: sk === "diary" ? "diary" : sk === "connect" ? "connect" : void 0
+            subTab: sk === "diary" ? "diary" : sk === "connect" ? "connect" : sectionSubTabFor(t.id, section)
           }))
         );
         const settings = t.id === "mindsettings" ? (params || []).filter((p) => !DEDUPED_MIND_SETTING_KEYS.has(p.key)).map((p) => ({
@@ -1602,14 +1642,7 @@ window.__ModuleLoader__.load({
         path: "平台 / 按需接入",
         search: [p.label, p.badge, p.description, p.search].filter(Boolean).join(" ")
       })) : [];
-      const aboutCatalog = open ? [{
-        id: "about",
-        tab: "about",
-        label: "关于与更新",
-        path: "系统 / 左下角版本号",
-        search: "版本 更新 检查新版本 许可 鸣谢 开源 升级 重启"
-      }] : [];
-      const catalog = [...visibleCatalog, ...unaddedCatalog, ...aboutCatalog];
+      const catalog = [...visibleCatalog, ...unaddedCatalog];
       const hits = words.length ? catalog.flatMap((entry) => {
         const title = entry.label.toLowerCase();
         const haystack = [title, entry.path, entry.search, entry.id, ...entry.aliases || []].join(" ").toLowerCase();
@@ -3617,7 +3650,7 @@ window.__ModuleLoader__.load({
       };
       if (loadErr) return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react18.default.createElement(ErrorBlock, { title: "读不到本地接口状态", message: loadErr, hint: "脚本放在数据目录 local/，改完即生效。", onRetry: load }));
       const items = st ? (st.list || []).filter((x) => !slot || x.slot === slot) : [];
-      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, slot === "video" ? /* @__PURE__ */ import_react18.default.createElement(Card, { title: "本地视频脚本", desc: "生成视频需要可用的本机服务和接入脚本。" }) : slot ? null : /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(ManagedFfmpegCard, { draft, setDraft, toast }), /* @__PURE__ */ import_react18.default.createElement(Card, { title: "本地接口", desc: "想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react18.default.createElement("code", { className: "ab-small ab-code-path" }, st ? st.dir : "…"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => post("/local/open").then((r) => toast(r.message)) }, "打开文件夹")))), !st ? /* @__PURE__ */ import_react18.default.createElement(Skeleton, { kind: "row", rows: 3, label: "正在读本地接口" }) : items.length === 0 ? /* @__PURE__ */ import_react18.default.createElement(Empty, { icon: "🧰", title: "还没有本地脚本", text: "语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" }) : items.map((x) => /* @__PURE__ */ import_react18.default.createElement(Card, { key: x.slot, title: x.title + "（" + x.file + "）", right: f.sw("local." + x.slot) }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.active ? "ab-ok-text" : "ab-muted") }, x.active ? "● 正在由本地脚本接管" : !x.exists ? "还没有这个脚本" : x.exists && !x.approved ? "脚本还没确认（不会执行）" : !x.enabled ? "脚本已经有了，开关没开（用内置方式）" : "用内置方式"), x.last ? /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.last.ok ? "ab-ok-text" : "ab-err-text") }, " · 上次" + (x.last.ok ? "成功，" + (x.last.message || "") : "出错：" + (x.last.message || ""))) : null), /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, x.exists ? x.approved ? null : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/trust", x.slot, "t") }, "确认这个脚本") : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/template", x.slot, "t") }, "生成模板"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => {
+      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, slot === "video" ? /* @__PURE__ */ import_react18.default.createElement(Card, { title: "本地视频脚本", desc: "生成视频需要可用的本机服务和接入脚本。" }) : slot ? null : /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(ManagedFfmpegCard, { draft, setDraft, toast }), /* @__PURE__ */ import_react18.default.createElement(Card, { section: "local-interface", title: "本地接口", desc: "想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react18.default.createElement("code", { className: "ab-small ab-code-path" }, st ? st.dir : "…"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => post("/local/open").then((r) => toast(r.message)) }, "打开文件夹")))), !st ? /* @__PURE__ */ import_react18.default.createElement(Skeleton, { kind: "row", rows: 3, label: "正在读本地接口" }) : items.length === 0 ? /* @__PURE__ */ import_react18.default.createElement(Empty, { icon: "🧰", title: "还没有本地脚本", text: "语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" }) : items.map((x) => /* @__PURE__ */ import_react18.default.createElement(Card, { key: x.slot, title: x.title + "（" + x.file + "）", right: f.sw("local." + x.slot) }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.active ? "ab-ok-text" : "ab-muted") }, x.active ? "● 正在由本地脚本接管" : !x.exists ? "还没有这个脚本" : x.exists && !x.approved ? "脚本还没确认（不会执行）" : !x.enabled ? "脚本已经有了，开关没开（用内置方式）" : "用内置方式"), x.last ? /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.last.ok ? "ab-ok-text" : "ab-err-text") }, " · 上次" + (x.last.ok ? "成功，" + (x.last.message || "") : "出错：" + (x.last.message || ""))) : null), /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, x.exists ? x.approved ? null : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/trust", x.slot, "t") }, "确认这个脚本") : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/template", x.slot, "t") }, "生成模板"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => {
         void clipboard(x.prompt || "").then(() => toast("修改提示词复制好了，粘给 DSH，再把【】里那句换成你的情况", "ok"), () => toast("复制失败，手动选中复制吧", "err"));
       } }, "复制给 DSH"), x.exists && (x.slot === "tts" || x.slot === "image") ? /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, disabled: !!busy, onClick: () => act("/local/test", x.slot, "x") }, busy === x.slot + "x" ? "正在试…" : "试一下") : null), x.slot === "video" ? /* @__PURE__ */ import_react18.default.createElement(Row, { label: "最多等多久", hint: "生视频很慢，超过这个时间算失败" }, f.num("local.videoTimeoutMin", { min: 1 }), /* @__PURE__ */ import_react18.default.createElement("span", { className: "ab-muted" }, "分钟")) : null, x.slot === "image" && img ? /* @__PURE__ */ import_react18.default.createElement("img", { className: "ab-img-preview ab-mt-3", src: "data:image/png;base64," + img, alt: "本地生图脚本测试" }) : null)));
     }
@@ -5668,7 +5701,8 @@ window.__ModuleLoader__.load({
       defaultTab,
       emptyTitle = "相关模块尚未启用",
       emptyText = "去「扩展与模块」启用对应模块后，这里会自动显示对应功能标签。",
-      onOpenExtensions
+      onOpenExtensions,
+      onSubTabChange
     }) {
       const resolveTarget = (target, available) => {
         if (target?.subTab && available.some((t) => t.id === target.subTab)) return target.subTab;
@@ -5700,7 +5734,12 @@ window.__ModuleLoader__.load({
           setActiveId(next);
         }
       }, [jump, idsKey]);
-      if (!tabs.length) {
+      const current2 = tabs.find((t) => t.id === activeId) || tabs[0];
+      const resolvedActiveId = current2?.id || "";
+      (0, import_react29.useEffect)(() => {
+        onSubTabChange?.(pageId, resolvedActiveId, false);
+      }, [pageId, resolvedActiveId, onSubTabChange]);
+      if (!tabs.length || !current2) {
         return /* @__PURE__ */ import_react29.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react29.default.createElement(
           Empty,
           {
@@ -5712,10 +5751,10 @@ window.__ModuleLoader__.load({
           }
         ));
       }
-      const current2 = tabs.find((t) => t.id === activeId) || tabs[0];
       const pick = (id) => {
         setActiveId(id);
         writeStoredSubTab(pageId, id);
+        onSubTabChange?.(pageId, id, true);
       };
       const onKeyDown = (e, idx) => {
         let nextIdx = -1;
@@ -5767,7 +5806,8 @@ window.__ModuleLoader__.load({
           tabs,
           jump: props.jump,
           defaultTab: "now",
-          sectionToTab: (sec) => sec === "mind-feelings" || sec === "mood-history" ? "now" : "inner"
+          sectionToTab: (sec) => sectionSubTabFor("mind", sec),
+          onSubTabChange: props.onSubTabChange
         }
       );
     }
@@ -5784,7 +5824,8 @@ window.__ModuleLoader__.load({
           tabs,
           jump: props.jump,
           defaultTab: "memory",
-          sectionToTab: (sec) => sec.startsWith("knowledge-") ? "knowledge" : "memory"
+          sectionToTab: (sec) => sectionSubTabFor("memory", sec),
+          onSubTabChange: props.onSubTabChange
         }
       );
     }
@@ -5809,7 +5850,8 @@ window.__ModuleLoader__.load({
           ariaLabel: "语音与翻唱分区",
           tabs,
           jump: props.jump,
-          sectionToTab: (sec) => sec.startsWith("song-") ? "song" : sec.startsWith("asr-") ? "asr" : "tts",
+          sectionToTab: (sec) => sectionSubTabFor("audio", sec),
+          onSubTabChange: props.onSubTabChange,
           emptyTitle: "语音与翻唱模块均未启用",
           emptyText: "在「扩展与模块」中开启语音（voice）或翻唱（song）模块后即可使用。",
           onOpenExtensions: () => props.go("extensions", { subTab: "installed" })
@@ -5834,7 +5876,8 @@ window.__ModuleLoader__.load({
           ariaLabel: "视觉创作分区",
           tabs,
           jump: props.jump,
-          sectionToTab: (sec) => sec.startsWith("video-") ? "video" : sec.startsWith("stickers-") ? "stickers" : "imagegen",
+          sectionToTab: (sec) => sectionSubTabFor("visual", sec),
+          onSubTabChange: props.onSubTabChange,
           emptyTitle: "视觉创作模块均未启用",
           emptyText: "在「扩展与模块」中开启生图（imagegen）、生视频（video）或表情包（stickers）模块后即可使用。",
           onOpenExtensions: () => props.go("extensions", { subTab: "installed" })
@@ -5855,7 +5898,8 @@ window.__ModuleLoader__.load({
           tabs,
           jump: props.jump,
           defaultTab: "security",
-          sectionToTab: (sec) => sec === "mind-local-model" ? "localModel" : sec.startsWith("local-") ? "local" : "security"
+          sectionToTab: (sec) => sectionSubTabFor("runtime", sec),
+          onSubTabChange: props.onSubTabChange
         }
       );
     }
@@ -5872,7 +5916,8 @@ window.__ModuleLoader__.load({
           tabs,
           jump: props.jump,
           defaultTab: "installed",
-          sectionToTab: (sec) => sec.startsWith("market-") ? "market" : "installed"
+          sectionToTab: (sec) => sectionSubTabFor("extensions", sec),
+          onSubTabChange: props.onSubTabChange
         }
       );
     }
@@ -8316,6 +8361,11 @@ window.__ModuleLoader__.load({
         }
       });
       const [collapsedGroup, setCollapsedGroup] = (0, import_react43.useState)(null);
+      const [hubSubTabs, setHubSubTabs] = (0, import_react43.useState)({});
+      const onSubTabChange = (0, import_react43.useCallback)((pageId, subTab, userPicked) => {
+        setHubSubTabs((prev) => prev[pageId] === subTab ? prev : { ...prev, [pageId]: subTab });
+        if (userPicked) setJump(null);
+      }, []);
       const [wizardOpen, setWizardOpen] = (0, import_react43.useState)(false);
       const [dismissedRestartVer, setDismissedRestartVer] = (0, import_react43.useState)("");
       const restartDialogRef = (0, import_react43.useRef)(null);
@@ -8597,7 +8647,8 @@ window.__ModuleLoader__.load({
         openWizard: () => setWizardOpen(true),
         pageState: { loading: !st, error: err, retry: reload },
         updateInfo: updateInfo && (!updateInfo.currentVersion || updateInfo.currentVersion === st?.version) ? updateInfo : null,
-        onUpdateInfo: saveUpdateCache
+        onUpdateInfo: saveUpdateCache,
+        onSubTabChange
       };
       const showWizard = !cfg.setupDone || wizardOpen;
       const mods = st.modules || [];
@@ -8615,6 +8666,16 @@ window.__ModuleLoader__.load({
       if (showWizard) {
         return /* @__PURE__ */ import_react43.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react43.default.createElement("div", { className: "ab-standalone" }, /* @__PURE__ */ import_react43.default.createElement(TabBoundary, { title: "初始化向导这一步出错了", hint: "可以重试当前步骤，或先重载页面。", onHome: cfg.setupDone ? () => setWizardOpen(false) : void 0 }, /* @__PURE__ */ import_react43.default.createElement(Wizard, { st, draft, setDraft, save, toast, reload, onClose: () => setWizardOpen(false) })), toastMsg && !AB_TOAST.hosted() ? toastView(toastMsg) : null));
       }
+      const activeSubTab = (() => {
+        let stored = "";
+        try {
+          stored = localStorage.getItem("kith.subtab." + current2.id) || "";
+        } catch {
+        }
+        const fromJumpSection = jump?.section ? sectionSubTabFor(current2.id, jump.section) : void 0;
+        return resolveHubSubTab(current2.id, st, [jump?.subTab, fromJumpSection, hubSubTabs[current2.id], stored]);
+      })();
+      const activeSections = visibleSectionsFor(current2.id, st, activeSubTab);
       return /* @__PURE__ */ import_react43.default.createElement("div", { className: "ab-root", ref: scrollRef }, /* @__PURE__ */ import_react43.default.createElement("div", { className: "ab-workspace" }, /* @__PURE__ */ import_react43.default.createElement(
         WorkspaceNav,
         {
@@ -8636,7 +8697,7 @@ window.__ModuleLoader__.load({
           onToggle: (enabled) => save({ enabled }, true),
           onMode: (mode) => save({ debug: mode === "调试模式", dryRun: mode !== "正式模式" }, true)
         }
-      ))), group.pages.length > 1 ? /* @__PURE__ */ import_react43.default.createElement(PageNav, { key: group.id, group, current: current2, go, dirtyOf: tabDirty, expanded: collapsedGroup !== group.id }) : null, /* @__PURE__ */ import_react43.default.createElement(SectionNav, { pageId: current2.id, go, sections: visibleSectionsFor(current2.id, st), activeId: jump?.section }), /* @__PURE__ */ import_react43.default.createElement("div", { key: current2.id, className: "ab-content", role: "region", "aria-label": current2.label }, current2.id === "overview" ? null : /* @__PURE__ */ import_react43.default.createElement("h1", { className: "ab-page-title" }, current2.label), err ? /* @__PURE__ */ import_react43.default.createElement(ErrorBlock, { title: "读不到插件状态", message: err, hint: "插件可能正在重载；也可以看一下日志页。", onRetry: () => reload() }) : null, /* @__PURE__ */ import_react43.default.createElement(TabBoundary, { key: current2.id, onHome: () => go("overview") }, Body ? /* @__PURE__ */ import_react43.default.createElement(Body, { ...props, mod: current2.ext, platformId: current2.platformId }) : null), (embeddedModules[current2.id] || []).map((m) => /* @__PURE__ */ import_react43.default.createElement(Card, { key: m.id, fold: "module-" + m.id, title: m.name }, /* @__PURE__ */ import_react43.default.createElement(TabBoundary, { key: m.id, title: "扩展模块「" + m.name + "」出错了", onHome: () => go("overview") }, /* @__PURE__ */ import_react43.default.createElement(ExtPage, { ...props, mod: m.id, embedded: true })))), dirty ? /* @__PURE__ */ import_react43.default.createElement(
+      ))), group.pages.length > 1 ? /* @__PURE__ */ import_react43.default.createElement(PageNav, { key: group.id, group, current: current2, go, dirtyOf: tabDirty, expanded: collapsedGroup !== group.id }) : null, /* @__PURE__ */ import_react43.default.createElement(SectionNav, { pageId: current2.id, go, sections: activeSections, activeId: jump?.section, subTab: activeSubTab }), /* @__PURE__ */ import_react43.default.createElement("div", { key: current2.id, className: "ab-content", role: "region", "aria-label": current2.label }, current2.id === "overview" ? null : /* @__PURE__ */ import_react43.default.createElement("h1", { className: "ab-page-title" }, current2.label), err ? /* @__PURE__ */ import_react43.default.createElement(ErrorBlock, { title: "读不到插件状态", message: err, hint: "插件可能正在重载；也可以看一下日志页。", onRetry: () => reload() }) : null, /* @__PURE__ */ import_react43.default.createElement(TabBoundary, { key: current2.id, onHome: () => go("overview") }, Body ? /* @__PURE__ */ import_react43.default.createElement(Body, { ...props, mod: current2.ext, platformId: current2.platformId }) : null), (embeddedModules[current2.id] || []).map((m) => /* @__PURE__ */ import_react43.default.createElement(Card, { key: m.id, fold: "module-" + m.id, title: m.name }, /* @__PURE__ */ import_react43.default.createElement(TabBoundary, { key: m.id, title: "扩展模块「" + m.name + "」出错了", onHome: () => go("overview") }, /* @__PURE__ */ import_react43.default.createElement(ExtPage, { ...props, mod: m.id, embedded: true })))), dirty ? /* @__PURE__ */ import_react43.default.createElement(
         SaveBar,
         {
           state: "dirty",
@@ -8697,6 +8758,9 @@ window.__ModuleLoader__.load({
     var __panelTest = {
       visibleTabs,
       visibleSectionsFor,
+      sectionSubTabFor,
+      availableSubTabsFor,
+      resolveHubSubTab,
       normalizeTabRoute,
       NAV_GROUPS,
       TABS,

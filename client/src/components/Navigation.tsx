@@ -3,7 +3,7 @@ import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescr
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
-import { DEDUPED_MIND_SETTING_KEYS, moduleSearchText, navIcon, pageNavId, unsavedDot, visibleSectionsFor, type NavGroup, type NavPage } from '../lib/navData'
+import { DEDUPED_MIND_SETTING_KEYS, moduleSearchText, navIcon, pageNavId, sectionSubTabFor, unsavedDot, visibleSectionsFor, type NavGroup, type NavPage } from '../lib/navData'
 import { platformNavId, unaddedPlatformItems } from '../lib/platforms'
 import { Switch } from './Primitives'
 import { WhaleIcon } from './WhaleIcon'
@@ -86,7 +86,7 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
         })}
       </nav>
       <button type="button" className="ab-build" onClick={() => go('about')}>
-        <span>{'v' + version}</span>
+        <span>{version ? `关于 · v${version}` : '关于'}</span>
         {pendingRestart ? (
           <span className="ab-badge" style={{ marginLeft: 6, background: 'var(--ab-warn)', color: 'var(--ab-on-accent)', fontSize: 10, padding: '1px 6px', borderRadius: 999 }}>需重启</span>
         ) : hasUpdate ? (
@@ -98,11 +98,12 @@ export function WorkspaceNav({ groups, current, go, dirtyOf, version, collapsedG
   )
 }
 
-export function SectionNav({ pageId, go, sections, activeId }: {
+export function SectionNav({ pageId, go, sections, activeId, subTab }: {
   pageId: string
   go: GoFn
   sections?: Array<[string, string, string]>
   activeId?: string
+  subTab?: string
 }) {
   const list = (sections || []).filter((s) => s && s[0])
   if (list.length < 2) return null
@@ -110,7 +111,7 @@ export function SectionNav({ pageId, go, sections, activeId }: {
     <nav className="ab-section-nav" aria-label="本页分区">
       <span className="ab-section-nav-label">分区</span>
       {list.map(([id, label]) => (
-        <button key={id} type="button" aria-current={activeId === id ? 'location' : undefined} onClick={() => go(pageId, { section: id })}>
+        <button key={id} type="button" aria-current={activeId === id ? 'location' : undefined} onClick={() => go(pageId, subTab ? { section: id, subTab } : { section: id })}>
           {label}
         </button>
       ))}
@@ -203,7 +204,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
         path,
         search,
         section,
-        subTab: sk === 'diary' ? 'diary' : sk === 'connect' ? 'connect' : undefined,
+        subTab: sk === 'diary' ? 'diary' : sk === 'connect' ? 'connect' : sectionSubTabFor(t.id, section),
       })),
     )
     const settings: CatalogEntry[] = t.id === 'mindsettings'
@@ -230,14 +231,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
     path: '平台 / 按需接入',
     search: [p.label, p.badge, p.description, p.search].filter(Boolean).join(' '),
   })) : []
-  const aboutCatalog: CatalogEntry[] = open ? [{
-    id: 'about',
-    tab: 'about',
-    label: '关于与更新',
-    path: '系统 / 左下角版本号',
-    search: '版本 更新 检查新版本 许可 鸣谢 开源 升级 重启',
-  }] : []
-  const catalog: CatalogEntry[] = [...visibleCatalog, ...unaddedCatalog, ...aboutCatalog]
+  const catalog: CatalogEntry[] = [...visibleCatalog, ...unaddedCatalog]
   const hits = words.length ? catalog.flatMap((entry) => {
     const title = entry.label.toLowerCase()
     const haystack = [title, entry.path, entry.search, entry.id, ...(entry.aliases || [])].join(' ').toLowerCase()

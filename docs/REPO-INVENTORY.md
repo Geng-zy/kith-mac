@@ -28,8 +28,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3339 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
-| `client/client.js` | client-build | client | 8763 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `CHANGELOG.md` | config | root | 3346 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
+| `client/client.js` | client-build | client | 8827 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 1 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -481,7 +481,7 @@
 | `src/core/tasks.js` | source | core | 153 | 4 | 3 | 保留 | core-runtime | 137 行；内部依赖 3 个（./store.js:2、../channels/ids.js:3、../tools/tools.js:4）；被 src/host.js:33 引用；被 test/creative-tasks.test.js:7、test/song.test.js:8 覆盖；导出 1 个工厂 createTasks。1 处 core→channels 反向依赖（../channels/ids.js 本身 0 import，是可下移的纯函数） |
 | `src/core/text.js` | source | core | 13 | 7 | 1 | 保留 | core-base | 13 行；0 内部依赖；被 6 个文件引用（src/chat/hub.js:29、src/core/llm.js:4、src/host/prompt-vars.js:7、src/channels/qq/features/diary/sources.js:8 等）；被 test/text.test.js:3 覆盖 #151 代理字符截断；导出 3 个（cleanText/clipText/cleanContent） |
 | `src/core/tokens.js` | source | core | 62 | 3 | 0 | 保留 | core-usage | 54 行；token 估算（estimateTokens）与每日预算 createBudget（依赖注入的 store）；0 内部依赖；被 mind 的 inner/outreach 与 mind-adapter 使用；原路径 src/mind/budget.js 保留兼容出口。 |
-| `src/core/tools-managed.js` | source | core | 186 | 6 | 1 | 保留 | core-media | Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Kith/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。 |
+| `src/core/tools-managed.js` | source | core | 325 | 6 | 1 | 保留 | core-media | Phase 2-A 任务 3 新增：Apple Silicon macOS 专用 FFmpeg 探测链（config → ~/Kith/bin/ffmpeg → PATH → Homebrew → /usr/local）与 SHA256 校验原子安装，受 test/tools-managed.test.js 覆盖。 |
 | `src/core/tools.js` | source | core | 60 | 8 | 3 | 保留 | core-tools | 36 行；0 内部依赖；被 core/modules.js、core/tasks.js、core/bridge.js 及 tools/tools.js（兼容 re-export）引用，由 test/imagegen-blocks.test.js 覆盖 defineTool/str/int/bool 契约。 |
 | `src/core/update.js` | source | core | 371 | 5 | 3 | 保留 | panel-routes | P2-C1 Task 1E.7 新增 Clean-Room 插件更新检查与一键更新器，含 tar.gz 严格解包与 symlink link 安装形态保护，经 /update/check 与 /update/apply 路由调用。 |
 | `src/core/usage-pricing.js` | source | core | 208 | 4 | 3 | 保留 | core-usage | 196 行：价目表（元/百万 tokens，含 DeepSeek 峰谷价与 LiteLLM 折算）、模型匹配（完整名 → match 正则）、priceOf/costOf、工具→模块映射与标签。纯查表，从 core/usage.js 拆出；由 setPricing() 注入配置。 |

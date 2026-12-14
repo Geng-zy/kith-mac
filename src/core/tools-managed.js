@@ -9,7 +9,7 @@ import { chmod, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { fetchGuarded, readResponseBytes } from './net.js'
+import { assertPublicUrl, fetchGuarded, readResponseBytes, withTimeoutSignal } from './net.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -20,6 +20,93 @@ const MAX_FFMPEG_ARCHIVE_BYTES = 200 * 1024 * 1024
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
+
+/** @param {URL} u */
+function isLoopbackHttpUrl(u) {
+  if (u.protocol !== 'http:') return false
+  const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  return host === '127.0.0.1' || host === '::1' || host === 'localhost'
+}
+
+/**
+ * 校验托管二进制下载 URL：默认仅允许 https 且经过公网 SSRF 护栏；
+ * 仅在本地测试显式传入 `allowLoopbackHttp: true` 时放行回环 HTTP 地址。
+ * @param {string} url
+ * @param {boolean} allowLoopbackHttp
+ */
+async function assertManagedUrl(url, allowLoopbackHttp) {
+  const parsed = new URL(url)
+  if (allowLoopbackHttp && isLoopbackHttpUrl(parsed)) return
+  if (parsed.protocol !== 'https:') throw new Error('只允许 https 下载地址')
+  await assertPublicUrl(url)
+}
+
+/**
+ * 安全解析最终下载 URL（手动跟随最多 5 跳重定向；每跳校验协议与 SSRF 护栏）。
+ * 优先发 HEAD；若重定向端点不支持 HEAD（404 / 405 / 501），自动降级为手动重定向 GET 并立即取消响应体。
+ * @param {string} url
+ * @param {{
+ *   timeoutMs?: number,
+ *   signal?: AbortSignal,
+ *   fetchImpl?: typeof fetch,
+ *   allowLoopbackHttp?: boolean,
+ * }} [opts]
+ * @returns {Promise<string>}
+ */
+export async function resolveFinalDownloadUrl(url, {
+  timeoutMs = 20_000,
+  signal: outerSignal,
+  fetchImpl = fetch,
+  allowLoopbackHttp = false,
+} = {}) {
+  const signal = withTimeoutSignal(timeoutMs, outerSignal)
+  let current = String(url)
+  for (let hop = 0; hop <= 5; hop++) {
+    signal.throwIfAborted()
+    await assertManagedUrl(current, allowLoopbackHttp)
+    let res = await fetchImpl(current, { method: 'HEAD', signal, redirect: 'manual' })
+    if (res.status === 404 || res.status === 405 || res.status === 501) {
+      await res.body?.cancel().catch(() => {})
+      res = await fetchImpl(current, { method: 'GET', signal, redirect: 'manual' })
+    }
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('location')
+      await res.body?.cancel().catch(() => {})
+      if (loc) {
+        current = new URL(loc, current).href
+        continue
+      }
+    }
+    await res.body?.cancel().catch(() => {})
+    return current
+  }
+  throw new Error('重定向次数太多')
+}
+
+/**
+ * 仅用于 `allowLoopbackHttp: true` 测试模式的手动重定向请求，逐跳执行相同协议与回环/公网护栏。
+ * @param {string} url
+ * @param {{ timeoutMs?: number, signal?: AbortSignal, fetchImpl?: typeof fetch, allowLoopbackHttp?: boolean }} [opts]
+ */
+async function fetchManagedLoopback(url, { timeoutMs = 20_000, signal: outerSignal, fetchImpl = fetch, allowLoopbackHttp = false } = {}) {
+  const signal = withTimeoutSignal(timeoutMs, outerSignal)
+  let current = String(url)
+  for (let hop = 0; hop <= 5; hop++) {
+    signal.throwIfAborted()
+    await assertManagedUrl(current, allowLoopbackHttp)
+    const res = await fetchImpl(current, { signal, redirect: 'manual' })
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('location')
+      if (loc) {
+        await res.body?.cancel().catch(() => {})
+        current = new URL(loc, current).href
+        continue
+      }
+    }
+    return res
+  }
+  throw new Error('重定向次数太多')
+}
 
 /** @param {string} [home] */
 export function defaultManagedFfmpegPath(home = homedir()) {
@@ -78,23 +165,31 @@ export function probeFfmpegStatus({
  *   targetDir?: string,
  *   downloadUrl?: string,
  *   checksumUrl?: string,
+ *   sha256Url?: string,
  *   expectedSha256?: string,
  *   platform?: string,
  *   arch?: string,
  *   timeoutMs?: number,
  *   fetchGuardedImpl?: typeof fetchGuarded,
+ *   fetchImpl?: typeof fetch,
+ *   resolveUrlImpl?: typeof resolveFinalDownloadUrl,
+ *   allowLoopbackHttp?: boolean,
  *   verifyBinary?: (path: string) => { ok: boolean, version?: string, message?: string },
  * }} [opts]
  */
 export async function installManagedFfmpeg({
   targetDir = join(homedir(), 'Kith', MANAGED_FFMPEG_DIR_NAME),
   downloadUrl = DEFAULT_APPLE_SILICON_FFMPEG_URL,
-  checksumUrl = DEFAULT_APPLE_SILICON_FFMPEG_SHA256_URL,
+  checksumUrl,
+  sha256Url,
   expectedSha256 = '',
   platform = process.platform,
   arch = process.arch,
   timeoutMs = 120_000,
   fetchGuardedImpl = fetchGuarded,
+  fetchImpl,
+  resolveUrlImpl,
+  allowLoopbackHttp = false,
   verifyBinary,
 } = {}) {
   if (platform !== 'darwin' || arch !== 'arm64') {
@@ -110,18 +205,62 @@ export async function installManagedFfmpeg({
     return { ok: false, path: '', message: '提供的 SHA256 校验值格式无效' }
   }
 
+  const passedChecksumUrl = checksumUrl !== undefined ? checksumUrl : sha256Url
+  const explicitChecksum = passedChecksumUrl !== undefined
+  const isDefaultChecksum = !explicitChecksum || passedChecksumUrl === DEFAULT_APPLE_SILICON_FFMPEG_SHA256_URL
+  const customFetchGuarded = fetchGuardedImpl !== fetchGuarded
+
+  /** @param {string} targetUrl @param {number} reqTimeout */
+  const fetchManaged = (targetUrl, reqTimeout) => (
+    allowLoopbackHttp && !customFetchGuarded
+      ? fetchManagedLoopback(targetUrl, { timeoutMs: reqTimeout, fetchImpl, allowLoopbackHttp: true })
+      : fetchGuardedImpl(targetUrl, { timeoutMs: reqTimeout, ...(fetchImpl ? { fetchImpl } : {}) })
+  )
+
+  const resolveDownloadUrl = async () => {
+    if (resolveUrlImpl) {
+      return resolveUrlImpl(downloadUrl, { timeoutMs: Math.min(timeoutMs, 20_000), fetchImpl, allowLoopbackHttp })
+    }
+    if (customFetchGuarded && !fetchImpl && !allowLoopbackHttp) return downloadUrl
+    return resolveFinalDownloadUrl(downloadUrl, { timeoutMs: Math.min(timeoutMs, 20_000), fetchImpl, allowLoopbackHttp })
+  }
+
   try {
+    let effectiveDownloadUrl = downloadUrl
+
     if (!wantSha) {
-      if (!checksumUrl) return { ok: false, path: '', message: '缺少 SHA256 校验摘要来源，拒绝安装未校验的二进制' }
-      const sumRes = await fetchGuardedImpl(checksumUrl, { timeoutMs: 20_000 })
-      if (!sumRes.ok) return { ok: false, path: '', message: `获取 SHA256 校验值失败（HTTP ${sumRes.status}）` }
+      if (explicitChecksum && !passedChecksumUrl) {
+        return { ok: false, path: '', message: '缺少 SHA256 校验摘要来源，拒绝安装未校验的二进制' }
+      }
+
+      /** @type {Response} */
+      let sumRes
+      if (isDefaultChecksum) {
+        effectiveDownloadUrl = await resolveDownloadUrl()
+        sumRes = await fetchManaged(`${effectiveDownloadUrl}.sha256`, 20_000)
+      } else {
+        sumRes = await fetchManaged(passedChecksumUrl, 20_000)
+        if (sumRes.status === 404 && (downloadUrl.includes('/redirect/') || passedChecksumUrl === `${downloadUrl}.sha256`)) {
+          await sumRes.body?.cancel().catch(() => {})
+          const resolvedUrl = await resolveDownloadUrl()
+          if (resolvedUrl !== downloadUrl) {
+            effectiveDownloadUrl = resolvedUrl
+            sumRes = await fetchManaged(`${resolvedUrl}.sha256`, 20_000)
+          }
+        }
+      }
+
+      if (!sumRes.ok) {
+        await sumRes.body?.cancel().catch(() => {})
+        return { ok: false, path: '', message: `获取 SHA256 校验值失败（HTTP ${sumRes.status}）` }
+      }
       const sumText = await sumRes.text()
       const m = /\b([a-f0-9]{64})\b/i.exec(sumText)
       if (!m) return { ok: false, path: '', message: 'SHA256 校验文件格式异常，无法核对完整性' }
       wantSha = m[1].toLowerCase()
     }
 
-    const res = await fetchGuardedImpl(downloadUrl, { timeoutMs })
+    const res = await fetchManaged(effectiveDownloadUrl, timeoutMs)
     if (!res.ok) {
       await res.body?.cancel().catch(() => {})
       return { ok: false, path: '', message: `下载 ffmpeg 失败（HTTP ${res.status}）` }

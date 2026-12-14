@@ -2,6 +2,13 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 2.2.1
+
+### 2.2.1（修复 FFmpeg 一键安装 SHA256 404、找回关于侧栏与修复 Hub 分区锚点）
+- **修复 Apple Silicon FFmpeg 一键安装 SHA256 HTTP 404**：在 `src/core/tools-managed.js` 新增 `resolveFinalDownloadUrl`（支持 `HEAD` 及重定向端点 404/405 自动降级 `GET` 手动跟随最多 5 跳，逐跳校验 `https:` 与公网 SSRF 护栏），`installManagedFfmpeg` 先解析最终构建地址再拉取 `${resolvedUrl}.sha256` 并直接下载同构建 zip（显式自定义 `checksumUrl` 遇 redirect 404 时亦自动回退），同时补齐本地 mock HTTP 服务器单元测试。
+- **找回「关于」侧栏入口并优化左下角版本按钮**：在「系统」分组末尾加回「关于」导航项，左下角快捷按钮调整为清晰的 `关于 · v{version}`（未加载版本时显示 `关于`，保留更新/重启徽章），并移除全局搜索中重复的 `about` 项。
+- **修复 Hub 页面顶部「分区」锚点栏跨子页签错乱**：在 `client/src/lib/navData.tsx` 建立 Hub 子页签与分区单一映射并让 `visibleSectionsFor` 按当前激活 `subTab` 过滤（覆盖 `runtime`、`mind`、`memory`、`audio`、`visual`、`extensions` 全部 6 个 Hub 页），在 `LocalApi.tsx` 补齐 `local-interface` 锚点，有效分区数 `<= 1` 时自动隐藏顶部快捷栏；同步更新单元测试与 `ui-shot.mjs` 断言。
+
 ## 2.2.0
 
 ### 2.2.0（侧边栏与信息架构大瘦身 + 彻底消除全部 6 处重复设置）

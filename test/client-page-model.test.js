@@ -64,7 +64,7 @@ test('内置扩展面板：running=builtin 且有 panel 才算；user 模块要�
   assert.deepEqual(ids.sort(), ['ext:b1', 'ext:u1'], 'b2 与 u2 不该出现')
 })
 
-test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage，about 独立解析不进侧栏', () => {
+test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage，about 在系统分组且支持独立回退解析', () => {
   const mods = [{ id: 'solo', name: '独立', running: 'user', panel: true, settings: [] }]
   const builtin = buildPageModel({ mods, tabs, tab: 'mindsettings', draft: {}, cfg: {}, dirty: false })
   assert.equal(builtin.current.id, 'mindsettings')
@@ -75,6 +75,17 @@ test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage
   assert.equal(about.current.id, 'about')
   assert.equal(about.group.id, 'system')
   assert.equal(about.body, 'About', 'about 页独立解析')
+
+  const visibleWithAbout = panel.visibleTabs({ modules: [], config: {} })
+  const systemGroup = panel.buildPageModel({
+    mods: [],
+    tabs: visibleWithAbout,
+    tab: 'about',
+    draft: {},
+    cfg: {},
+    dirty: false,
+  }).groups.find((g) => g.id === 'system')
+  assert.equal(systemGroup.pages.at(-1).id, 'about', '系统分组末尾包含 about 导航项')
 
   const legacy = buildPageModel({ mods, tabs, tab: 'now', draft: {}, cfg: {}, dirty: false })
   assert.equal(legacy.current.id, 'mind', '旧路由 now 自动映射到合并页 mind')

@@ -214,11 +214,16 @@ try {
   }
 
   // 1) 全量页面正常态 + 导航断言
-  // 哪些页该有分区条：直接问面板自己的 visibleSectionsFor（≥2 个分区才显示）
+  // 哪些页该有分区条：直接问面板自己的 visibleSectionsFor（按当前激活子页签过滤，≥2 个分区才显示）
   const sectionsOf = async (id) => page.evaluate((pid) => {
     const t = window.__PANEL__.__panelTest
     if (typeof t.visibleSectionsFor === 'function') {
-      return t.visibleSectionsFor(pid, window.__PREVIEW_STATE__).length
+      const selTab = document.querySelector('.ab-hub-tab[aria-selected="true"]')
+      const prefix = `ab-hubtab-${pid}-`
+      const activeSubTab = selTab && selTab.id && selTab.id.startsWith(prefix)
+        ? selTab.id.slice(prefix.length)
+        : (typeof t.resolveHubSubTab === 'function' ? t.resolveHubSubTab(pid, window.__PREVIEW_STATE__) : undefined)
+      return t.visibleSectionsFor(pid, window.__PREVIEW_STATE__, activeSubTab).length
     }
     const map = t.FIND_SECTIONS || {}
     return (map[pid] || []).length
