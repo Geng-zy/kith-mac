@@ -29,7 +29,7 @@ test('能找管理员：由她自己开口，带上是什么和链接', async ()
   assert.doesNotMatch(a.contextFor({ chat: owner }), /之前刷到、想给他看的/, '说过了就不再惦记')
 })
 
-test('现在不能找（上次找他还没回）：先记着，和管理员聊天时想起来，最多两次', async () => {
+test('现在不能找（上次找他还没回）：先记着，和管理员聊天时想起来，最多四次', async () => {
   const { a, notes } = setup()
   await a.moduleApi('tophub').share({ text: '第一个', url: 'https://example.com/1' })
   await a.moduleApi('tophub').share({ text: '《猫》的文章里有一张画面', hint: '想发给他看就附上配图' })
@@ -37,7 +37,9 @@ test('现在不能找（上次找他还没回）：先记着，和管理员聊�
   const ctx = a.contextFor({ chat: owner })
   assert.match(ctx, /之前刷到、想给他看的.*有一张画面.*附上配图/)
   assert.match(a.contextFor({ chat: owner }), /有一张画面/)
-  assert.doesNotMatch(a.contextFor({ chat: owner }), /有一张画面/, '想起两次就算了')
+  assert.match(a.contextFor({ chat: owner }), /有一张画面/)
+  assert.match(a.contextFor({ chat: owner }), /有一张画面/)
+  assert.doesNotMatch(a.contextFor({ chat: owner }), /有一张画面/, '想起四次就算了')
   assert.doesNotMatch(a.contextFor({ chat: { chatId: 'group:5', kind: 'group', groupId: '5' } }), /想给他看/, '群里不提')
 })
 

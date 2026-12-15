@@ -6,7 +6,7 @@ import { classifyDeliveryReceipt, clearAtomicPendingMarker, readAtomicPendingMar
 
 /**
  * @typedef {{ at: number, reason: string, kind: string }} OutreachPending
- * @typedef {{ pending: OutreachPending | null, day: string, count: number, log: OutreachPending[] }} OutreachState
+ * @typedef {{ pending: OutreachPending | null, day: string, count: number, log: OutreachPending[], consecutiveMisses?: number, lastMissAt?: number, lastMissDay?: string }} OutreachState
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   opts: {
@@ -28,9 +28,9 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
   /** @returns {Array<{ at: number, shown: number, text: string, url?: string, hint?: string, by?: string }>} */
   const sharesOf = () => { const v = mind._store.get('shares', /** @type {Array<{ at: number, shown: number, text: string, url?: string, hint?: string }>} */ ([])); return Array.isArray(v) ? v : [] }
 
-  /** 和管理员私聊时想起来的「之前想给他看的」：每条最多想起两次，两天后就算了。 */
+  /** 和管理员私聊时想起来的「之前想给他看的」：每条最多想起四次，两天后就算了。 */
   function pendingShares() {
-    const list = sharesOf().filter((x) => now() - x.at < SHARE_TTL && x.shown < 2)
+    const list = sharesOf().filter((x) => now() - x.at < SHARE_TTL && x.shown < 4)
     if (!list.length) return ''
     mind._store.set('shares', list.map((x) => ({ ...x, shown: x.shown + 1 })))
     return '（你之前刷到、想给他看的：' + list.slice(0, 4).map((x) => x.text + (x.url ? ' ' + x.url : '') + (x.hint ? `（${x.hint}）` : '')).join('；') + '。聊到合适的时候可以提，不提也行。）'
@@ -38,7 +38,28 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
 
   /** @returns {OutreachState} */
   function outreachState() {
-    return mind._store.get('outreach', /** @type {OutreachState} */ ({ pending: null, day: '', count: 0, log: [] }))
+    const raw = mind._store.get('outreach', /** @type {OutreachState | null} */ (null))
+    return {
+      pending: raw?.pending ?? null,
+      day: String(raw?.day || ''),
+      count: Number(raw?.count) || 0,
+      log: Array.isArray(raw?.log) ? raw.log : [],
+      consecutiveMisses: Math.max(0, Number(raw?.consecutiveMisses) || 0),
+      lastMissAt: Math.max(0, Number(raw?.lastMissAt) || 0),
+      lastMissDay: String(raw?.lastMissDay || ''),
+    }
+  }
+
+  /** 管理员回复后重置连续未回退避计数（忽略早于最近一次未回的补录旧消息）。 @param {number} [at] */
+  function resetMisses(at = 0) {
+    const o = outreachState()
+    if (!o.consecutiveMisses && !o.lastMissAt && !o.lastMissDay) return false
+    if (at && o.lastMissAt && at < o.lastMissAt) return false
+    o.consecutiveMisses = 0
+    o.lastMissAt = 0
+    o.lastMissDay = ''
+    mind._store.set('outreach', o)
+    return true
   }
 
   let lastOwnerAt = 0
@@ -61,6 +82,12 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     if (quiet && inRange(minuteOfDay(now(), tz), quiet)) return '勿扰时段'
     const cap = Number(mind.setting('motivation.dailyOutreachCap')) || 0
     if (cap && o.day === mind.today() && o.count >= cap) return '今天找够了'
+    const misses = Math.max(0, Number(o.consecutiveMisses) || 0)
+    if (misses >= 2 && o.lastMissDay === mind.today()) return '连续未回复，今天先不再打扰'
+    if (misses >= 1 && o.lastMissAt) {
+      const cooldownMs = Math.min(24 * 3600000, 4 * 3600000 * Math.pow(2, misses - 1))
+      if (now() - o.lastMissAt < cooldownMs) return '上次找你还没回，先缓一缓再联系'
+    }
     if (now() - lastOwnerAt < 30 * 60000) return '刚和你聊过'
     return true
   }
@@ -123,21 +150,28 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     const o = outreachState()
     if (!o.pending) return
     const wait = (Number(mind.setting('motivation.outreachWaitHours')) || 4) * 3600000
+    const ownerTarget = mind.identity().ownerId || mind.canon(ownerOf())
     if (contactAt > 0 && contactAt >= (live ? Math.floor(o.pending.at / 1000) * 1000 : o.pending.at)) {
       if (o.pending.kind !== 'permission') {
         mind.motivation.feedback('reach_owner', 0.9)
-        mind.emotion.feel([{ name: '快乐', intensity: 0.4, target: ownerOf(), why: '找他，他回了', importance: 0.4 }], { source: 'outreach' })
+        mind.emotion.feel([{ name: '快乐', intensity: 0.4, target: ownerTarget, why: '找他，他回了', importance: 0.4 }], { source: 'outreach' })
+        o.consecutiveMisses = 0
+        o.lastMissAt = 0
+        o.lastMissDay = ''
       }
       o.pending = null
     } else if (now() - o.pending.at > wait) {
       if (o.pending.kind !== 'permission') {
         mind.motivation.feedback('reach_owner', 0.2)
-        mind.emotion.feel([{ name: '失落', intensity: 0.4, target: ownerOf(), why: '找他，他没回', importance: 0.4 }], { source: 'outreach' })
+        mind.emotion.feel([{ name: '失落', intensity: 0.4, target: ownerTarget, why: '找他，他没回', importance: 0.4 }], { source: 'outreach' })
+        o.consecutiveMisses = Math.max(0, Number(o.consecutiveMisses) || 0) + 1
+        o.lastMissAt = now()
+        o.lastMissDay = mind.today()
       }
       o.pending = null
     } else return
     mind._store.set('outreach', o)
   }
 
-  return { SHARE_TTL, sharesOf, pendingShares, outreachState, canReachOwner, reachOwner, checkOutreach, noteContact, lastContact }
+  return { SHARE_TTL, sharesOf, pendingShares, outreachState, canReachOwner, reachOwner, checkOutreach, resetMisses, noteContact, lastContact }
 }

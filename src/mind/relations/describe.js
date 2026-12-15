@@ -180,7 +180,10 @@ export function createRelationsText({
     const recentFlirts = mode === 'none'
       ? []
       : (r.flirts || []).filter((entry) => {
-        if (typeof entry === 'number') return Number.isFinite(entry) && curNow - entry < FLIRT_WINDOW_MS
+        if (typeof entry === 'number') {
+          if (!Number.isFinite(entry) || curNow - entry >= FLIRT_WINDOW_MS) return false
+          return mode === 'owner_full' || mode === 'owner_inspect' || mode === 'self_private'
+        }
         if (!entry || typeof entry !== 'object') return false
         const ts = Number(entry.at)
         if (!Number.isFinite(ts) || curNow - ts >= FLIRT_WINDOW_MS) return false

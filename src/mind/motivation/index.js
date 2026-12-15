@@ -84,18 +84,20 @@ export function createMotivation(deps) {
 
   /** 她长出一个具体的想要（从念头、经历里来，或者她自己写下）。很像的旧想要会加强而不是重复。
    * @param {string} text
-   * @param {{ need?: string, strength?: number, action?: string, internal?: boolean }} [opts]
+   * @param {{ need?: string, strength?: number, action?: string, internal?: boolean, shareable?: boolean }} [opts]
    */
-  function want(text, { need = '', strength = 0.5, action = '', internal = false } = {}) {
+  function want(text, { need = '', strength = 0.5, action = '', internal = false, shareable = false } = {}) {
     const t = String(text || '').trim().slice(0, 80)
     if (!t) return null
+    const isShareable = Boolean(shareable)
     const s = advance(load())
-    const same = s.wants.find((w) => Boolean(w.internal) === internal && explicitAction(w) === explicitAction({ text: t, action })
+    const same = s.wants.find((w) => Boolean(w.internal) === internal && Boolean(w.shareable) === isShareable && explicitAction(w) === explicitAction({ text: t, action })
       && (w.text === t || (w.text.length > 4 && (t.includes(w.text) || w.text.includes(t)))))
     if (same) { same.strength = clamp(same.strength + strength * 0.5); save(s); return same }
     /** @type {MotivationWant} */
     const w = { id: 'w' + now().toString(36) + Math.floor(Math.random() * 1e4), text: t, need: NEED.has(need) ? need : '', action: String(action || ''), strength: clamp(strength), at: now(), status: 'open' }
     if (internal) w.internal = true
+    if (isShareable) w.shareable = true
     s.wants.unshift(w)
     s.wants = s.wants.slice(0, 80)
     save(s)
@@ -214,9 +216,9 @@ export function createMotivation(deps) {
     save(s0)
     /** @type {{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean, budgetEstimate?: number, record?: boolean }} */
     let r
-    // 内心活动看得到私密会话。它的打算可以影响动力，原文只供心智和面板查看。
+    // 内心活动看得到私密会话。未标 shareable 的内部打算仅影响动力，标了 shareable: true 的安全打算才透传给执行器。
     const matched = s0.wants.filter((w) => matchesWant(a, w))
-    const wants = matched.filter((w) => !w.internal).map((w) => w.text)
+    const wants = matched.filter((w) => !w.internal || w.shareable === true).map((w) => w.text)
     try { r = (await a.run({ ...context, wants })) || { ok: false } } catch (error) {
       const errObj = error && typeof error === 'object' ? /** @type {{ code?: string, budgetEstimate?: number }} */ (error) : {}
       r = { ok: false, summary: error instanceof Error ? error.message : String(error), deferred: errObj.code === 'BUDGET', budgetEstimate: errObj.budgetEstimate }
@@ -273,7 +275,7 @@ export function createMotivation(deps) {
   function prompt({ owner = false, body } = {}) {
     const s = advance(load(), body)
     const recent = s.log.find((x) => x.ok && now() - x.at <= 3 * HOUR)
-    const want = owner ? s.wants.find((w) => !w.internal && w.strength >= 0.5) : null
+    const want = owner ? s.wants.find((w) => (!w.internal || w.shareable === true) && w.strength >= 0.5) : null
     const bits = []
     if (recent) bits.push(`你刚${recent.label}${recent.summary ? `，${recent.summary}` : ''}`)
     if (want) bits.push(`你心里还有点想${want.text}，但不着急`)

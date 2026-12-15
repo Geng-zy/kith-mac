@@ -1,0 +1,9 @@
+[
+  {
+    "path": "test/mind-inner-outreach.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "M2-B2 内心世界、梦境与主动找人接缝单测（615 行，依赖 src/mind/index.js 与 src/mind-adapter/index.js 共 2 个内部模块）：覆盖 Task 0 空窗口 threadScope 与旧时间戳 flirts fail-closed 边界、独处念头与梦境分级写入 inner_journal 与独处回忆情绪唤起、shareable 计划穿透、contextFor 精简念头与未分享梦境三层隔离、reach_owner 四级具体由头与 markShared，以及 resolveOwnerAbsence 清除 outreach 失落、连续未回指数退避与 motivation.proactiveSocial 参数。"
+  }
+]

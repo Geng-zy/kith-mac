@@ -8,7 +8,7 @@
 // - 走神比例：闲着时有多少时间在想、多少在发呆（Killingsworth & Gilbert 2010 等，默认 0.4）。
 
 import { parseJson } from '../memory/index.js'
-import { buildSystem, factualRules, fitLines, overlap, parseThought } from './text.js'
+import { buildSystem, classifyThought, factualRules, fitLines, isPlanShareable, overlap, parseThought } from './text.js'
 import { createDeepThink } from './deep.js'
 
 export { overlap, parseThought, fitLines, factualRules } from './text.js'
@@ -44,7 +44,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   person: (id: string) => { name?: string } | null,
  *   memory: {
- *     recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string }>>,
+ *     recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ id?: string, at: number, text: string, window?: string | null, level?: string, emotion?: { name?: string, intensity: number, valence?: number } | null, target?: string, secret?: boolean }>>,
  *     insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown,
  *     dueIntentions: (o: { within: number }) => Array<{ gist: string }>,
  *     specialDays?: (o: { within: number }) => Array<{ owner?: boolean, self?: boolean, text: string }>,
@@ -53,6 +53,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   body: ReturnType<typeof import('../body/index.js').createBody>,
  *   motivation: ReturnType<typeof import('../motivation/index.js').createMotivation>,
  *   budget: { allow: (kind: string, tokens: number) => boolean },
+ *   journal?: ReturnType<typeof import('../store-v5.js').createV5Stores>['journal'],
  *   log?: import('../../../types/kith-mind.d.ts').MindLog,
  *   random?: () => number,
  * }} deps
@@ -126,8 +127,13 @@ export function createInner(deps) {
       || otherRows.find((r) => r.dir === 'in')
     const ownerShown = fitLines(ownerRows, lineOf, budget.owner)
     const otherShown = fitLines(otherRows, lineOf, budget.other)
+    const otherPrivateTexts = otherShown
+      .filter(({ row }) => row.dir === 'in' && place(row.window).kind === 'private' && !deps.isOwnerWindow?.(row.window))
+      .map(({ row }) => String(row.text || '').trim())
+      .filter(Boolean)
     return { ownerLines: ownerShown.map((x) => x.line), lines: otherShown.map((x) => x.line),
       evidence: new Map([...ownerShown, ...otherShown].filter(({ row }) => row.dir === 'in' && at - row.at <= AFFECT_WINDOW).map(({ row }) => [row.id, row])),
+      otherPrivateTexts,
       contact: ownerId ? contact : '', cue: clip(cue?.text, 160) }
   }
 
@@ -135,10 +141,11 @@ export function createInner(deps) {
   function currentContext(budget) {
     const at = now()
     const zone = deps.tz()
-    const { lines, contact, ownerLines, cue, evidence } = recentHappenings(at, zone, budget)
+    const { lines, contact, ownerLines, cue, evidence, otherPrivateTexts } = recentHappenings(at, zone, budget)
     return {
       cue,
       evidence,
+      otherPrivateTexts,
       clock: `【当前时间】${describeNow(at, zone)}（${zone}，24 小时制）`,
       recent: [contact && `【最近联系】${contact}`,
         ownerLines.length && `【你和${ownerName()}的最近互动（两小时内节选）】\n${ownerLines.join('\n')}`,
@@ -150,7 +157,7 @@ export function createInner(deps) {
     getAsk: () => ask, budgetAllow: (kind, tokens) => deps.budget.allow(kind, tokens), memory: deps.memory, emotion: deps.emotion,
     motivation: deps.motivation, body: deps.body, identity: () => deps.identity(), now, tz: () => deps.tz(),
     ownerName, currentContext, parseJson, dayKey, shortTime, factualRules, affectWindow: AFFECT_WINDOW,
-    remoteContext: REMOTE_CONTEXT, log,
+    remoteContext: REMOTE_CONTEXT, log, journal: deps.journal, place, isOwnerWindow: (w) => Boolean(deps.isOwnerWindow?.(w)),
   })
   /** @param {InnerState} s @param {InnerStep} step */
   const needsDeep = (s, step) => deep.needsDeep(s, step)
@@ -220,7 +227,15 @@ export function createInner(deps) {
           ? [] : [{ ...due, day: today, attempts: (due.attempts || 0) + 1 }])
         if (deepRes && 'thought' in deepRes) {
           /** @type {InnerStep} */
-          const resumed = { ...due.step, at: now(), deep: deepRes, resumed: true }
+          const resumed = {
+            ...due.step,
+            at: now(),
+            deep: deepRes,
+            resumed: true,
+            visibility: deepRes.visibility,
+            ownerOnly: deepRes.ownerOnly,
+            ...(deepRes.crossPersonPrivate ? { crossPersonPrivate: true } : {}),
+          }
           s.log = [resumed, ...s.log].slice(0, 300)
           save(s)
           return resumed
@@ -254,6 +269,7 @@ export function createInner(deps) {
     const evidence = p.evidence !== undefined ? current.evidence.get(p.evidence) : undefined
     if (evidence) {
       st.evidence = evidence.id
+      st.evidenceWindow = evidence.window
       st.ownerEvidence = evidence.who === deps.identity().ownerId
     }
     if (st.feel && (emotionOf(st.feel.name)?.v ?? 0) < 0) {
@@ -282,7 +298,33 @@ export function createInner(deps) {
     }
     if (!canCommit()) return null
     s.boredom = clamp(load().boredom + (repeated ? 0.25 : -0.05))
-    // 只留感受和打算；念头本身只进内心日记，不进记忆
+    // 独处回忆命中带情绪往事时，温和唤起情绪余韵（低强度 + 30 分钟内防刷屏）
+    if (!repeated && recalled.length) {
+      const prevRekindled = s.rekindledAt && typeof s.rekindledAt === 'object' ? s.rekindledAt : {}
+      /** @type {Record<string, number>} */
+      const nextRekindled = {}
+      for (const [k, ts] of Object.entries(prevRekindled)) {
+        if (st.at - Number(ts) < AFFECT_WINDOW) nextRekindled[k] = Number(ts)
+      }
+      const emoHit = recalled
+        .filter((m) => m && m.level !== 'tip' && Boolean(m.emotion?.name) && (m.emotion?.intensity ?? 0) > 0)
+        .filter((m) => {
+          const key = String(m.id || m.text || '')
+          return Boolean(key) && !(key in nextRekindled)
+        })
+        .sort((a, b) => (b.emotion?.intensity ?? 0) - (a.emotion?.intensity ?? 0))[0]
+      if (emoHit && emoHit.emotion?.name) {
+        const gentleIntensity = Math.min(0.5, (emoHit.emotion.intensity || 0) * 0.6)
+        deps.emotion.rekindle([{
+          emotion: { name: emoHit.emotion.name, intensity: gentleIntensity, valence: emoHit.emotion.valence },
+          target: emoHit.target || '',
+          text: emoHit.secret ? '一段往事' : emoHit.text,
+        }], { window: String(emoHit.window || '') })
+        nextRekindled[String(emoHit.id || emoHit.text)] = st.at
+      }
+      s.rekindledAt = nextRekindled
+    }
+    // 只留感受和打算；念头本身只进内心日记与 inner_journal，不进记忆
     if (st.feel && !repeated && !(typeof st.deep === 'object' && st.deep?.reappraised)) {
       const recent = s.log.filter((x) => !x.repeated && st.at - x.at < AFFECT_WINDOW)
       const negative = (emotionOf(st.feel.name)?.v ?? 0) < 0
@@ -291,7 +333,39 @@ export function createInner(deps) {
         : !x.evidence && (x.feel ? (emotionOf(x.feel.name)?.v ?? 0) < 0 : false))
       if (!alreadyFelt) deps.emotion.feel([{ name: st.feel.name, intensity: st.feel.intensity * 0.7, why: '想着想着', importance: 0.3 }], { source: 'thought' })
     }
-    if (p.plan && !repeated) deps.motivation.want(p.plan, { strength: 0.4, internal: true })
+    const privacyCtx = {
+      evidenceWindow: st.evidenceWindow,
+      ownerEvidence: st.ownerEvidence,
+      isOwnerWindow: (/** @type {string} */ w) => Boolean(deps.isOwnerWindow?.(w)),
+      place,
+      ownerName: ownerName(),
+      recalled,
+      otherPrivateTexts: current.otherPrivateTexts,
+    }
+    if (!repeated) {
+      if (typeof st.deep === 'object' && st.deep?.thought) {
+        st.visibility = st.deep.visibility || 'private'
+        st.ownerOnly = Boolean(st.deep.ownerOnly)
+        if (st.deep.crossPersonPrivate) st.crossPersonPrivate = true
+      } else {
+        const cls = classifyThought({ ...privacyCtx, text: st.thought, feel: st.feel })
+        st.visibility = cls.visibility
+        st.ownerOnly = cls.ownerOnly
+        if (cls.crossPersonPrivate) st.crossPersonPrivate = true
+        deps.journal?.add({
+          kind: 'thought',
+          text: clip(st.thought, 200),
+          visibility: cls.visibility,
+          sourceRef: st.evidence ? `perception:${st.evidence}` : null,
+          meta: { by, ...(cls.ownerOnly ? { ownerOnly: true } : {}), ...(cls.crossPersonPrivate ? { crossPersonPrivate: true } : {}) },
+          at: st.at,
+        })
+      }
+    }
+    if (p.plan && !repeated) {
+      const shareable = isPlanShareable({ ...privacyCtx, plan: p.plan })
+      deps.motivation.want(p.plan, { strength: 0.4, internal: true, shareable })
+    }
     s.log.unshift(st)
     s.log = s.log.slice(0, 300)
     save(s)

@@ -11,7 +11,11 @@
  *   },
  *   log: import('../../types/kith-mind.d.ts').MindLog,
  *   ownerOf: () => string,
- *   outreach: { lastContact: () => number },
+ *   outreach: {
+ *     lastContact: () => number,
+ *     outreachState?: () => { consecutiveMisses?: number },
+ *     resetMisses?: (at?: number) => boolean,
+ *   },
  *   now: () => number,
  * }} deps
  */
@@ -52,7 +56,11 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
   /** @param {number} at */
   function resolveOwnerAbsence(at) {
     const owner = mind.identity().ownerId
-    if (!owner || !at || !mind.emotion.resolveSource('attachment', owner, at)) return
+    if (!owner || !at) return
+    const resolvedAttach = mind.emotion.resolveSource('attachment', owner, at)
+    const resolvedOutreach = mind.emotion.resolveSource('outreach', owner, at)
+    outreach.resetMisses?.(at)
+    if (!resolvedAttach && !resolvedOutreach) return
     for (const want of mind.motivation.state().wants) {
       if (want.action === 'reach_owner' && want.text === '想管理员了，想找他说说话' && want.at <= at) mind.motivation.closeWant(want.id)
     }
@@ -74,7 +82,8 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
     const items = [{ name: '思念', intensity: Math.min(0.9, 0.3 + 0.5 * anx), target: p.id, why: `当时距离上次联系约 ${h} 小时`, importance: 0.5 }]
     if (anx >= 0.57) items.push({ name: '焦虑', intensity: 0.2 + 0.4 * anx, target: p.id, why: '有一阵没联系，心里有些惦记', importance: 0.4 })
     mind.emotion.feel(items, { source: 'attachment' })
-    mind.motivation.want('想管理员了，想找他说说话', { strength: 0.3 + 0.4 * anx, action: 'reach_owner' })
+    const misses = Math.max(0, Number(outreach.outreachState?.().consecutiveMisses) || 0)
+    if (misses < 2) mind.motivation.want('想管理员了，想找他说说话', { strength: 0.3 + 0.4 * anx, action: 'reach_owner' })
     return items
   }
 

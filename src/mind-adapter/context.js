@@ -20,9 +20,10 @@
  *   getRelationContext: () => (chat: { chatId: string, kind?: string, userId?: string } | null | undefined) => string,
  *   getPendingShares: () => () => string,
  *   getConfig?: () => { chat?: { compaction?: { keepRatio?: unknown } } } | undefined,
+ *   now?: () => number,
  * }} deps
  */
-export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares, getConfig }) {
+export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug, isFoodTopic, elsewhere, getTurnContext, getInner, getRelationContext, getPendingShares, getConfig, now = () => Date.now() }) {
   /**
    * 换新会话后接上之前的话：取这个窗口最近的原话（含精确 HH:MM 时间戳、完整短反应与交替对话角色）。
    * 这一轮要她看的新消息不重复放：current 是这一轮发给她的正文，仅剥离末尾刚到（batchMs 以内）且已出现在 current 中的收到的消息。
@@ -160,8 +161,33 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, s
       // 近况也按当前会话的记忆权限取。
       const away = args.chat ? elsewhere(args.chat) : ''
       if (away) parts.push(away)
-      const thought = args.chat ? mind.inner.lastThought() : null
-      if (thought) parts.push('（你刚才独自想了一会儿。）')
+      const thought = args.chat && args.chat.kind !== 'system' ? mind.inner.lastThought() : null
+      if (thought && !thought.crossPersonPrivate) {
+        const ownerHere = isOwnerChat(chatId)
+        const allowThought = ownerHere || (thought.visibility === 'shareable' && !thought.ownerOnly)
+        if (allowThought) {
+          const rawThought = String((typeof thought.deep === 'object' && thought.deep?.thought) || thought.thought || '').replace(/\s+/g, ' ').trim()
+          const summary = [...rawThought.toWellFormed()].slice(0, 100).join('')
+          if (summary) parts.push(`（你刚才独自在想：${summary}。如果聊到可以顺口提一句，没聊到也不用硬提。）`)
+        }
+      }
+      if (args.chat && args.chat.kind !== 'system' && mind.journal) {
+        const ownerHere = isOwnerChat(chatId)
+        const since = now() - 10 * 3600_000
+        /** @param {import('../../types/kith-mind.d.ts').MindInnerJournalEntry | undefined} entry */
+        const allowJournal = (entry) => Boolean(entry && entry.visibility === 'shareable' && (ownerHere || !entry.meta?.ownerOnly))
+        const dreamEntry = mind.journal.unshared({ kind: 'dream', since, limit: 5 }).find(allowJournal)
+        const lifeEntry = dreamEntry
+          ? undefined
+          : mind.journal.unshared({ since, limit: 50 }).find((e) => e.kind !== 'thought' && allowJournal(e))
+        if (dreamEntry) {
+          const snippet = [...String(dreamEntry.text || '').replace(/\s+/g, ' ').trim().toWellFormed()].slice(0, 120).join('')
+          if (snippet) parts.push(`（你最近做过一个还记得的梦：${snippet}。如果聊到或有空档可以顺口提一嘴，没机会也不必硬提。）`)
+        } else if (lifeEntry) {
+          const snippet = [...String(lifeEntry.text || '').replace(/\s+/g, ' ').trim().toWellFormed()].slice(0, 120).join('')
+          if (snippet) parts.push(`（你最近的一点小记：${snippet}。如果聊到或有空档可以顺口提一嘴，没机会也不必硬提。）`)
+        }
+      }
       const current = getInner().doing()
       if (current) parts.push(`（你本来在${current.label}，有人找你就先放下了。）`)
       if (args.chat && isOwnerChat(chatId) && !current) {

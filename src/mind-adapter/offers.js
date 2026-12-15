@@ -1,5 +1,9 @@
 // 给心智核心注册她自己能做的事：找管理员、自己吃点东西。
 import { wantsMeal, wantsOwnerChat } from '../mind/index.js'
+import { minuteOfDay } from '../core/clock.js'
+
+/** @param {unknown} x @param {number} n */
+const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
 
 /**
  * @param {{
@@ -12,6 +16,24 @@ import { wantsMeal, wantsOwnerChat } from '../mind/index.js'
  * }} deps
  */
 export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent }) {
+  function fallbackMissReason() {
+    const { mood } = mind.feeling()
+    const tz = mind.identity().timezone
+    const hour = Math.floor(minuteOfDay(now(), tz) / 60)
+    const slot = hour < 6 ? '深夜有点安静'
+      : hour < 11 ? '上午闲了一会儿'
+        : hour < 14 ? '中午歇了一会儿'
+          : hour < 18 ? '下午闲下来了'
+            : hour < 22 ? '晚上闲着没事'
+              : '夜里静下来了'
+    const moodHint = mood.v >= 0.35
+      ? '这会儿心情挺不错，想跟管理员随便聊两句'
+      : mood.v <= -0.25
+        ? `这会儿${mood.label}，想找管理员说说话`
+        : '有点惦记管理员现在在忙什么，想随口搭句话'
+    return `${slot}，${moodHint}`
+  }
+
   mind.motivation.offer({
     id: 'reach_owner', label: '找管理员说话',
     needs: { companion: 1, intimacy: 0.6, care: 0.3 }, effort: 0.1, delayHours: 0.2, cooldownMinutes: 90, payoff: 0.7, record: true,
@@ -23,9 +45,45 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
       const status = canReachOwner()
       return status === true ? actionBudget() : status
     },
-    run: (ctx) => {
-      const wants = Array.isArray(ctx?.wants) ? ctx.wants : []
-      return reachOwner(String(wants[0] || '想他了'))
+    run: async (ctx) => {
+      const wants = Array.isArray(ctx?.wants) ? ctx.wants.map((w) => String(w || '').trim()).filter(Boolean) : []
+      // 1) 具体可分享计划优先（missOwner 泛化兜底文案让位于更具体的梦境/生活线索）
+      const specificWant = wants.find((w) => w !== '想管理员了，想找他说说话')
+      if (specificWant) return reachOwner(specificWant)
+
+      // 2) 最新一条未分享的梦境 / 生活日志 / 有趣念头（发送成功后标记已分享）
+      const journalEntry = mind.journal?.unshared({ limit: 1 })?.[0] || null
+      if (journalEntry) {
+        const snippet = clip(String(journalEntry.text || '').replace(/\s+/g, ' ').trim(), 140)
+        if (snippet) {
+          const reason = journalEntry.kind === 'dream'
+            ? `想起刚做过的一个梦，想跟管理员聊聊：${snippet}`
+            : journalEntry.kind === 'thought'
+              ? `刚才自己待着突然想到一件事，想找管理员说说：${snippet}`
+              : `最近有点新鲜事想分享给管理员：${snippet}`
+          const res = await reachOwner(reason)
+          if (res?.ok) mind.journal.markShared(journalEntry.id)
+          return res
+        }
+      }
+
+      // 3) 管理员名下到期的生活线索（24 小时冷却，发送成功后登记已关心）
+      const ownerId = mind.identity().ownerId
+      const at = now()
+      if (ownerId && mind.threads) {
+        const dueThread = mind.threads.due({ now: at, personId: ownerId, limit: 5 })
+          .find((th) => !th.lastAskedAt || at - th.lastAskedAt >= 24 * 3600_000)
+        if (dueThread) {
+          const detail = dueThread.detail ? `（${clip(dueThread.detail, 60)}）` : ''
+          const reason = `突然想起管理员之前提过的「${clip(dueThread.topic, 50)}」${detail}，想顺口关心一下进展`
+          const res = await reachOwner(reason)
+          if (res?.ok) mind.threads.markAsked(dueThread.id, { now: at, nextCheckAt: at + 48 * 3600_000 })
+          return res
+        }
+      }
+
+      // 4) 均无具体由头时，结合当前心情与时段生成自然想念文案
+      return reachOwner(fallbackMissReason())
     },
   })
   mind.motivation.offer({

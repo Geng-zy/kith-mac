@@ -32,6 +32,10 @@ const KNOWLEDGE = new Set(['semantic', 'fact', 'hearsay', 'belief', 'noted'])
  *   sleepQuality?: () => number,
  *   nightly?: () => Array<[string, (ctx: { quality: number, since: number }) => Promise<unknown>]>,
  *   prunePerception?: (retentionDays: number) => number,
+ *   journal?: ReturnType<typeof import('../store-v5.js').createV5Stores>['journal'],
+ *   isOwnerWindow?: (w: string) => boolean,
+ *   isPrivateHistoryWindow?: (w: string) => boolean,
+ *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
  * }} deps
  */
 export function createSleep(mem, deps) {
@@ -243,7 +247,7 @@ export function createSleep(mem, deps) {
   // ---------- 回顾 / 淡化与归档 / 做梦：分别在 review.js、forget.js、dream.js ----------
   const { review } = createReview({ store, mem, now, tz: () => deps.tz(), parseJson, dayKey, parsePeriod, sourceUnchanged, name })
   const { soften, archive } = createForget({ store, mem, now, setting })
-  const { dream } = createDream({ store, mem, now, random, log, name, parseJson, setting, sourceUnchanged })
+  const { dream } = createDream({ store, mem, now, random, log, name, parseJson, setting, sourceUnchanged, journal: deps.journal, isOwnerWindow: deps.isOwnerWindow, isPrivateHistoryWindow: deps.isPrivateHistoryWindow, place: deps.place })
 
   /**
    * 睡一觉的整理。quality 0～1：睡得少整理得也少（只做一部分）。

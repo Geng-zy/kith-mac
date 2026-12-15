@@ -121,6 +121,7 @@ export const PARAMS = [
   { key: 'motivation.pickTemperature', group: 'motivation', label: '在几件想做的事之间摇摆', def: 0.35, min: 0, max: 1, step: 0.05, source: EXP, hint: '几件事动力接近时，她有多可能在它们之间临时改主意；0 = 永远选最高分，1 = 更随性。' },
   { key: 'motivation.dailyOutreachCap', group: 'motivation', label: '每天最多主动找管理员几次', def: 2, min: 0, max: 10, step: 1, source: '设计决定', hint: '每天最多主动找管理员几次；默认 2 次，0 = 不限制。' },
   { key: 'motivation.speakUp', group: 'motivation', label: '会主动找管理员聊天', def: true, source: '设计决定', hint: '关闭后不在私聊里主动发起想念/搭话（已约定的定时提醒和权限询问不受影响）。' },
+  { key: 'motivation.proactiveSocial', group: 'motivation', label: '熟人冷场时偶尔主动破冰', def: false, source: '设计决定', hint: '允许在熟人群聊或好友私聊冷场时偶尔主动开个新话题。' },
   { key: 'motivation.quietHours', group: 'motivation', label: '主动找你的勿扰时段', def: '', source: '设计决定', hint: '例如 00:00-08:00；留空表示不设，她按对你作息的了解自己判断。' },
   { key: 'motivation.rewardLearning', group: 'motivation', label: '从结果里学的快慢', def: 0.2, min: 0, max: 1, step: 0.05, source: 'Lefebvre 等 2017；2021 Scientific Reports（具体学习率待查，暂取中等）', hint: '一次结果比预想好/坏，对以后想不想做的影响有多大。' },
   { key: 'motivation.distractibility', group: 'motivation', label: '容易分心', def: 1, min: 0.2, max: 3, step: 0.1, source: 'Steel 2007（时间动机理论：容易分心 × 回报要等多久，越大越拖延）；以后由性格里的尽责性决定', hint: '越大，回报要等越久的事越容易拖着不做。' },

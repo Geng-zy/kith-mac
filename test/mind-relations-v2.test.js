@@ -597,7 +597,7 @@ test('Task 0.1：flirts 附带来源作用域，mode=none 与群聊不泄露私�
   assert.match(m.relations.prompt([OTHER], { window: WIN_GROUP }), /老撩你、纠缠你/)
   assert.doesNotMatch(m.relations.prompt([OTHER], { window: WIN_GROUP_B }), /老撩你、纠缠你/)
 
-  // 3) 兼容旧格式纯数字时间戳：非 mode=none 可计，mode=none 隐藏
+  // 3) 兼容旧格式纯数字时间戳：仅私聊模式可计，群聊与 mode=none 保持 fail-closed 隐藏
   m.savePerson({
     id: 'qq:9',
     name: '旧格式',
@@ -607,8 +607,10 @@ test('Task 0.1：flirts 附带来源作用域，mode=none 与群聊不泄露私�
     rel: { closeness: 0.2, liking: 0.3, respect: 0.5, trust: 0.5, flirts: [T0, T0 + 1000, T0 + 2000] },
     tom: { likes: [], habits: [], mood: null, note: '', knowledge: [] },
   })
-  assert.match(m.relations.describe(['qq:9'], { window: WIN_GROUP }), /老撩你、纠缠你/)
-  assert.doesNotMatch(m.relations.describe(['qq:9'], { window: WIN_GROUP, privateDetails: false }), /老撩你、纠缠你/)
+  assert.match(m.relations.describe(['qq:9'], { window: 'qq:private:9' }), /老撩你、纠缠你/)
+  assert.match(m.relations.describe(['qq:9'], { window: WIN_OWNER }), /老撩你、纠缠你/)
+  assert.doesNotMatch(m.relations.describe(['qq:9'], { window: WIN_GROUP }), /老撩你、纠缠你/, '群聊对无作用域旧数字时间戳必须 fail-closed')
+  assert.doesNotMatch(m.relations.describe(['qq:9'], { window: 'qq:private:9', privateDetails: false }), /老撩你、纠缠你/)
 })
 
 test('Task 0.2：已清空的 conflict 不会从 shared_lore 复活', (t) => {

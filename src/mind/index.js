@@ -306,9 +306,6 @@ export function createMind(opts) {
       if (Array.isArray(parsed.threads) && parsed.threads.length) {
         const spoke = new Set(rows.filter((r) => r.dir === 'in').map((r) => canon(r.who)))
         const win = String(window || '').trim()
-        const threadScope = isOwnerWindow(win)
-          ? 'owner_private'
-          : (place(win).kind === 'private' ? 'person_private' : 'group')
         const baseAt = rows.length ? Number(rows[rows.length - 1].at) || now() : now()
         for (const item of parsed.threads.slice(0, 8)) {
           if (!item || typeof item !== 'object') continue
@@ -316,6 +313,10 @@ export function createMind(opts) {
           const who = canon(entry.who)
           const topic = String(entry.topic || '').trim().slice(0, 60)
           if (!who || !topic || !spoke.has(who) || person(who)?.noMemory) continue
+          const effectiveWin = win || (isOwner(who) ? 'manual:owner' : 'manual:private')
+          const threadScope = isOwnerWindow(effectiveWin) || effectiveWin === 'manual:owner'
+            ? 'owner_private'
+            : (place(effectiveWin).kind === 'private' || effectiveWin === 'manual:private' ? 'person_private' : 'group')
           const status = String(entry.status || 'open').trim().toLowerCase() === 'done' ? 'done' : 'open'
           const detail = entry.detail == null ? undefined : (String(entry.detail).trim().slice(0, 160) || null)
           if (status === 'done') {
@@ -323,7 +324,7 @@ export function createMind(opts) {
             const topicLow = topic.toLowerCase()
             /** @param {import('../../types/kith-mind.d.ts').MindLifeThread} th */
             const canResolveHere = (th) => {
-              if (threadScope === 'group') return th.scope === 'group' && th.window === win
+              if (threadScope === 'group') return th.scope === 'group' && th.window === effectiveWin
               if (threadScope === 'person_private') return th.scope !== 'owner_private'
               return true
             }
@@ -340,7 +341,7 @@ export function createMind(opts) {
               ...(detail !== undefined ? { detail } : {}),
               status: 'open',
               scope: threadScope,
-              window: win || (isOwner(who) ? 'manual:owner' : 'manual:private'),
+              window: effectiveWin,
               nextCheckAt,
             })
           }
@@ -363,6 +364,7 @@ export function createMind(opts) {
   })
   const sleeper = createSleep(memory, {
     store, now, setting, log, tz, random: opts.random, identity: () => identity(),
+    journal, isOwnerWindow: (w) => isOwnerWindow(String(w || '')), isPrivateHistoryWindow: (w) => isPrivateHistoryWindow(String(w || '')), place,
     prunePerception: (days) => prunePerception(days),
     nightly: () => [
       ['personality', async () => personality.nightly()],
@@ -393,7 +395,7 @@ export function createMind(opts) {
   // 尽责性里的「勤快」越低越容易分心拖着（Steel 2007 的 Γ）
   const motivation = createMotivation({ store, now, setting, log, today, budget, random: opts.random, distractScale: () => 1.5 - personality.value('productiveness'), trait: (id) => personality.value(id) })
   const inner = createInner({
-    store, now, setting, tz, log, random: opts.random, memory, emotion, body, motivation, budget, place,
+    store, now, setting, tz, log, random: opts.random, memory, emotion, body, motivation, budget, place, journal,
     ownerCall: () => self.ownerCall(), isOwnerWindow,
     identity: () => identity(), isOwner: (id) => isOwner(id), person: (id) => person(id),
   })

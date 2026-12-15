@@ -185,7 +185,7 @@ export function createMindAdapter(opts) {
   const contextAssembly = createContextAssembly({
     mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug,
     isFoodTopic: (/** @type {unknown} */ text) => isFoodTopic(String(text || '')), elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
-    getRelationContext: () => relationContext, getPendingShares: () => pendingShares, getConfig: opts.getConfig,
+    getRelationContext: () => relationContext, getPendingShares: () => pendingShares, getConfig: opts.getConfig, now,
   })
   const { carryOver, contextFor } = contextAssembly
 

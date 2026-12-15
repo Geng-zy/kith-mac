@@ -3,6 +3,8 @@
 // 依赖全部由调用方注入（模型、预算、记忆、情绪、动机、当前上下文），因此可以单独喂假依赖测。
 
 import { emotionOf } from '../emotion/catalog.js'
+import { placeOf } from '../place.js'
+import { classifyThought, isPlanShareable } from './text.js'
 
 /** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
@@ -10,20 +12,20 @@ const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
 
 /**
- * @typedef {{ at: number, thought: string, feel?: { name: string, intensity: number } | null, rawFeelIntensity?: number, plan?: string, by?: string, deep?: { thought?: string, reason?: string, reappraised?: boolean } | boolean, repeated?: boolean, resumed?: boolean, evidence?: number, ownerEvidence?: boolean }} InnerStep
- * @typedef {{ log: InnerStep[], nextAt: number, boredom: number, idleSince: number, deepToday: { day: string, n: number }, deferred?: Array<{ day: string, step: InnerStep, reason: string, priority: number, attempts?: number }> }} InnerState
+ * @typedef {{ at: number, thought: string, feel?: { name: string, intensity: number } | null, rawFeelIntensity?: number, plan?: string, by?: string, deep?: { thought?: string, reason?: string, reappraised?: boolean, visibility?: 'shareable' | 'private', ownerOnly?: boolean, crossPersonPrivate?: boolean } | boolean, repeated?: boolean, resumed?: boolean, evidence?: number, evidenceWindow?: string, ownerEvidence?: boolean, visibility?: 'shareable' | 'private', ownerOnly?: boolean, crossPersonPrivate?: boolean }} InnerStep
+ * @typedef {{ log: InnerStep[], nextAt: number, boredom: number, idleSince: number, deepToday: { day: string, n: number }, deferred?: Array<{ day: string, step: InnerStep, reason: string, priority: number, attempts?: number }>, rekindledAt?: Record<string, number> }} InnerState
  * @param {{
  *   getAsk?: () => (((req: { scene: string, system: string, text: string, maxTokens: number }) => Promise<string>) | null),
  *   budgetAllow: (kind: string, tokens: number) => boolean,
- *   memory: { recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string }>>, insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown },
+ *   memory: { recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string, window?: string | null, secret?: boolean }>>, insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown },
  *   emotion: { reappraiseThoughts: (times: number[]) => void, feel: (items: Array<{ name: string, intensity: number, reg?: string, why?: string, importance?: number }>, opts?: { source?: string }) => unknown },
- *   motivation: { want: (text: string, opts?: { strength?: number, internal?: boolean }) => unknown },
+ *   motivation: { want: (text: string, opts?: { strength?: number, internal?: boolean, shareable?: boolean }) => unknown },
  *   body: { describe: () => string },
  *   identity: () => { name?: string },
  *   now: () => number,
  *   tz: () => string,
  *   ownerName: () => string,
- *   currentContext: (budget: { owner: number, other: number, line: number }) => { clock: string, recent: string },
+ *   currentContext: (budget: { owner: number, other: number, line: number }) => { clock: string, recent: string, otherPrivateTexts?: string[] },
  *   parseJson: (text: unknown) => Record<string, unknown> | null,
  *   dayKey: (at: number, zone: string) => string,
  *   shortTime: (at: number, zone: string) => string,
@@ -31,9 +33,12 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   affectWindow: number,
  *   remoteContext: { owner: number, other: number, line: number },
  *   log: import('../../../types/kith-mind.d.ts').MindLog,
+ *   journal?: ReturnType<typeof import('../store-v5.js').createV5Stores>['journal'],
+ *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
+ *   isOwnerWindow?: (w: string) => boolean,
  * }} o
  */
-export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivation, body, identity, now, tz, ownerName, currentContext, parseJson, dayKey, shortTime, factualRules, affectWindow, remoteContext, log }) {
+export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivation, body, identity, now, tz, ownerName, currentContext, parseJson, dayKey, shortTime, factualRules, affectWindow, remoteContext, log, journal, place = placeOf, isOwnerWindow = () => false }) {
   /** @param {InnerState} s @param {InnerStep} step */
   function needsDeep(s, step) {
     const recent = [step, ...s.log.filter((x) => !x.repeated && !x.resumed && !x.deep && step.at - x.at < affectWindow).slice(0, 2)]
@@ -84,8 +89,45 @@ export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivati
     }
     // 深想是聊天模型认真想的：「我觉得……」可以记成她的看法（仍然只是看法，不是事实）
     if (out.belief && String(out.belief).trim().startsWith('我觉得')) memory.insert({ at: now(), gist: clip(out.belief, 120), kind: 'belief', importance: 0.6, speaker: 'self', attention: 1 })
-    if (out.want) motivation.want(String(out.want), { strength: 0.6, internal: true })
-    return { thought: clip(out.thought, 160), reason, ...(reappraised ? { reappraised } : {}) }
+    const deepThought = clip(out.thought, 160)
+    const privacyCtx = {
+      evidenceWindow: step.evidenceWindow,
+      ownerEvidence: step.ownerEvidence,
+      isOwnerWindow,
+      place,
+      ownerName: ownerName(),
+      isDeep: true,
+      deepReason: reason,
+      recalled,
+      otherPrivateTexts: current.otherPrivateTexts,
+    }
+    const cls = classifyThought({
+      ...privacyCtx,
+      text: deepThought,
+      feel: out.feel?.n ? { name: out.feel.n, intensity: clamp(out.feel.i) } : null,
+    })
+    if (deepThought && journal) {
+      journal.add({
+        kind: 'thought',
+        text: clip(deepThought, 200),
+        visibility: cls.visibility,
+        sourceRef: step.evidence ? `perception:${step.evidence}` : null,
+        meta: { deep: true, reason, ...(cls.ownerOnly ? { ownerOnly: true } : {}), ...(cls.crossPersonPrivate ? { crossPersonPrivate: true } : {}) },
+        at: now(),
+      })
+    }
+    if (out.want) {
+      const shareable = isPlanShareable({ ...privacyCtx, plan: String(out.want) })
+      motivation.want(String(out.want), { strength: 0.6, internal: true, shareable })
+    }
+    return {
+      thought: deepThought,
+      reason,
+      visibility: cls.visibility,
+      ownerOnly: cls.ownerOnly,
+      ...(cls.crossPersonPrivate ? { crossPersonPrivate: true } : {}),
+      ...(reappraised ? { reappraised } : {}),
+    }
   }
 
 

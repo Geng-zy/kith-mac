@@ -27,7 +27,7 @@ export const NEEDS = [
 export const NEED = new Map(NEEDS.map((n) => [n.id, n]))
 /**
  * @typedef {{ id: string, by?: string, label: string, needs: Record<string, number>, effort: number, delayHours: number, cooldownMinutes: number, retryMinutes?: (result: { ok: boolean, summary?: string }) => number, payoff: number, keywords: string[], matchWant?: (text: string) => boolean, available?: () => (true | string | false), record?: boolean, run: (ctx: Record<string, unknown>) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean, budgetEstimate?: number, record?: boolean }> }} MotivationAction
- * @typedef {{ id: string, text: string, need: string, action: string, strength: number, at: number, status: string, internal?: boolean }} MotivationWant
+ * @typedef {{ id: string, text: string, need: string, action: string, strength: number, at: number, status: string, internal?: boolean, shareable?: boolean }} MotivationWant
  * @param {MotivationAction} action
  * @param {MotivationWant} want
  */
