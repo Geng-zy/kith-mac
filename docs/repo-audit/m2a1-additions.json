@@ -1,0 +1,16 @@
+[
+  {
+    "path": "src/mind/store-v5.js",
+    "area": "mind",
+    "owner": "mind-core",
+    "verdict": "keep",
+    "evidence": "Schema v5 一等表访问器（life_threads / shared_lore / inner_journal / visual_memories）：无独立内存缓存，全面兼容 store.tx() / SAVEPOINT 回滚与 VACUUM INTO 快照，挂载在 createMind() 的 threads / lore / journal / visual；test/mind-schema-v5.test.js 覆盖迁移、索引计划、回滚、快照恢复与全部外部行为。"
+  },
+  {
+    "path": "test/mind-schema-v5.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "Schema v5 接缝单测：验证全新初始化与 v4->v5 无损迁移、8 条 EXPLAIN QUERY PLAN 索引命中、tx/SAVEPOINT 回滚、snapshot 损坏恢复，以及 mind.threads / lore / journal / visual 全部行为与边界。"
+  }
+]

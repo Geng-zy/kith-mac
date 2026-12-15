@@ -105,7 +105,7 @@ test('老库（第 2 版）打开时补上种类和「关于谁」的索引列�
     .run('m:1', T0, 'w', '答应周末陪管理员看电影', 0.6, 1, 'live', JSON.stringify({ kind: 'intention', about: 'qq:1' }))
   old.close()
   const s = openStore(file)
-  assert.equal(s.prep('PRAGMA user_version').get().user_version, 4)
+  assert.equal(s.prep('PRAGMA user_version').get().user_version, 5)
   assert.deepEqual({ ...s.prep('SELECT id, kind, about FROM episodes').get() }, { id: 'm:1', kind: 'intention', about: 'qq:1' })
   assert.match(JSON.stringify(s.prep("EXPLAIN QUERY PLAN SELECT * FROM episodes WHERE kind = 'intention' AND status = 'live'").all()), /episodes_kind/)
   s.close()

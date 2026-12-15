@@ -4,13 +4,13 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**955**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**513**。
+纳入清单的文件：**958**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**514**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 789 |
+| 保留 | 791 |
 | 待审 | 79 |
-| 保留·生成物 | 44 |
+| 保留·生成物 | 45 |
 | 保留·补文档 | 36 |
 | 第三方 | 7 |
 
@@ -138,6 +138,7 @@
 | `docs/repo-audit/core-data.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/core-security.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 core-security.json。 |
 | `docs/repo-audit/features-modules.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 features-modules.json。 |
+| `docs/repo-audit/m2a1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/media-adapters.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 media-adapters.json。 |
 | `docs/repo-audit/mind.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 mind.json。 |
 | `docs/repo-audit/p0-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
@@ -595,7 +596,7 @@
 | `src/mind/identity-map.js` | source | mind/identity-map.js | 35 | 1 | 0 | 保留 | mind | 26 行；0 个内部依赖（store/opts 注入）；1 处 import（mind/index.js）；经 mind 各类测试覆盖。职责：同一个人在不同平台的 id 归一（kv 'person.same' 只有一层）、ownerId 私有化标记。B53 从 mind/index.js 抽出，只碰 kv。 |
 | `src/mind/identity.js` | source | mind/identity.js | 58 | 1 | 0 | 保留 | mind | 41 行；1 个内部依赖（mind/clock.js 的 currentAge/isBirthday）；1 处 import（mind/index.js）；被 mind-design / mind-share 覆盖。职责：她是谁（名字/小名/年龄生日/时区/专一开关）、setOwner、isOwner、唤醒词。B55 从 mind/index.js 抽出。 |
 | `src/mind/import.js` | source | mind/import.js | 105 | 1 | 0 | 保留 | mind | 87 行；0 个内部依赖（store/person/savePerson/now/log 注入）；1 处 import（mind/index.js）；被 test/mind-memory.test.js / mind-features.test.js 覆盖。职责：批量导入（整批一个事务、同 tag 只导一次、重复 id 跳过；带 imported/importDone 查询、vectorOf/episode 读取）。B51 从 mind/index.js 抽出。 |
-| `src/mind/index.js` | source | mind/index.js | 406 | 45 | 14 | 保留 | mind-core | 组合根（composition root）：343 行里 12 处 create* 装配、41 行惰性包装（模块间互相引用只能首次调用时建）、
+| `src/mind/index.js` | source | mind/index.js | 411 | 46 | 15 | 保留 | mind-core | 组合根（composition root）：343 行里 12 处 create* 装配、41 行惰性包装（模块间互相引用只能首次调用时建）、
 36 行对外门面、2 个真正的小函数（feeling / selfPrompt）。从 866 行起，B50–B56 共拆出 30+ 个模块：
 记忆/人格/关系/情绪/身体/动机/内心/会话/感知/人格卡/身份/设置/版本/人表/星图/删除记录/快照/导入/忘掉一个人/状态……
 算法部分已全部搬走，剩下的唯一职责是「把一个心智拼起来并给出门面」。
@@ -654,7 +655,8 @@
 | `src/mind/settings.js` | source | mind/settings.js | 73 | 1 | 2 | 保留 | mind | 54 行；0 个内部依赖（store/now/resolveSettings/paramOf/clampParam/validTimeZone/getMemory 注入）；1 处 import（mind/index.js）；被 test/mind-design.test.js（设置夹紧、ownerOnly、时区校验、日常原话开关触发可见性重算）覆盖。职责：设置的读写与校验（默认值解析、只能管理员改的项、时区校验、年龄锚点、日常原话开关变化时通知记忆）。B54 从 mind/index.js 抽出。 |
 | `src/mind/snapshots.js` | source | mind/snapshots.js | 51 | 1 | 0 | 保留 | mind | 35 行；1 个内部依赖（node:fs/node:path）；1 处 import（mind/index.js）；被备份相关测试覆盖。职责：快照（写 dir/snapshots/、按保留份数移到废纸篓、废纸篓同样只留 10 份）、整库字节导出、导出到指定路径。B55 从 mind/index.js 抽出。 |
 | `src/mind/status.js` | source | mind/status.js | 45 | 1 | 0 | 保留 | mind | 33 行；0 个内部依赖（store/now/tz/dayKey/describeNow/identity/getMemory/getRecovered 注入）；1 处 import（mind/index.js）；被 mind 相关测试与 /kith/api/state 覆盖。职责：给她看的「此刻」（现在几点、今天哪天、各表条数、完整性问题、是否从快照恢复），只读不写。B56 从 mind/index.js 抽出。 |
-| `src/mind/store.js` | source | mind/store.js | 355 | 3 | 2 | 保留·补文档 | mind-core | 269 行；import：mind/index.js；测试：test/mind-fixes.test.js 直接 import openStore/MIGRATIONS；迁移链路由 test/mind-migrate.test.js 覆盖；内部依赖 0（无）；数据契约唯一定义处：SCHEMA_VERSION=3（第 12 行）、SCHEMA 14-62（kv/perception/episodes/links/people/versions/vectors/deletions 8 张表 + 4 索引）、MIGRATIONS 65-96（第 2 版加 episodes_fts 虚拟表与 3 个同步触发器、jobs、usage；第 3 版加 kind/about 生成列与 2 索引）、GENERATED_COLUMNS 99、openStore 105、verify 153、openRecoverableStore 161-191、tx 217-227、snapshot(VACUUM INTO) 204-209、bytes 258-263；迁移顺序、向后兼容（version > SCHEMA_VERSION 拒绝打开）和恢复顺序只写在注释里，缺一份写明的迁移/回滚契约文档；本文件保持零改动，任何结构调整必须先有 test/mind-migrate.test.js 的迁移断言 |
+| `src/mind/store-v5.js` | source | mind/store-v5.js | 658 | 1 | 0 | 保留 | mind-core | Schema v5 一等表访问器（life_threads / shared_lore / inner_journal / visual_memories）：无独立内存缓存，全面兼容 store.tx() / SAVEPOINT 回滚与 VACUUM INTO 快照，挂载在 createMind() 的 threads / lore / journal / visual；test/mind-schema-v5.test.js 覆盖迁移、索引计划、回滚、快照恢复与全部外部行为。 |
+| `src/mind/store.js` | source | mind/store.js | 417 | 4 | 3 | 保留·补文档 | mind-core | 269 行；import：mind/index.js；测试：test/mind-fixes.test.js 直接 import openStore/MIGRATIONS；迁移链路由 test/mind-migrate.test.js 覆盖；内部依赖 0（无）；数据契约唯一定义处：SCHEMA_VERSION=3（第 12 行）、SCHEMA 14-62（kv/perception/episodes/links/people/versions/vectors/deletions 8 张表 + 4 索引）、MIGRATIONS 65-96（第 2 版加 episodes_fts 虚拟表与 3 个同步触发器、jobs、usage；第 3 版加 kind/about 生成列与 2 索引）、GENERATED_COLUMNS 99、openStore 105、verify 153、openRecoverableStore 161-191、tx 217-227、snapshot(VACUUM INTO) 204-209、bytes 258-263；迁移顺序、向后兼容（version > SCHEMA_VERSION 拒绝打开）和恢复顺序只写在注释里，缺一份写明的迁移/回滚契约文档；本文件保持零改动，任何结构调整必须先有 test/mind-migrate.test.js 的迁移断言 |
 | `src/mind/versions.js` | source | mind/versions.js | 72 | 1 | 0 | 保留 | mind | 49 行；0 个内部依赖（store/now/setting/setPersonaCard/getMemory 注入）；1 处 import（mind/index.js）；被 mind 相关测试覆盖。职责：版本历史（人格卡/自我/特质/习惯）增删查、置顶、按保留数清理、恢复人格卡版本。B54 从 mind/index.js 抽出。 |
 | `src/modules/_template/index.mjs` | source | modules | 57 | 0 | 0 | 保留 | modules-template | 57 行、0 个静态内部依赖（内含 __ID__/__NAME__/__TOOL__ 三个占位符）。静态 import 0 处；动态引用 src/core/module-registry.js:103 readFileSync(join(BUILTIN_DIR,'_template','index.mjs'))，第 104 行替换占位符后写入用户模块目录。测试：test/modules.test.js:201-209「新建模块：从模板建，能直接跑」经 /modules/create 触发模板并断言 tools=['my_ext_keywords']（占位符替换生效）。文档：docs/MODULE-TUTORIAL.md:9。删除测试：删掉后 /modules/create 直接失败，判 keep。 |
 | `src/modules/API.md` | source | modules | 417 | 0 | 1 | 保留 | modules | 410 行；模块 API 契约文档，对应 src/core/module-api.js 的 API_VERSION 与 api 能力面；被 docs/MODULE-TUTORIAL.md 引用。 |
@@ -860,6 +862,7 @@
 | `test/mind-reembed.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/mind-rerank.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/mind-rotate-encode.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
+| `test/mind-schema-v5.test.js` | test | test | — | 0 | 0 | 保留 | test-mind | Schema v5 接缝单测：验证全新初始化与 v4->v5 无损迁移、8 条 EXPLAIN QUERY PLAN 索引命中、tx/SAVEPOINT 回滚、snapshot 损坏恢复，以及 mind.threads / lore / journal / visual 全部行为与边界。 |
 | `test/mind-share.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/mind-system-context.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/models-list.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
@@ -980,4 +983,4 @@
 | `types/kith-channels.d.ts` | type-def | types | — | 0 | 0 | 保留 | tooling | 63 行；Phase 1-C2 channels 领域共享 TypeScript 契约声明（Channel、ChannelEvent、ChannelCaps），与 src/channels/index.js 契约对齐，供通道模块引用。 |
 | `types/kith-chat.d.ts` | type-def | types | — | 10 | 0 | 保留 | tooling | 109 行；Phase 1-C2 chat 领域共享 TypeScript 契约声明（InboundMessage、GroupContextEntry、OnMessageDeps），被 src/chat/on-message.js 与 src/chat/on-message-gate.js 引用，仅作编译期检查不进发布包。 |
 | `types/kith-core.d.ts` | type-def | types | — | 52 | 0 | 保留 | tooling | 108 行；Phase 1-C2 core/security/persona/integration 领域共享 TypeScript 契约声明（ConfigObject、Logger、AccessLevel），供 src/core/*.js 与 src/security/*.js 类型检查引用。 |
-| `types/kith-mind.d.ts` | type-def | types | — | 69 | 0 | 保留 | tooling | 41 行；Phase 1-C2 mind/mind-adapter 领域共享 TypeScript 契约声明（MindCreateOptions、MindStoreHandle），供 src/mind/*.js 与 src/mind-adapter/*.js 引用。 |
+| `types/kith-mind.d.ts` | type-def | types | — | 70 | 0 | 保留 | tooling | 41 行；Phase 1-C2 mind/mind-adapter 领域共享 TypeScript 契约声明（MindCreateOptions、MindStoreHandle），供 src/mind/*.js 与 src/mind-adapter/*.js 引用。 |

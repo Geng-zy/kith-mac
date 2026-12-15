@@ -149,3 +149,52 @@ export interface MindEpisode {
   data: MindEpisodeData
   [key: string]: unknown
 }
+
+export interface MindLifeThread {
+  id: string
+  personId: string
+  topic: string
+  detail: string | null
+  status: string
+  scope: string
+  window: string
+  createdAt: number
+  updatedAt: number
+  nextCheckAt: number | null
+  lastAskedAt: number | null
+  meta: Record<string, unknown> | null
+}
+
+export interface MindSharedLore {
+  id: string
+  personId: string
+  kind: string
+  text: string
+  scope: string
+  window: string
+  at: number
+  sourceId: number | null
+  pinned: boolean
+}
+
+export interface MindInnerJournalEntry {
+  id: string
+  at: number
+  kind: string
+  text: string
+  visibility: string
+  sharedAt: number | null
+  sourceRef: string | null
+  meta: Record<string, unknown> | null
+}
+
+export interface MindVisualMemory {
+  id: string
+  perceptionId: number | null
+  window: string
+  who: string | null
+  mediaKind: string
+  summary: string
+  tags: string[]
+  at: number
+}

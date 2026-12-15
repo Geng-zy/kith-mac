@@ -10,10 +10,10 @@ import { createMind } from '../src/mind/index.js'
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 const DAY = 86_400_000
 
-test('1.1 Schema v1/v2/v3 无损幂等迁移至 v4 并启用 WAL/PRAGMA 与索引命中', (t) => {
-  assert.equal(SCHEMA_VERSION, 4)
+test('1.1 Schema v1/v2/v3 无损幂等迁移至 v5 并启用 WAL/PRAGMA 与索引命中', (t) => {
+  assert.equal(SCHEMA_VERSION, 5)
 
-  // 从 v1 升至 v4
+  // 从 v1 升至 v5
   const dir = mkdtempSync(join(tmpdir(), 'kith-p2c3-schema-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -34,7 +34,7 @@ test('1.1 Schema v1/v2/v3 无损幂等迁移至 v4 并启用 WAL/PRAGMA 与索�
   db1.close()
 
   const s1 = openStore(f1)
-  assert.equal(s1.prep('PRAGMA user_version').get()?.user_version, 4)
+  assert.equal(s1.prep('PRAGMA user_version').get()?.user_version, 5)
   assert.equal(s1.prep('PRAGMA foreign_keys').get()?.foreign_keys, 1)
   assert.equal(s1.prep('PRAGMA cache_size').get()?.cache_size, -16000)
   assert.equal(s1.prep('PRAGMA temp_store').get()?.temp_store, 2)
@@ -51,7 +51,7 @@ test('1.1 Schema v1/v2/v3 无损幂等迁移至 v4 并启用 WAL/PRAGMA 与索�
   s1.checkpoint?.('TRUNCATE')
   s1.close()
 
-  // 幂等再次打开 & v3 -> v4 兼容
+  // 幂等再次打开 & v3 -> v5 兼容
   const f3 = join(dir, 'v3.sqlite')
   const db3 = new DatabaseSync(f3)
   db3.exec(SCHEMA)
@@ -60,7 +60,7 @@ test('1.1 Schema v1/v2/v3 无损幂等迁移至 v4 并启用 WAL/PRAGMA 与索�
   db3.exec('PRAGMA user_version = 3')
   db3.close()
   const s3 = openStore(f3)
-  assert.equal(s3.prep('PRAGMA user_version').get()?.user_version, 4)
+  assert.equal(s3.prep('PRAGMA user_version').get()?.user_version, 5)
   s3.close()
 })
 

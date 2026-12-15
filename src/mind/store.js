@@ -11,7 +11,7 @@ let DatabaseSync
 let loadError
 try { ({ DatabaseSync } = await import('node:sqlite')) } catch (error) { loadError = error }
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 export const SCHEMA = `
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, json TEXT NOT NULL);
@@ -111,6 +111,68 @@ export const MIGRATIONS = {
     CREATE INDEX IF NOT EXISTS episodes_pending_followup
       ON episodes(kind, status, at DESC)
       WHERE json_extract(json, '$.followup.done') IS NULL;
+  `,
+  5: `
+    -- 持续生活线索：考试、项目、追番、出差、生病、约定等跨天跟进事项
+    CREATE TABLE IF NOT EXISTS life_threads (
+      id TEXT PRIMARY KEY,
+      person_id TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      detail TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      scope TEXT NOT NULL DEFAULT 'private',
+      window TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      next_check_at INTEGER,
+      last_asked_at INTEGER,
+      json TEXT
+    );
+    CREATE INDEX IF NOT EXISTS life_threads_due ON life_threads(status, next_check_at);
+    CREATE INDEX IF NOT EXISTS life_threads_person ON life_threads(person_id, status);
+
+    -- 共同经历与分寸边界：按人+作用域隔离的互称、老梗、雷区、共同瞬间、心结、矛盾
+    CREATE TABLE IF NOT EXISTS shared_lore (
+      id TEXT PRIMARY KEY,
+      person_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      text TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      window TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      source_id INTEGER,
+      pinned INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS shared_lore_person ON shared_lore(person_id, scope, kind);
+    CREATE INDEX IF NOT EXISTS shared_lore_window ON shared_lore(window, kind);
+
+    -- 内心独白与个人生活日志：梦境、自主刷 B 站、饮食、创作成果等（区分 private / shareable 与已分享状态）
+    CREATE TABLE IF NOT EXISTS inner_journal (
+      id TEXT PRIMARY KEY,
+      at INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      text TEXT NOT NULL,
+      visibility TEXT NOT NULL DEFAULT 'private',
+      shared_at INTEGER,
+      source_ref TEXT,
+      json TEXT
+    );
+    CREATE INDEX IF NOT EXISTS inner_journal_share ON inner_journal(visibility, shared_at, at);
+    CREATE INDEX IF NOT EXISTS inner_journal_kind ON inner_journal(kind, at);
+
+    -- 视觉摘要记忆：图片、表情包、视频关键帧的一句话摘要（供多模态视觉回忆使用）
+    CREATE TABLE IF NOT EXISTS visual_memories (
+      id TEXT PRIMARY KEY,
+      perception_id INTEGER,
+      window TEXT NOT NULL,
+      who TEXT,
+      media_kind TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      tags_json TEXT,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS visual_memories_window ON visual_memories(window, at);
+    CREATE INDEX IF NOT EXISTS visual_memories_perception ON visual_memories(perception_id);
   `,
 }
 

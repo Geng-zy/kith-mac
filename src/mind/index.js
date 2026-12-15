@@ -44,6 +44,7 @@ import { createSnapshots } from './snapshots.js'
 import { createIdentity } from './identity.js'
 import { createPersona } from './persona.js'
 import { createStatus } from './status.js'
+import { createV5Stores } from './store-v5.js'
 
 /**
  * @typedef {ReturnType<typeof createSettings>} MindSettingsApi
@@ -235,6 +236,8 @@ export function createMind(opts) {
 
   // 快照与备份在 snapshots.js
   const { snapshot, backupBytes, exportTo } = createSnapshots({ store, opts, now })
+  // Schema v5 一等表访问器（生活线索、共同记忆、内心日志、视觉摘要）
+  const { threads, lore, journal, visual } = createV5Stores({ store, now, canon })
 
   // ---------- 记忆 ----------
   const budget = createBudget({ store, today: () => dayKey(now(), tz()), setting })
@@ -393,6 +396,8 @@ export function createMind(opts) {
     motivation, inner,
     // 人格、自我、关系
     personality, self, relations, selfPrompt, savePerson,
+    // Schema v5 一等表访问器：生活线索、共同记忆、内心日志、视觉摘要
+    threads, lore, journal, visual,
     // 其他
     nowText, today, status,
     close: () => { clearInterval(pruneTimer); peopleGraphApi?.dispose?.(); conversation.close(); store.close() },
