@@ -6,9 +6,16 @@
 // 专一（管理员在面板设）：亲密、激情、承诺只对管理员记，别人最高到好朋友；激情还要满 18 岁。
 
 import { placeOf } from '../place.js'
-import { createRelationsText } from './describe.js'
+import { createRelationsText, FLIRT_WINDOW_MS, inferRelationScope, REL_SCOPES } from './describe.js'
 
 const DAY = 86400000
+/** @type {Record<string, number>} */
+const SCOPE_STRICTNESS = {
+  [REL_SCOPES.PUBLIC]: 0,
+  [REL_SCOPES.GROUP]: 1,
+  [REL_SCOPES.PERSON_PRIVATE]: 2,
+  [REL_SCOPES.OWNER_PRIVATE]: 3,
+}
 /** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 /** @param {number} x */
@@ -20,17 +27,20 @@ const clip = (s, n) => [...String(s || '').trim()].slice(0, n).join('')
 export const REL_TYPES = { owner: '管理员', lover: '恋人', closeFriend: '好朋友', friend: '朋友', groupmate: '群友', acquaintance: '熟人', stranger: '生人' }
 
 /**
- * @typedef {{ text: string, at?: number, window?: string }} RelEntryItem
+ * @typedef {{ text: string, at?: number, window?: string, scope?: string }} RelEntryItem
+ * @typedef {{ scope?: string, window?: string }} RelScalarMeta
  * @typedef {{ window?: string, topic: string, state: string, at?: number, source?: unknown }} RelKnowledgeItem
  * @typedef {{
  *   closeness: number, liking: number, respect: number, trust: number, seen: number,
  *   intimacy: number, passion: number, commitment: number, investment: number, debt: number, dominance: number, rivalry: number,
  *   call: string, callMe: string, topics: RelEntryItem[], limits: RelEntryItem[], moments: RelEntryItem[], knots: RelEntryItem[], conflict: string,
+ *   scopes?: { call?: RelScalarMeta, callMe?: RelScalarMeta, conflict?: RelScalarMeta },
  *   first: number | null, against: number, n: number, private: number, lastContact: number, flirts: number[], log: Array<{ at: number, what: string, why: string }>,
  *   passionChange?: { at: number, delta: number },
  * } & Record<string, unknown>} RelState
- * @typedef {{ likes: RelEntryItem[], habits: RelEntryItem[], mood: { text: string, at: number } | null, note: string, knowledge: RelKnowledgeItem[] }} TomState
+ * @typedef {{ likes: RelEntryItem[], habits: RelEntryItem[], mood: { text: string, at: number, window?: string, scope?: string } | null, note: string, knowledge: RelKnowledgeItem[] }} TomState
  * @typedef {import('../../../types/kith-mind.d.ts').MindPerson & { fedCount?: number, rel?: Partial<RelState>, tom?: Partial<TomState> }} RelPerson
+ * @typedef {ReturnType<typeof import('../store-v5.js').createV5Stores>['lore']} LoreStore
  */
 
 function fresh(trustBase = 0.5) {
@@ -60,6 +70,8 @@ function freshMind() {
  *   listPeople: () => RelPerson[],
  *   trustBase?: () => number,
  *   place?: (w: string) => import('../../../types/kith-mind.d.ts').MindPlace,
+ *   canon?: (id: unknown) => string,
+ *   lore?: LoreStore,
  * }} deps
  */
 export function createRelations(deps) {
@@ -67,12 +79,29 @@ export function createRelations(deps) {
   /** @param {string} k */
   const R = (k) => setting('relations.' + k)
   const place = deps.place || placeOf
+  const canon = deps.canon || ((id) => String(id || ''))
+
+  /** @param {unknown} flirts @param {number} [at] @returns {number[]} */
+  function activeFlirts(flirts, at = now()) {
+    if (!Array.isArray(flirts)) return []
+    return flirts.filter((t) => typeof t === 'number' && Number.isFinite(t) && at - t < FLIRT_WINDOW_MS)
+  }
+
+  /** @param {string} win @param {string} [personId] */
+  function scopeOf(win, personId = '') {
+    return inferRelationScope(win, {
+      place,
+      isOwnerWindow: deps.isOwnerWindow,
+      ownerPerson: Boolean(personId && deps.isOwner(personId)),
+    })
+  }
 
   /** @param {RelPerson | null | undefined} p @param {string} id @returns {RelState} */
   function relOf(p, id) {
     const owner = deps.isOwner(id)
     const r = { ...fresh(deps.trustBase?.() ?? 0.5), ...(typeof p?.rel === 'object' && p?.rel ? p.rel : null) }
     if (owner && !p?.rel) Object.assign(r, { closeness: 0.8, liking: 0.8, trust: 0.8, respect: 0.6, intimacy: 0.7, commitment: 0.8, investment: 0.6, first: 1 })
+    r.flirts = activeFlirts(r.flirts, now())
     return r
   }
   /** 一个人的关系和她对这个人的了解（没见过的人给默认值，不写库）。 @param {string} id */
@@ -129,10 +158,10 @@ export function createRelations(deps) {
       ? '\n  管理员私聊可另填 d.passion（-1 到 1）和 passionLine（你自己真实说过的行号）。判断这段让你对管理员的浪漫吸引增强还是减弱。双方明确回应的心动、吸引可以上升；你明确表达吸引减退或疏远可以下降。只凭对方表达愿望、话题亲密、沉默、玩笑或一时紧张，无法判断变化就省略。'
       : ''
     return `- "rel"：这段里和你说过话的人，你对他们的看法有没有变化（只写有变化或新了解到的人，没有就空数组）。每项：
-  {"who":"id","d":{"close":亲近 -1到1,"like":喜欢,"respect":尊重和欣赏,"trust":信任,"seen":你感觉他怎么看你},"kept":他说到做到了 true / 失约了 false（没有就不写）,
+  {"who":"id","d":{"close":亲近 -1到1,"like":喜欢,"respect":尊重和欣赏,"trust":信任,"seen":你感觉他怎么看你,"dominance":相处主导感 -1迁就到1主导},"kept":他说到做到了 true / 失约了 false（没有就不写）,
    "helped":"me（他帮了你）/ them（你帮了他）","call":"你怎么叫他（可选）","callMe":"他怎么叫你（可选）","likes":"他喜欢或在意的（可选）","habit":"他的说话习惯或作息（可选）",
    "mood":"他现在大概的心情、在忙什么（可选）","joke":"你们之间的老梗（可选）","limit":"他不喜欢被开的玩笑、不能提的事（可选）","moment":"这段关系的转折点，比如第一次见面、吵得最凶、和好（可选）","weight":0到1（这件事对关系有多重要；没有就省略）,
-   "knot":"新结下的心结（可选）","untie":心结解开了 true（可选）,"flirt":他在撩你或表白 true（可选）,"rival":和他有比较、争宠 true（可选）}
+   "conflict":"当前未解的小摩擦或别扭（可选；已化解写空串）","knot":"新结下的心结（可选）","untie":心结解开了 true 或写解开的那件事（可选）,"flirt":他在撩你或表白 true（可选）,"rival":和他有比较、争宠 true（可选）}
   d 里只写变了的；数值是这段里变化的方向和大小（0.3 就是明显变好一点），不是总分。${passion}
 - "knowledge"：此人明确表明自己知道或还不知道的事。写 {"who":"id","line":他说的行号,"quote":"他的连续原话","state":"known 或 unknown","topic":"十几个字的主题"}。不要凭沉默、转述或猜测填写。
 - "group"（群聊才写，可选）：{"style":"这个群的风格（十五字以内）","rule":"这个群的规矩（十五字以内）"}`
@@ -148,133 +177,263 @@ export function createRelations(deps) {
     const list = Array.isArray(parsed?.rel) ? parsed.rel : []
     const spoke = new Set(rows.filter((r) => r.dir === 'in').map((r) => String(r.who)))
     const at = rows.length ? rows[rows.length - 1].at : now()
-    const where = place(String(window))
+    const win = String(window || '').trim()
+    const where = place(win)
     const isPrivate = where.kind === 'private'
     const ratio = Number(R('trustLossRatio')) || 2
     const id0 = deps.identity()
-    const scorePassion = Boolean(id0.sexualDesire && deps.isOwnerWindow(window))
+    const scorePassion = Boolean(id0.sexualDesire && deps.isOwnerWindow(win))
     let passionApplied = false
     /** @type {string[]} */
     const pester = []
     const seenPeople = new Set()
     let updated = 0
-    for (const e of list) {
-      const who = String(e?.who || '')
-      if (!who || !spoke.has(who) || seenPeople.has(who)) continue
-      seenPeople.add(who)
-      const g = get(who)
-      const r = g.rel
-      const tom = g.tom
-      const manual = new Set(g.ownerFields || [])
-      const owner = g.owner
-      const d = /** @type {Record<string, unknown>} */ (e.d && typeof e.d === 'object' ? e.d : {})
-      const rawWeight = Number(e.weight)
-      const weight = Number.isFinite(rawWeight) ? 0.5 + clamp(rawWeight, 0, 1) : 1
-      /** @param {unknown} x */
-      const step = (x) => Math.max(-1, Math.min(1, Number(x) || 0)) * 0.08 * weight // 一段对话最多动 0.08；重要的事可到 1.5 倍
-      // 第一印象：头几次相处定下来；之后和它相反的变化只算一半，要好几次相反的经历才改得过来
-      const like = step(d.like)
-      if (r.first === null && like) r.first = Math.sign(like)
-      let likeD = like
-      if (r.n >= 3 && r.first && like && Math.sign(like) !== r.first && r.against < 5) { likeD *= 0.5; r.against++ }
-      if (!manual.has('liking')) r.liking = clamp(r.liking + likeD)
-      if (!manual.has('closeness')) r.closeness = clamp(r.closeness + step(d.close) + 0.01) // 一起经历一段本身就近一点
-      if (!manual.has('respect')) r.respect = clamp(r.respect + step(d.respect))
-      const tr = step(d.trust)
-      if (!manual.has('trust')) r.trust = clamp(r.trust + (tr < 0 ? tr * ratio : tr))
-      r.seen = clamp(r.seen + step(d.seen), -1, 1)
-      if (!manual.has('trust')) {
-        if (e.kept === true) r.trust = clamp(r.trust + 0.03)
-        if (e.kept === false) r.trust = clamp(r.trust - 0.03 * ratio)
-      }
-      if (e.helped === 'me') r.debt = Math.min(5, r.debt + 1)
-      if (e.helped === 'them') r.debt = Math.max(-5, r.debt - 1)
-      r.investment = clamp(r.investment + 0.01)
-      // 亲密、激情、承诺：默认只对管理员（专一）；激情还要满 18 岁
-      const romanceOk = owner || !id0.exclusive
-      if (romanceOk) {
-        r.intimacy = clamp(r.intimacy + step(d.close) * 0.5 + (likeD > 0 ? 0.01 : 0))
-        // 承诺：一起走下去的打算，随亲近慢慢长（Rusbult：投入越多越想维持）
-        r.commitment = clamp(r.commitment + 0.003 + Math.max(0, step(d.close)) * 0.3 + (owner ? 0.002 : 0))
-        if (owner && id0.sexualDesire) {
-          if (!r.passionChange) r.passion = clamp(Math.max(r.passion, 0.3))
-          const pLine = Number(e.passionLine)
-          const line = Number.isInteger(pLine) ? rows[pLine - 1] : null
-          const dPassion = Number(d.passion)
-          if (scorePassion && !passionApplied && !deps.person(who)?.noMemory && line?.dir === 'out' && line.text?.trim() && Number.isFinite(dPassion) && dPassion !== 0) {
-            passionApplied = true
-            const next = r3(clamp(r.passion + step(dPassion)))
-            if (next !== r.passion) r.passionChange = { at, delta: r3(next - r.passion) }
-            r.passion = next
+
+    return store.tx(() => {
+      for (const e of list) {
+        const who = String(e?.who || '')
+        if (!who || !spoke.has(who) || seenPeople.has(who)) continue
+        seenPeople.add(who)
+        const g = get(who)
+        const r = g.rel
+        const tom = g.tom
+        const manual = new Set(g.ownerFields || [])
+        const owner = g.owner
+        const scope = scopeOf(win, who)
+        const loreWin = win || (owner ? 'manual:owner' : 'manual:private')
+        /** @param {string} kind @param {string} text */
+        const addLore = (kind, text) => {
+          if (deps.lore && text) deps.lore.add({ personId: who, kind, text, scope, window: loreWin, at })
+        }
+        const d = /** @type {Record<string, unknown>} */ (e.d && typeof e.d === 'object' ? e.d : {})
+        const rawWeight = Number(e.weight)
+        const weight = Number.isFinite(rawWeight) ? 0.5 + clamp(rawWeight, 0, 1) : 1
+        /** @param {unknown} x */
+        const step = (x) => Math.max(-1, Math.min(1, Number(x) || 0)) * 0.08 * weight // 一段对话最多动 0.08；重要的事可到 1.5 倍
+        // 第一印象：头几次相处定下来；之后和它相反的变化只算一半，要好几次相反的经历才改得过来
+        const like = step(d.like)
+        if (r.first === null && like) r.first = Math.sign(like)
+        let likeD = like
+        if (r.n >= 3 && r.first && like && Math.sign(like) !== r.first && r.against < 5) { likeD *= 0.5; r.against++ }
+        if (!manual.has('liking')) r.liking = clamp(r.liking + likeD)
+        const tr = step(d.trust)
+        const closeBase = like >= 0 && tr >= 0 && !e.knot && !e.flirt ? 0.01 : 0
+        if (!manual.has('closeness')) r.closeness = clamp(r.closeness + step(d.close) + closeBase)
+        if (!manual.has('respect')) r.respect = clamp(r.respect + step(d.respect))
+        if (!manual.has('trust')) r.trust = clamp(r.trust + (tr < 0 ? tr * ratio : tr))
+        r.seen = clamp(r.seen + step(d.seen), -1, 1)
+        const dom = step(d.dominance)
+        if (!manual.has('dominance') && dom) r.dominance = r3(clamp((r.dominance ?? 0) + dom, -1, 1))
+        if (!manual.has('trust')) {
+          if (e.kept === true) r.trust = clamp(r.trust + 0.03)
+          if (e.kept === false) r.trust = clamp(r.trust - 0.03 * ratio)
+        }
+        if (e.helped === 'me') r.debt = Math.min(5, r.debt + 1)
+        if (e.helped === 'them') r.debt = Math.max(-5, r.debt - 1)
+        r.investment = clamp(r.investment + 0.01)
+        // 亲密、激情、承诺：默认只对管理员（专一）；激情还要满 18 岁
+        const romanceOk = owner || !id0.exclusive
+        if (romanceOk) {
+          r.intimacy = clamp(r.intimacy + step(d.close) * 0.5 + (likeD > 0 ? 0.01 : 0))
+          // 承诺：一起走下去的打算，随亲近慢慢长（Rusbult：投入越多越想维持）
+          r.commitment = clamp(r.commitment + 0.003 + Math.max(0, step(d.close)) * 0.3 + (owner ? 0.002 : 0))
+          if (owner && id0.sexualDesire) {
+            if (!r.passionChange) r.passion = clamp(Math.max(r.passion, 0.3))
+            const pLine = Number(e.passionLine)
+            const line = Number.isInteger(pLine) ? rows[pLine - 1] : null
+            const dPassion = Number(d.passion)
+            if (scorePassion && !passionApplied && !deps.person(who)?.noMemory && line?.dir === 'out' && line.text?.trim() && Number.isFinite(dPassion) && dPassion !== 0) {
+              passionApplied = true
+              const next = r3(clamp(r.passion + step(dPassion)))
+              if (next !== r.passion) r.passionChange = { at, delta: r3(next - r.passion) }
+              r.passion = next
+            }
+          }
+        } else {
+          r.intimacy = 0; r.passion = 0; r.commitment = 0
+        }
+        if (e.rival === true) r.rivalry = clamp(r.rivalry + 0.1)
+        if (!manual.has('call') && e.call) {
+          const nextCall = clip(e.call, 12)
+          if (nextCall) {
+            r.call = nextCall
+            r.scopes = { ...r.scopes, call: { scope, window: win } }
+            addLore('call', nextCall)
           }
         }
-      } else {
-        r.intimacy = 0; r.passion = 0; r.commitment = 0
+        if (!manual.has('callMe') && e.callMe) {
+          const nextCallMe = clip(e.callMe, 12)
+          if (nextCallMe) {
+            r.callMe = nextCallMe
+            r.scopes = { ...r.scopes, callMe: { scope, window: win } }
+            addLore('callMe', nextCallMe)
+          }
+        }
+        if (!manual.has('conflict') && e.conflict !== undefined) {
+          if (e.conflict === '' || e.conflict === null || e.conflict === false) {
+            deps.lore?.removeMatch({ personId: who, kind: 'conflict', scope, window: loreWin })
+            const curMeta = r.scopes?.conflict
+            const curScope = curMeta?.scope || inferRelationScope(String(curMeta?.window || ''), { place, isOwnerWindow: deps.isOwnerWindow, ownerPerson: owner })
+            const curWin = String(curMeta?.window || '')
+            const sameScope = curScope === scope && (scope !== REL_SCOPES.GROUP || !curWin || curWin === win)
+            if (r.conflict && (sameScope || scope === REL_SCOPES.OWNER_PRIVATE || (scope === REL_SCOPES.PERSON_PRIVATE && curScope !== REL_SCOPES.OWNER_PRIVATE))) {
+              deps.lore?.removeMatch({ personId: who, kind: 'conflict', text: r.conflict, scope: curScope })
+              r.conflict = ''
+              if (r.scopes) delete r.scopes.conflict
+            }
+          } else {
+            const nextConflict = clip(e.conflict, 40)
+            if (nextConflict) {
+              deps.lore?.removeMatch({ personId: who, kind: 'conflict', scope, window: loreWin })
+              r.conflict = nextConflict
+              r.scopes = { ...r.scopes, conflict: { scope, window: win } }
+              addLore('conflict', nextConflict)
+            }
+          }
+        }
+        /** @param {RelEntryItem[]} arr @param {unknown} text @param {number} n @param {{ scope?: string, window?: string }} [override] */
+        const addTo = (arr, text, n, override) => {
+          const t = clip(text, 40)
+          if (!t) return { arr, text: '' }
+          const entryScope = override?.scope || scope
+          const entryWin = override?.window !== undefined ? override.window : win
+          const idx = arr.findIndex((x) => (x.text || String(x)) === t)
+          if (idx >= 0) {
+            const prev = arr[idx]
+            if (entryScope === REL_SCOPES.GROUP && prev.scope === REL_SCOPES.PERSON_PRIVATE) {
+              const next = arr.slice()
+              next[idx] = { ...prev, text: t, at, window: entryWin, scope: entryScope }
+              return { arr: next, text: t }
+            }
+            return { arr, text: '' }
+          }
+          return { arr: [...arr, { text: t, at, window: entryWin, scope: entryScope }].slice(-n), text: t }
+        }
+        if (!manual.has('topics') && e.joke) {
+          const res = addTo(r.topics, e.joke, 12)
+          r.topics = res.arr
+          if (res.text) addLore('topic', res.text)
+        }
+        if (!manual.has('limits') && e.limit) {
+          const res = addTo(r.limits, e.limit, 12)
+          r.limits = res.arr
+          if (res.text) addLore('limit', res.text)
+        }
+        if (!manual.has('moments') && e.moment) {
+          const res = addTo(r.moments, e.moment, 16)
+          r.moments = res.arr
+          if (res.text) addLore('moment', res.text)
+        }
+        if (!manual.has('knots') && e.knot) {
+          const res = addTo(r.knots, e.knot, 5)
+          r.knots = res.arr
+          if (res.text) addLore('knot', res.text)
+        }
+        if (!manual.has('knots') && r.knots.length && (e.untie === true || (typeof e.untie === 'string' && e.untie.trim()))) {
+          /** 判断心结在当前窗口是否可被解开：群聊不能越权解开或洗白私聊心结。 @param {RelEntryItem} item */
+          const canUntieHere = (item) => {
+            const itemScope = item.scope || inferRelationScope(String(item.window || ''), { place, isOwnerWindow: deps.isOwnerWindow, ownerPerson: owner })
+            if (scope === REL_SCOPES.GROUP) {
+              if (itemScope === REL_SCOPES.OWNER_PRIVATE || itemScope === REL_SCOPES.PERSON_PRIVATE) return false
+              if (item.window && place(item.window).kind === 'group' && item.window !== win) return false
+            }
+            return true
+          }
+          /** @type {RelEntryItem | undefined} */
+          let removed
+          if (typeof e.untie === 'string' && e.untie.trim()) {
+            const needle = clip(e.untie, 40)
+            let idx = r.knots.findLastIndex((x) => canUntieHere(x) && (x.text || String(x)) === needle)
+            if (idx < 0) {
+              idx = r.knots.findLastIndex((x) => {
+                if (!canUntieHere(x)) return false
+                const txt = x.text || String(x)
+                return txt.includes(needle) || needle.includes(txt)
+              })
+            }
+            if (idx >= 0) [removed] = r.knots.splice(idx, 1)
+          } else {
+            const idx = r.knots.findLastIndex(canUntieHere)
+            if (idx >= 0) [removed] = r.knots.splice(idx, 1)
+          }
+          if (removed) {
+            const kText = removed.text || String(removed)
+            const removedScope = removed.scope || inferRelationScope(String(removed.window || ''), { place, isOwnerWindow: deps.isOwnerWindow, ownerPerson: owner })
+            if (deps.lore && kText) {
+              const deleted = deps.lore.removeMatch({ personId: who, kind: 'knot', text: kText, scope: removedScope, latest: true })
+              if (!deleted) deps.lore.removeMatch({ personId: who, kind: 'knot', text: kText, latest: true })
+            }
+            if (kText && !manual.has('moments')) {
+              // 保留更严格的作用域，绝不把私聊心结洗白成群聊可见的和好瞬间
+              const keepKnotScope = (SCOPE_STRICTNESS[removedScope] ?? 2) > (SCOPE_STRICTNESS[scope] ?? 0)
+              const recScope = keepKnotScope ? removedScope : scope
+              const recWin = keepKnotScope ? String(removed.window || win) : win
+              const rec = addTo(r.moments, '和好：' + kText, 16, { scope: recScope, window: recWin })
+              r.moments = rec.arr
+              if (rec.text && deps.lore) {
+                deps.lore.add({
+                  personId: who,
+                  kind: 'moment',
+                  text: rec.text,
+                  scope: recScope,
+                  window: recWin || loreWin,
+                  at,
+                })
+              }
+            }
+          }
+        }
+        // 有人撩她：专一开着时，别人反复纠缠，好感会降
+        if (e.flirt === true && !owner && id0.exclusive) {
+          r.flirts = [...activeFlirts(r.flirts, at), at]
+          if (r.flirts.length >= 3 && !manual.has('liking')) { r.liking = clamp(r.liking - 0.05); pester.push(who) }
+        }
+        r.n++
+        if (isPrivate) r.private++
+        r.lastContact = Math.max(r.lastContact || 0, at)
+        if (e.likes) tom.likes = addTo(tom.likes, e.likes, 8).arr
+        if (e.habit) tom.habits = addTo(tom.habits, e.habit, 6).arr
+        if (e.mood) {
+          const mText = clip(e.mood, 40)
+          if (mText) tom.mood = { text: mText, at, window: win, scope }
+        }
+        /** @type {string[]} */
+        const changed = []
+        if (!manual.has('liking') && likeD) changed.push('喜欢')
+        if (!manual.has('closeness') && step(d.close)) changed.push('亲近')
+        if (!manual.has('respect') && step(d.respect)) changed.push('尊重')
+        if (!manual.has('trust') && tr) changed.push('信任')
+        if (changed.length) r.log = [...(r.log || []), { at, what: changed.join('、'), why: clip(e.why || e.moment || e.knot || (e.kept === false ? '失约' : e.kept === true ? '守约' : ''), 80) }].slice(-20)
+        put(who, r, tom)
+        updated++
       }
-      if (e.rival === true) r.rivalry = clamp(r.rivalry + 0.1)
-      if (!manual.has('call') && e.call) r.call = clip(e.call, 12)
-      if (!manual.has('callMe') && e.callMe) r.callMe = clip(e.callMe, 12)
-      /** @param {RelEntryItem[]} arr @param {unknown} text @param {number} n @param {Record<string, unknown>} [extra] */
-      const addTo = (arr, text, n, extra = {}) => {
-        const t = clip(text, 40)
-        if (!t || arr.some((x) => (x.text || String(x)) === t)) return arr
-        return [...arr, { text: t, at, ...extra }].slice(-n)
+      // 群：风格和规矩，她慢慢摸清楚
+      // 群按整个窗口记（不同平台的群号可能一样）
+      if (where.kind === 'group' && parsed?.group && typeof parsed.group === 'object') {
+        const gs = groupOf(win)
+        /** @param {string[]} arr @param {unknown} t */
+        const add = (arr, t) => (t && !arr.includes(clip(t, 30)) ? [...arr, clip(t, 30)].slice(-6) : arr)
+        gs.style = add(gs.style, parsed.group.style)
+        gs.rules = add(gs.rules, parsed.group.rule)
+        gs.at = at
+        store.set('rel.group.' + win, gs)
       }
-      if (!manual.has('topics') && e.joke) r.topics = addTo(r.topics, e.joke, 12)
-      if (!manual.has('limits') && e.limit) r.limits = addTo(r.limits, e.limit, 12)
-      if (!manual.has('moments') && e.moment) r.moments = addTo(r.moments, e.moment, 16, { window })
-      if (!manual.has('knots') && e.knot) r.knots = addTo(r.knots, e.knot, 5)
-      if (!manual.has('knots') && e.untie === true && r.knots.length) {
-        const k = r.knots.shift()
-        if (k && !manual.has('moments')) r.moments = addTo(r.moments, '和好：' + (k.text || String(k)), 16, { window })
+      if (pester.length) store.set('relations.pester', [...new Set([...(store.get('relations.pester', /** @type {string[]} */ ([])) || []), ...pester])].slice(-20))
+      for (const item of (Array.isArray(parsed?.knowledge) ? parsed.knowledge : []).slice(0, 12)) {
+        const row = rows[Number(item?.line) - 1]
+        const quote = clip(item?.quote, 70)
+        const topic = clip(item?.topic, 40)
+        if (!row || row.dir !== 'in' || row.who !== item.who || !['known', 'unknown'].includes(String(item.state || '')) ||
+            !topic || quote.length < 3 || !row.text?.includes(quote) || deps.person(String(row.who || ''))?.noMemory) continue
+        const rowWho = String(row.who || '')
+        const { tom } = get(rowWho)
+        tom.knowledge = [...tom.knowledge.filter((entry) => entry.window !== window || entry.topic !== topic), {
+          window, topic, state: String(item.state), at: row.at, source: row.id,
+        }].slice(-40)
+        put(rowWho, null, tom)
       }
-      // 有人撩她：专一开着时，别人反复纠缠，好感会降
-      if (e.flirt === true && !owner && id0.exclusive) {
-        r.flirts = [...(r.flirts || []).filter((t) => at - t < 14 * DAY), at]
-        if (r.flirts.length >= 3 && !manual.has('liking')) { r.liking = clamp(r.liking - 0.05); pester.push(who) }
-      }
-      r.n++
-      if (isPrivate) r.private++
-      r.lastContact = Math.max(r.lastContact || 0, at)
-      if (e.likes) tom.likes = addTo(tom.likes, e.likes, 8)
-      if (e.habit) tom.habits = addTo(tom.habits, e.habit, 6)
-      if (e.mood) tom.mood = { text: clip(e.mood, 40), at }
-      /** @type {string[]} */
-      const changed = []
-      if (!manual.has('liking') && likeD) changed.push('喜欢')
-      if (!manual.has('closeness') && step(d.close)) changed.push('亲近')
-      if (!manual.has('respect') && step(d.respect)) changed.push('尊重')
-      if (!manual.has('trust') && tr) changed.push('信任')
-      if (changed.length) r.log = [...(r.log || []), { at, what: changed.join('、'), why: clip(e.why || e.moment || e.knot || (e.kept === false ? '失约' : e.kept === true ? '守约' : ''), 80) }].slice(-20)
-      put(who, r, tom)
-      updated++
-    }
-    // 群：风格和规矩，她慢慢摸清楚
-    // 群按整个窗口记（不同平台的群号可能一样）
-    if (where.kind === 'group' && parsed?.group && typeof parsed.group === 'object') {
-      const gs = groupOf(String(window))
-      /** @param {string[]} arr @param {unknown} t */
-      const add = (arr, t) => (t && !arr.includes(clip(t, 30)) ? [...arr, clip(t, 30)].slice(-6) : arr)
-      gs.style = add(gs.style, parsed.group.style)
-      gs.rules = add(gs.rules, parsed.group.rule)
-      gs.at = at
-      store.set('rel.group.' + String(window), gs)
-    }
-    if (pester.length) store.set('relations.pester', [...new Set([...(store.get('relations.pester', /** @type {string[]} */ ([])) || []), ...pester])].slice(-20))
-    for (const item of (Array.isArray(parsed?.knowledge) ? parsed.knowledge : []).slice(0, 12)) {
-      const row = rows[Number(item?.line) - 1]
-      const quote = clip(item?.quote, 70)
-      const topic = clip(item?.topic, 40)
-      if (!row || row.dir !== 'in' || row.who !== item.who || !['known', 'unknown'].includes(String(item.state || '')) ||
-          !topic || quote.length < 3 || !row.text?.includes(quote) || deps.person(String(row.who || ''))?.noMemory) continue
-      const rowWho = String(row.who || '')
-      const { tom } = get(rowWho)
-      tom.knowledge = [...tom.knowledge.filter((entry) => entry.window !== window || entry.topic !== topic), {
-        window, topic, state: String(item.state), at: row.at, source: row.id,
-      }].slice(-40)
-      put(rowWho, null, tom)
-    }
-    return { updated, pester }
+      return { updated, pester }
+    })
   }
 
   /** @param {string} window @param {unknown[]} [sources] */
@@ -326,7 +485,16 @@ export function createRelations(deps) {
 
   // ---------- 给她看 ----------
   // 「说给人听」的部分在 describe.js
-  const { describe, prompt } = createRelationsText({ get, REL_TYPES, place, groupOf: (gid) => groupOf(gid), now: () => now() })
+  const { describe, prompt } = createRelationsText({
+    get,
+    REL_TYPES,
+    place,
+    groupOf: (gid) => groupOf(gid),
+    now: () => now(),
+    isOwnerWindow: deps.isOwnerWindow,
+    canon,
+    lore: deps.lore,
+  })
 
   function list() {
     return deps.listPeople().map((p) => {
@@ -343,39 +511,106 @@ export function createRelations(deps) {
    * @param {Record<string, unknown>} [patch]
    */
   function edit(id, patch = {}) {
-    const g = get(id)
-    const r = g.rel
-    const tom = g.tom
-    const ownerFields = new Set(g.ownerFields || [])
-    for (const k of ['closeness', 'liking', 'respect', 'trust']) {
-      if (!Object.hasOwn(patch, k)) continue
-      if (patch[k] === null || patch[k] === '') ownerFields.delete(k)
-      else if (patch[k] !== undefined) {
-        r[k] = r3(clamp(patch[k]))
-        ownerFields.add(k)
+    return store.tx(() => {
+      const g = get(id)
+      const r = g.rel
+      const tom = g.tom
+      const ownerFields = new Set(g.ownerFields || [])
+      const patchWin = typeof patch.window === 'string' ? patch.window.trim() : ''
+      const defaultScope = typeof patch.scope === 'string' && patch.scope.trim()
+        ? patch.scope.trim()
+        : (patchWin ? scopeOf(patchWin, id) : (g.owner ? 'owner_private' : 'public'))
+      const loreWin = patchWin || (g.owner ? 'manual:owner' : 'manual')
+      const ts = now()
+
+      for (const k of ['closeness', 'liking', 'respect', 'trust']) {
+        if (!Object.hasOwn(patch, k)) continue
+        if (patch[k] === null || patch[k] === '') ownerFields.delete(k)
+        else if (patch[k] !== undefined) {
+          r[k] = r3(clamp(patch[k]))
+          ownerFields.add(k)
+        }
       }
-    }
-    for (const k of ['call', 'callMe', 'conflict']) {
-      if (!Object.hasOwn(patch, k)) continue
-      const v = clip(patch[k], 40)
-      r[k] = v
-      if (v) ownerFields.add(k)
-      else ownerFields.delete(k)
-    }
-    for (const k of ['topics', 'limits', 'moments', 'knots']) {
-      if (!Array.isArray(patch[k])) continue
-      const items = patch[k].map((x) => (typeof x === 'string' ? { text: clip(x, 40), at: now() } : x)).slice(0, 12)
-      r[k] = items
-      if (items.length) ownerFields.add(k)
-      else ownerFields.delete(k)
-    }
-    if (Object.hasOwn(patch, 'note') && patch.note !== undefined) {
-      tom.note = clip(patch.note, 300)
-      if (tom.note) ownerFields.add('note')
-      else ownerFields.delete('note')
-    }
-    put(id, r, tom, [...ownerFields])
-    return get(id)
+      if (Object.hasOwn(patch, 'dominance')) {
+        if (patch.dominance === null || patch.dominance === '') ownerFields.delete('dominance')
+        else if (patch.dominance !== undefined) {
+          r.dominance = r3(clamp(patch.dominance, -1, 1))
+          ownerFields.add('dominance')
+        }
+      }
+      /** @type {Array<'call' | 'callMe' | 'conflict'>} */
+      const scalarFields = ['call', 'callMe', 'conflict']
+      for (const k of scalarFields) {
+        if (!Object.hasOwn(patch, k)) continue
+        const v = clip(patch[k], 40)
+        r[k] = v
+        if (v) {
+          ownerFields.add(k)
+          r.scopes = { ...r.scopes, [k]: { scope: defaultScope, ...(patchWin ? { window: patchWin } : {}) } }
+          if (deps.lore) {
+            deps.lore.removeMatch({ personId: id, kind: k })
+            deps.lore.add({ personId: id, kind: k, text: v, scope: defaultScope, window: loreWin, at: ts, pinned: true })
+          }
+        } else {
+          ownerFields.delete(k)
+          if (r.scopes) delete r.scopes[k]
+          deps.lore?.removeMatch({ personId: id, kind: k })
+        }
+      }
+      /** @type {Array<['topics' | 'limits' | 'moments' | 'knots', string]>} */
+      const arrayFields = [['topics', 'topic'], ['limits', 'limit'], ['moments', 'moment'], ['knots', 'knot']]
+      for (const [k, loreKind] of arrayFields) {
+        if (!Array.isArray(patch[k])) continue
+        /** @type {RelEntryItem[]} */
+        const items = []
+        for (const x of patch[k].slice(0, 12)) {
+          if (typeof x === 'string') {
+            const t = clip(x, 40)
+            if (!t) continue
+            items.push({ text: t, at: ts, ...(patchWin ? { window: patchWin } : {}), scope: defaultScope })
+          } else if (x && typeof x === 'object') {
+            const entry = /** @type {Record<string, unknown>} */ (x)
+            const t = clip(entry.text, 40)
+            if (!t) continue
+            const itemWin = typeof entry.window === 'string' ? entry.window.trim() : patchWin
+            const itemScope = typeof entry.scope === 'string' && entry.scope.trim()
+              ? entry.scope.trim()
+              : (itemWin ? scopeOf(itemWin, id) : defaultScope)
+            items.push({
+              ...entry,
+              text: t,
+              at: Number(entry.at) || ts,
+              ...(itemWin ? { window: itemWin } : {}),
+              scope: itemScope,
+            })
+          }
+        }
+        r[k] = items
+        if (items.length) ownerFields.add(k)
+        else ownerFields.delete(k)
+        if (deps.lore) {
+          deps.lore.removeMatch({ personId: id, kind: loreKind })
+          for (const item of items) {
+            deps.lore.add({
+              personId: id,
+              kind: loreKind,
+              text: item.text,
+              scope: item.scope || defaultScope,
+              window: item.window || loreWin,
+              at: item.at || ts,
+              pinned: true,
+            })
+          }
+        }
+      }
+      if (Object.hasOwn(patch, 'note') && patch.note !== undefined) {
+        tom.note = clip(patch.note, 300)
+        if (tom.note) ownerFields.add('note')
+        else ownerFields.delete('note')
+      }
+      put(id, r, tom, [...ownerFields])
+      return get(id)
+    })
   }
 
   return { get, closeness, dislikes, encodeAsk, observe, forgetKnowledge, touch, nightly, describe, prompt, list, groups, groupOf, edit, setGroupNote, typeOf: (/** @type {string} */ id) => get(id).type, REL_TYPES }

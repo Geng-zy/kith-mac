@@ -250,7 +250,7 @@ export function createMind(opts) {
     onOwnerCall: (call) => { const o = identity().ownerId; if (o) relations.edit(o, { call }) },
   })
   const personality = createPersonality({ store, now, setting, tz, log, isOwner: (id) => isOwner(id), addVersion: (kind, data, meta) => addVersion(kind, data, meta), listVersions: (/** @type {string} */ kind, /** @type {number | undefined} */ limit) => listVersions(kind, limit), getVersion, goals: () => self.goals() })
-  const relations = createRelations({ store, now, setting, log, place, identity: () => identity(), isOwner, isOwnerWindow, person: (id) => person(id), savePerson, listPeople: () => listPeople(), trustBase: () => personality.value('trust') })
+  const relations = createRelations({ store, now, setting, log, place, canon, lore, identity: () => identity(), isOwner, isOwnerWindow, person: (id) => person(id), savePerson, listPeople: () => listPeople(), trustBase: () => personality.value('trust') })
   // ---------- 身体和情绪 ----------
   const body = createBody({ store, now, setting, tz, log })
   const emotion = createEmotion({ store, now, setting, log, random: opts.random, identity: () => identity(), isOwner: (id) => isOwner(id), person: (id) => person(id), closeness: (id) => relations.closeness(id), trait: (id) => personality.value(id), body: () => body.state({ persist: false }) })

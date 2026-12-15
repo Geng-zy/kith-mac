@@ -414,7 +414,7 @@ test('群聊按原文核对评价对象，一轮结束清除表达计划', async
   assert.doesNotMatch(a.contextFor({ chat }), /这轮的表达意图/)
 })
 
-test('迁移的群印象仍用于群聊，私人相处经验不会流入群聊或其他人私聊', async () => {
+test('迁移的群印象仍用于群聊，好友本人私聊可见专属印象且不会流入群聊或其他人私聊', async () => {
   const { a } = memAdapter()
   a.mind.importBatch('kith-legacy-v1', {
     people: [{ id: 'qq:2', name: '甲', data: { profile: '爱开玩笑', style: '短句' } }],
@@ -427,7 +427,8 @@ test('迁移的群印象仍用于群聊，私人相处经验不会流入群聊�
   const ctx = a.contextFor({ chat })
   assert.match(ctx, /- 甲：生人/)
   assert.doesNotMatch(ctx, /别提他前任/)
-  assert.doesNotMatch(a.contextFor({ chat: { kind: 'private', chatId: 'private:2', userId: '2' } }), /别提他前任/)
+  assert.match(a.contextFor({ chat: { kind: 'private', chatId: 'private:2', userId: '2' } }), /爱开玩笑。说话方式：短句。相处经验：别提他前任/)
+  assert.doesNotMatch(a.contextFor({ chat: { kind: 'private', chatId: 'private:3', userId: '3' } }), /别提他前任/)
   assert.match(JSON.stringify(a.mind.relations.get('qq:2')), /别提他前任/)
   assert.match(ctx, /- 这个群：热闹；互怼是亲近；在这里聊久了：消息短/)
   assert.match(a.selfPrompt(), /不知不觉会用的说法】hhh/)
