@@ -280,22 +280,72 @@ export function createMind(opts) {
     place,
     isPrivateHistoryWindow,
     isOwner: (id) => isOwner(id),
+    isOwnerWindow: (w) => isOwnerWindow(String(w || '')),
+    canon,
+    threads,
     nameOf: (pid) => person(pid)?.name || shortId(pid),
     // 认识满一年、两年……：只算管理员和挺熟的人
     firstMet: () => listPeople().filter((p) => p.firstSeen && (isOwner(p.id) || (Number(p.rel?.closeness) || 0) >= 0.4)).map((p) => ({ id: p.id, firstSeen: p.firstSeen, owner: isOwner(p.id) })),
     care: (pid) => 0.5 * personality.value('compassion') + 0.5 * (isOwner(String(pid || '')) ? 0.9 : relations.closeness(String(pid || ''))),
     onRecalled: (list, { window = '' } = {}) => emotion.rekindle(list, { window }),
   })
+  const threadsEncodeAsk = () => `- "threads"（可选）：对方亲口提到的持续生活线索（考试、项目、出差、追番、上分、生病、约定等，没有就省略或空数组）。每项：
+  {"who":"id","topic":"十几个字的主题","detail":"补充细节（可选）","status":"open 或 done（已有明确结果或结束了写 done）","checkAfterHours":多少小时后适合关心一句（open 时可选，数字，如 24 或 48）}
+  只记录本段里真说过话的人自己的近况；已有明确结果或结束的事写 status:"done" 方便放下。`
+
   // 记得多牢、心境一致都看此刻真实的心情和精力
   memory.connect({
     think: opts.model,
     state: () => { const f = feeling(); return { valence: f.mood.v, energy: f.body.energy } },
-    // 记经历时顺带：人格的状态记录（她这次比平时更……）、对人的看法、对群的了解
-    encodeExtra: (window) => personality.encodeAsk() + '\n' + relations.encodeAsk(window),
+    // 记经历时顺带：人格的状态记录（她这次比平时更……）、对人的看法、对群的了解、持续生活线索
+    encodeExtra: (window) => personality.encodeAsk() + '\n' + relations.encodeAsk(window) + '\n' + threadsEncodeAsk(),
     onEncoded: ({ window, rows, parsed, evidence }) => {
       const shareableHabits = place(window).kind === 'group' && !(Array.isArray(parsed.episodes) && parsed.episodes.some((e) => e?.secret === true))
       personality.observe(parsed, { window, rows: /** @type {Array<{ id: number, at: number, who: string, dir: string }>} */ (rows), shareableHabits, evidence: /** @type {Array<{ id: string, sources: number[] }>} */ (evidence) })
       relations.observe(parsed, { window, rows })
+      if (Array.isArray(parsed.threads) && parsed.threads.length) {
+        const spoke = new Set(rows.filter((r) => r.dir === 'in').map((r) => canon(r.who)))
+        const win = String(window || '').trim()
+        const threadScope = isOwnerWindow(win)
+          ? 'owner_private'
+          : (place(win).kind === 'private' ? 'person_private' : 'group')
+        const baseAt = rows.length ? Number(rows[rows.length - 1].at) || now() : now()
+        for (const item of parsed.threads.slice(0, 8)) {
+          if (!item || typeof item !== 'object') continue
+          const entry = /** @type {Record<string, unknown>} */ (item)
+          const who = canon(entry.who)
+          const topic = String(entry.topic || '').trim().slice(0, 60)
+          if (!who || !topic || !spoke.has(who) || person(who)?.noMemory) continue
+          const status = String(entry.status || 'open').trim().toLowerCase() === 'done' ? 'done' : 'open'
+          const detail = entry.detail == null ? undefined : (String(entry.detail).trim().slice(0, 160) || null)
+          if (status === 'done') {
+            const openList = threads.list({ personId: who, status: 'open', limit: 30 })
+            const topicLow = topic.toLowerCase()
+            /** @param {import('../../types/kith-mind.d.ts').MindLifeThread} th */
+            const canResolveHere = (th) => {
+              if (threadScope === 'group') return th.scope === 'group' && th.window === win
+              if (threadScope === 'person_private') return th.scope !== 'owner_private'
+              return true
+            }
+            const hit = openList.find((th) => canResolveHere(th) && th.topic.trim().toLowerCase() === topicLow)
+              || openList.find((th) => canResolveHere(th) && (th.topic.trim().toLowerCase().includes(topicLow) || topicLow.includes(th.topic.trim().toLowerCase())))
+            if (hit) threads.resolve(hit.id, { status: 'done', ...(detail !== undefined ? { detail } : {}), now: baseAt })
+          } else {
+            const hours = Number(entry.checkAfterHours)
+            const clampedHours = Number.isFinite(hours) && hours > 0 ? Math.min(24 * 30, Math.max(0.5, hours)) : 24
+            const nextCheckAt = Math.trunc(baseAt + clampedHours * 3600_000)
+            threads.upsert({
+              personId: who,
+              topic,
+              ...(detail !== undefined ? { detail } : {}),
+              status: 'open',
+              scope: threadScope,
+              window: win || (isOwner(who) ? 'manual:owner' : 'manual:private'),
+              nextCheckAt,
+            })
+          }
+        }
+      }
       if (setting('emotion.appraise') !== false) {
         const lastReply = Number(rows.findLast((r) => r.dir === 'out')?.id || 0)
         for (const item of evidence) {

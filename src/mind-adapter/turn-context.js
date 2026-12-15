@@ -41,7 +41,7 @@ export function createTurnContext({ mind, windowOf, parseChat, personIn, noteCha
     const isCurrent = () => !isClosed() && debug() === wasDebug && preparing.get(chatId) === ticket
     try {
       const turn = await mind.conversation.prepare({
-        window: chatId, text, people: senders, readOnly: wasDebug, direct, timeoutMs, isCurrent, compactRecall: true,
+        window: chatId, text, people: senders, readOnly: wasDebug, direct, timeoutMs, isCurrent, compactRecall: true, detailTop: 2,
         observations: observations?.map(({ speaker, text: lineText }) => ({ speaker: personIn(chatId, speaker), text: lineText })),
       })
       if (!turn || !isCurrent()) return null

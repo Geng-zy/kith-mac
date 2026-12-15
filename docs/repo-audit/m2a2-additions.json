@@ -4,6 +4,6 @@
     "area": "test",
     "owner": "test-mind",
     "verdict": "keep",
-    "evidence": "M2-A2 关系系统接缝单测（573 行，依赖 src/mind/index.js 与 src/mind-adapter/index.js 共 2 个内部模块）：覆盖三层公私分寸 0 泄露（管理员私密层/好友私聊/群聊/跨群隔离/历史条目 fail-closed）、shared_lore 来源作用域与事务原子回滚、ownerFields 手动锁定，以及 untie 作用域与最新匹配、flirts 14 天过期、conflict/dominance 闭环与敌对不涨 closeness 4 个历史 Bug 回归。"
+    "evidence": "M2-A2 / M2-B1 关系系统接缝单测（669 行，依赖 src/mind/index.js 与 src/mind-adapter/index.js 共 2 个内部模块）：覆盖三层公私分寸 0 泄露（管理员私密层/好友私聊/群聊/跨群隔离/历史条目 fail-closed）、shared_lore 来源作用域与事务原子回滚、ownerFields 手动锁定、flirts 作用域与 mode=none 隔离、conflict 清空不复活、call/callMe 覆盖清理与跨群老梗补写，以及 4 个历史 Bug 回归。"
   }
 ]

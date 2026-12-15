@@ -258,8 +258,8 @@ export function createConversation({ memory, emotion, body, relations, feeling, 
     }
   }
 
-  /** @param {{ window?: string, text?: string, people?: string[], direct?: boolean, readOnly?: boolean, timeoutMs?: number, isCurrent?: () => boolean, observations?: Array<{ speaker: string, text: string }>, compactRecall?: boolean }} o */
-  async function prepare({ window, text, people = [], direct = true, readOnly = false, timeoutMs = 3000, isCurrent = () => true, observations, compactRecall = false }) {
+  /** @param {{ window?: string, text?: string, people?: string[], direct?: boolean, readOnly?: boolean, timeoutMs?: number, isCurrent?: () => boolean, observations?: Array<{ speaker: string, text: string }>, compactRecall?: boolean, detailTop?: number }} o */
+  async function prepare({ window, text, people = [], direct = true, readOnly = false, timeoutMs = 3000, isCurrent = () => true, observations, compactRecall = false, detailTop = compactRecall ? 2 : 0 }) {
     if (closed || !window || !isCurrent()) return null
     const event = String(text || '').trim().slice(-600)
     const speakers = [...new Set(people.map(canon).filter(Boolean))]
@@ -280,7 +280,7 @@ export function createConversation({ memory, emotion, body, relations, feeling, 
     let timer
     try {
       const context = contextCue(event, (options) => history(window, { ...options, audienceWindow: window }), speakers, now(), (id) => Boolean(person(id)?.noMemory))
-      const recall = memory.workingMemory({ cue: event, contextCue: context, window, people: speakers, readOnly, isCurrent: current, limit, compact: compactRecall, embeddingTimeoutMs: Math.min(1800, Math.max(1, timeoutMs * 0.6)) })
+      const recall = memory.workingMemory({ cue: event, contextCue: context, window, people: speakers, readOnly, isCurrent: current, limit, compact: compactRecall, detailTop, embeddingTimeoutMs: Math.min(1800, Math.max(1, timeoutMs * 0.6)) })
         .then((value) => { if (current()) working = value })
         .catch((error) => log.debug('回复前回忆未完成：', error instanceof Error ? error.message : String(error)))
       // 群聊旁听也会评价：默认以较低强度感知氛围变化，关闭 appraiseAmbient 时仅决定要不要接话。

@@ -6,7 +6,7 @@ const DAY = 86400000
 /**
  * @typedef {{ window: string, after: number, through: number, batch?: number, retried?: boolean }} RecoveryTask
  * @typedef {{ id: number, at: number, who: string, dir: string, text: string, json?: string }} PerceptionRow
- * @typedef {{ episodes?: Array<{ gist?: unknown, detail?: unknown, sources?: unknown[], type?: string, yearly?: unknown, about?: unknown, speaker?: unknown, emotion?: { name?: unknown, intensity?: unknown, valence?: unknown } | null, due?: unknown, importance?: number, who?: unknown[], secret?: boolean, publicQuote?: unknown }> } & Record<string, unknown>} EncodedParsed
+ * @typedef {{ episodes?: Array<{ gist?: unknown, detail?: unknown, sources?: unknown[], type?: string, yearly?: unknown, about?: unknown, speaker?: unknown, emotion?: { name?: unknown, intensity?: unknown, valence?: unknown } | null, due?: unknown, importance?: number, who?: unknown[], secret?: boolean, publicQuote?: unknown }>, threads?: Array<Record<string, unknown>> } & Record<string, unknown>} EncodedParsed
  * @param {{
  *   store: import('../../../types/kith-mind.d.ts').MindStoreHandle,
  *   now: () => number,
@@ -97,7 +97,7 @@ export function createEncodeBatch({ store, now, S, deps, log, cursorOf, sourceDa
       return { encoded: 0, rejected: true, skipped: rows.length }
     })
     // 模型没按格式回（不是 JSON、没有 episodes）：这段先不算记过，下次再记；连着三次都不行才跳过，免得卡死
-    if (!parsed || typeof parsed !== 'object' || (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) || (!Array.isArray(parsed.episodes) && !('self' in parsed) && !('rel' in parsed) && !('habit' in parsed) && !('knowledge' in parsed))) return store.tx(() => {
+    if (!parsed || typeof parsed !== 'object' || (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) || (!Array.isArray(parsed.episodes) && !('self' in parsed) && !('rel' in parsed) && !('habit' in parsed) && !('knowledge' in parsed) && !('threads' in parsed))) return store.tx(() => {
       if (!unchanged()) return { encoded: 0, changed: true }
       if (recovery) {
         const tasks = store.get('encode.recovery', /** @type {RecoveryTask[]} */ ([]))

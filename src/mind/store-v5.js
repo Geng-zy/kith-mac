@@ -162,8 +162,14 @@ export function createV5Stores({ store, now, canon = (id) => String(id || '') })
           existing = store.prep('SELECT * FROM life_threads WHERE id = ?').get(cleanId)
         } else {
           const topicKey = cleanTopic.toLowerCase()
+          const targetScope = scope !== undefined ? String(scope).trim() : ''
           const openRows = store.prep("SELECT * FROM life_threads WHERE person_id = ? AND status = 'open' ORDER BY updated_at DESC").all(pid)
-          existing = openRows.find((r) => String(r.topic || '').trim().toLowerCase() === topicKey)
+          existing = openRows.find((r) => {
+            if (String(r.topic || '').trim().toLowerCase() !== topicKey) return false
+            if (!targetScope) return true
+            if (String(r.scope || '').trim() !== targetScope) return false
+            return targetScope !== 'group' || String(r.window || '').trim() === cleanWin
+          })
         }
 
         if (existing) {
@@ -340,8 +346,8 @@ export function createV5Stores({ store, now, canon = (id) => String(id || '') })
 
       return store.tx(() => {
         const dup = store.prep(
-          'SELECT * FROM shared_lore WHERE person_id = ? AND scope = ? AND kind = ? AND text = ? LIMIT 1'
-        ).get(pid, cleanScope, cleanKind, cleanText)
+          'SELECT * FROM shared_lore WHERE person_id = ? AND scope = ? AND window = ? AND kind = ? AND text = ? LIMIT 1'
+        ).get(pid, cleanScope, cleanWin, cleanKind, cleanText)
         if (dup) {
           const nextPinned = dup.pinned ? 1 : pinVal
           const nextSource = dup.source_id != null ? Number(dup.source_id) : srcId

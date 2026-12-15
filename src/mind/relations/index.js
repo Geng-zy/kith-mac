@@ -27,7 +27,8 @@ const clip = (s, n) => [...String(s || '').trim()].slice(0, n).join('')
 export const REL_TYPES = { owner: '管理员', lover: '恋人', closeFriend: '好朋友', friend: '朋友', groupmate: '群友', acquaintance: '熟人', stranger: '生人' }
 
 /**
- * @typedef {{ text: string, at?: number, window?: string, scope?: string }} RelEntryItem
+ * @typedef {{ text: string, at?: number, window?: string, windows?: string[], scope?: string }} RelEntryItem
+ * @typedef {{ at: number, window?: string, scope?: string }} RelFlirtEntry
  * @typedef {{ scope?: string, window?: string }} RelScalarMeta
  * @typedef {{ window?: string, topic: string, state: string, at?: number, source?: unknown }} RelKnowledgeItem
  * @typedef {{
@@ -35,7 +36,7 @@ export const REL_TYPES = { owner: '管理员', lover: '恋人', closeFriend: '�
  *   intimacy: number, passion: number, commitment: number, investment: number, debt: number, dominance: number, rivalry: number,
  *   call: string, callMe: string, topics: RelEntryItem[], limits: RelEntryItem[], moments: RelEntryItem[], knots: RelEntryItem[], conflict: string,
  *   scopes?: { call?: RelScalarMeta, callMe?: RelScalarMeta, conflict?: RelScalarMeta },
- *   first: number | null, against: number, n: number, private: number, lastContact: number, flirts: number[], log: Array<{ at: number, what: string, why: string }>,
+ *   first: number | null, against: number, n: number, private: number, lastContact: number, flirts: Array<number | RelFlirtEntry>, log: Array<{ at: number, what: string, why: string }>,
  *   passionChange?: { at: number, delta: number },
  * } & Record<string, unknown>} RelState
  * @typedef {{ likes: RelEntryItem[], habits: RelEntryItem[], mood: { text: string, at: number, window?: string, scope?: string } | null, note: string, knowledge: RelKnowledgeItem[] }} TomState
@@ -81,10 +82,15 @@ export function createRelations(deps) {
   const place = deps.place || placeOf
   const canon = deps.canon || ((id) => String(id || ''))
 
-  /** @param {unknown} flirts @param {number} [at] @returns {number[]} */
+  /** @param {unknown} flirts @param {number} [at] @returns {Array<number | RelFlirtEntry>} */
   function activeFlirts(flirts, at = now()) {
     if (!Array.isArray(flirts)) return []
-    return flirts.filter((t) => typeof t === 'number' && Number.isFinite(t) && at - t < FLIRT_WINDOW_MS)
+    return flirts.filter((entry) => {
+      const ts = typeof entry === 'number'
+        ? entry
+        : (entry && typeof entry === 'object' ? Number(/** @type {{ at?: unknown }} */ (entry).at) : NaN)
+      return Number.isFinite(ts) && at - ts < FLIRT_WINDOW_MS
+    })
   }
 
   /** @param {string} win @param {string} [personId] */
@@ -256,6 +262,7 @@ export function createRelations(deps) {
         if (!manual.has('call') && e.call) {
           const nextCall = clip(e.call, 12)
           if (nextCall) {
+            deps.lore?.removeMatch({ personId: who, kind: 'call', scope, window: loreWin })
             r.call = nextCall
             r.scopes = { ...r.scopes, call: { scope, window: win } }
             addLore('call', nextCall)
@@ -264,6 +271,7 @@ export function createRelations(deps) {
         if (!manual.has('callMe') && e.callMe) {
           const nextCallMe = clip(e.callMe, 12)
           if (nextCallMe) {
+            deps.lore?.removeMatch({ personId: who, kind: 'callMe', scope, window: loreWin })
             r.callMe = nextCallMe
             r.scopes = { ...r.scopes, callMe: { scope, window: win } }
             addLore('callMe', nextCallMe)
@@ -300,10 +308,26 @@ export function createRelations(deps) {
           const idx = arr.findIndex((x) => (x.text || String(x)) === t)
           if (idx >= 0) {
             const prev = arr[idx]
-            if (entryScope === REL_SCOPES.GROUP && prev.scope === REL_SCOPES.PERSON_PRIVATE) {
+            const prevScope = prev.scope || inferRelationScope(String(prev.window || ''), { place, isOwnerWindow: deps.isOwnerWindow, ownerPerson: owner })
+            if (entryScope === REL_SCOPES.GROUP && prevScope === REL_SCOPES.PERSON_PRIVATE) {
               const next = arr.slice()
               next[idx] = { ...prev, text: t, at, window: entryWin, scope: entryScope }
               return { arr: next, text: t }
+            }
+            if (entryScope === REL_SCOPES.GROUP && entryWin) {
+              /** @type {Set<string>} */
+              const knownWins = new Set()
+              if (prev.window && place(prev.window).kind === 'group') knownWins.add(prev.window)
+              if (Array.isArray(prev.windows)) {
+                for (const w of prev.windows) if (w && place(w).kind === 'group') knownWins.add(w)
+              }
+              if (!knownWins.has(entryWin)) {
+                knownWins.add(entryWin)
+                const next = arr.slice()
+                const primaryWin = prev.window && place(prev.window).kind === 'group' ? prev.window : entryWin
+                next[idx] = { ...prev, text: t, at, window: primaryWin, windows: [...knownWins], scope: REL_SCOPES.GROUP }
+                return { arr: next, text: t }
+              }
             }
             return { arr, text: '' }
           }
@@ -385,7 +409,7 @@ export function createRelations(deps) {
         }
         // 有人撩她：专一开着时，别人反复纠缠，好感会降
         if (e.flirt === true && !owner && id0.exclusive) {
-          r.flirts = [...activeFlirts(r.flirts, at), at]
+          r.flirts = [...activeFlirts(r.flirts, at), { at, window: win, scope }]
           if (r.flirts.length >= 3 && !manual.has('liking')) { r.liking = clamp(r.liking - 0.05); pester.push(who) }
         }
         r.n++

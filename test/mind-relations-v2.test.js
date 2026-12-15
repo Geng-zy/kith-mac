@@ -571,3 +571,99 @@ test('审查回归：历史无 scope/window 条目 fail-closed 不向群聊泄�
   assert.equal(m.relations.prompt([FRIEND], { window: WIN_GROUP }).includes('私聊矛盾C'), false)
   assert.ok(m.relations.prompt([FRIEND], { window: WIN_FRIEND }).includes('私聊矛盾C'))
 })
+
+// =========================================================================
+// M2-B1 Task 0: M2-A2 复核发现的 3 处边界问题回归
+// =========================================================================
+
+test('Task 0.1：flirts 附带来源作用域，mode=none 与群聊不泄露私聊撩人计数，兼容旧时间戳', (t) => {
+  const { m } = makeMind(t)
+
+  // 1) 私聊发生 3 次 flirt → 在私聊可见，在群聊与 privateDetails: false 严格不可见
+  for (let i = 0; i < 3; i++) {
+    m.relations.observe({ rel: [{ who: FRIEND, flirt: true }] }, { window: WIN_FRIEND, rows: rowsOf(FRIEND, T0 + i * HOUR) })
+  }
+  assert.match(m.relations.prompt([FRIEND], { window: WIN_FRIEND }), /老撩你、纠缠你/)
+  assert.match(m.relations.describe([FRIEND], { window: WIN_FRIEND }), /老撩你、纠缠你/)
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: WIN_GROUP }), /老撩你、纠缠你/, '私聊撩人计数不得泄露到群聊')
+  assert.doesNotMatch(m.relations.describe([FRIEND], { window: WIN_GROUP }), /老撩你、纠缠你/)
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: WIN_FRIEND, privateDetails: false }), /老撩你、纠缠你/, 'mode=none 不输出 flirts 提示')
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: WIN_OTHER }), /老撩你、纠缠你/, '他人私聊窗口不得输出 flirts 提示')
+
+  // 2) 群 9 发生 3 次 flirt → 群 9 可见，群 8 不可见
+  for (let i = 0; i < 3; i++) {
+    m.relations.observe({ rel: [{ who: OTHER, flirt: true }] }, { window: WIN_GROUP, rows: rowsOf(OTHER, T0 + i * HOUR) })
+  }
+  assert.match(m.relations.prompt([OTHER], { window: WIN_GROUP }), /老撩你、纠缠你/)
+  assert.doesNotMatch(m.relations.prompt([OTHER], { window: WIN_GROUP_B }), /老撩你、纠缠你/)
+
+  // 3) 兼容旧格式纯数字时间戳：非 mode=none 可计，mode=none 隐藏
+  m.savePerson({
+    id: 'qq:9',
+    name: '旧格式',
+    aliases: [],
+    firstSeen: T0,
+    lastSeen: T0,
+    rel: { closeness: 0.2, liking: 0.3, respect: 0.5, trust: 0.5, flirts: [T0, T0 + 1000, T0 + 2000] },
+    tom: { likes: [], habits: [], mood: null, note: '', knowledge: [] },
+  })
+  assert.match(m.relations.describe(['qq:9'], { window: WIN_GROUP }), /老撩你、纠缠你/)
+  assert.doesNotMatch(m.relations.describe(['qq:9'], { window: WIN_GROUP, privateDetails: false }), /老撩你、纠缠你/)
+})
+
+test('Task 0.2：已清空的 conflict 不会从 shared_lore 复活', (t) => {
+  const { m } = makeMind(t)
+
+  // 先在群 9 写一个矛盾，再在私聊写一个矛盾，再在私聊清空
+  m.relations.observe({ rel: [{ who: FRIEND, conflict: '群9旧矛盾' }] }, { window: WIN_GROUP, rows: rowsOf(FRIEND, T0) })
+  m.relations.observe({ rel: [{ who: FRIEND, conflict: '私聊新矛盾' }] }, { window: WIN_FRIEND, rows: rowsOf(FRIEND, T0 + HOUR) })
+  // 在群 9 清空群矛盾后，群 9 不可见；在私聊清空私聊矛盾后，r.conflict=''，群 9 与私聊都不应复活旧矛盾
+  m.relations.observe({ rel: [{ who: FRIEND, conflict: '' }] }, { window: WIN_FRIEND, rows: rowsOf(FRIEND, T0 + 2 * HOUR) })
+  assert.equal(m.relations.get(FRIEND).rel.conflict, '')
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: WIN_FRIEND }), /私聊新矛盾|群9旧矛盾/)
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: WIN_GROUP }), /私聊新矛盾|群9旧矛盾/)
+})
+
+test('Task 0.3：observe 更新 call/callMe 清理同作用域旧 lore；同老梗在新群出现时补写新群 lore 且新群可见', (t) => {
+  const { m } = makeMind(t)
+
+  // 1) 同群更新 call / callMe 不堆积旧称呼
+  m.relations.observe({ rel: [{ who: FRIEND, call: '旧叫法', callMe: '旧叫我' }] }, { window: WIN_GROUP, rows: rowsOf(FRIEND, T0) })
+  m.relations.observe({ rel: [{ who: FRIEND, call: '新叫法', callMe: '新叫我' }] }, { window: WIN_GROUP, rows: rowsOf(FRIEND, T0 + HOUR) })
+  assert.deepEqual(m.lore.list({ personId: FRIEND, kind: 'call', window: WIN_GROUP }).map((x) => x.text), ['新叫法'])
+  assert.deepEqual(m.lore.list({ personId: FRIEND, kind: 'callMe', window: WIN_GROUP }).map((x) => x.text), ['新叫我'])
+
+  // 2) 同老梗/雷区/瞬间先在群 9 出现，后在新群 8 再次出现 → 补写群 8 lore，且群 8 可见
+  m.relations.observe({
+    rel: [{ who: FRIEND, joke: '共通老梗', limit: '共通雷区', moment: '共通瞬间' }],
+  }, { window: WIN_GROUP, rows: rowsOf(FRIEND, T0 + 2 * HOUR) })
+  m.relations.observe({
+    rel: [{ who: FRIEND, joke: '共通老梗', limit: '共通雷区', moment: '共通瞬间' }],
+  }, { window: WIN_GROUP_B, rows: rowsOf(FRIEND, T0 + 3 * HOUR) })
+
+  assert.equal(m.lore.list({ personId: FRIEND, kind: 'topic', window: WIN_GROUP }).length, 1)
+  assert.equal(m.lore.list({ personId: FRIEND, kind: 'topic', window: WIN_GROUP_B }).length, 1)
+  assert.equal(m.lore.list({ personId: FRIEND, kind: 'limit', window: WIN_GROUP_B }).length, 1)
+  assert.equal(m.lore.list({ personId: FRIEND, kind: 'moment', window: WIN_GROUP_B }).length, 1)
+
+  const inGroupB = m.relations.prompt([FRIEND], { window: WIN_GROUP_B })
+  assert.match(inGroupB, /共通老梗/)
+  assert.match(inGroupB, /共通雷区/)
+  assert.match(inGroupB, /共通瞬间/)
+  // 第三个未出现过的群仍不可见
+  assert.doesNotMatch(m.relations.prompt([FRIEND], { window: 'qq:group:777' }), /共通老梗/)
+
+  // 3) 历史仅带私聊 window（无 scope）的条目在新群再次出现时，正常升级并对该新群可见
+  m.savePerson({
+    id: OTHER,
+    name: '旧私聊来源',
+    aliases: [],
+    firstSeen: T0,
+    lastSeen: T0,
+    rel: { closeness: 0.4, liking: 0.6, respect: 0.5, trust: 0.5, topics: [{ text: '旧私聊老梗', at: T0, window: WIN_OTHER }] },
+    tom: { likes: [], habits: [], mood: null, note: '', knowledge: [] },
+  })
+  m.relations.observe({ rel: [{ who: OTHER, joke: '旧私聊老梗' }] }, { window: WIN_GROUP_B, rows: rowsOf(OTHER, T0 + 4 * HOUR) })
+  assert.match(m.relations.prompt([OTHER], { window: WIN_GROUP_B }), /旧私聊老梗/)
+  assert.equal(m.lore.list({ personId: OTHER, kind: 'topic', window: WIN_GROUP_B }).length, 1)
+})

@@ -1,0 +1,9 @@
+[
+  {
+    "path": "test/mind-memory-proactive.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "M2-B1 记忆联想与主动生活线索接缝单测（271 行，依赖 src/mind/index.js 与 src/mind-adapter/index.js 共 2 个内部模块）：覆盖 compactRecall 下的 links 睡眠联想图谱与隐私边界、Top-2 clear 直接命中保留 detail 与 [id]、memory.proactiveFollowup 参数、encodeBatch 自动提取与完结 life_threads、到期线索三层隔离与防饥饿查询及 noteSaid 问后冷却。"
+  }
+]

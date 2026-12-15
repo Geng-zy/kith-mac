@@ -42,7 +42,8 @@ const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
 const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
 
 /**
- * @typedef {{ text: string, at?: number, window?: string, scope?: string }} RelItem
+ * @typedef {{ text: string, at?: number, window?: string, windows?: string[], scope?: string }} RelItem
+ * @typedef {{ at: number, window?: string, scope?: string }} RelFlirtItem
  * @typedef {{ scope?: string, window?: string }} RelScopeMeta
  * @typedef {{ window?: string, source?: unknown, state: string, topic: string }} KnowledgeItem
  * @typedef {{
@@ -52,7 +53,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *     debt: number, dominance?: number, rivalry: number,
  *     call: string, callMe: string, conflict?: string, lastContact?: number,
  *     scopes?: { call?: RelScopeMeta, callMe?: RelScopeMeta, conflict?: RelScopeMeta },
- *     topics: RelItem[], limits: RelItem[], knots: RelItem[], moments: RelItem[], flirts?: number[],
+ *     topics: RelItem[], limits: RelItem[], knots: RelItem[], moments: RelItem[], flirts?: Array<number | RelFlirtItem>,
  *   },
  *   tom: {
  *     knowledge: KnowledgeItem[], likes: RelItem[], habits: RelItem[],
@@ -131,7 +132,7 @@ export function createRelationsText({
     else if (isGroup) mode = 'group'
     else if (where.kind === 'private') mode = 'none'
 
-    /** @param {{ scope?: string, window?: string } | null | undefined} item */
+    /** @param {{ scope?: string, window?: string, windows?: string[] } | null | undefined} item */
     const itemAllowed = (item) => {
       if (mode === 'none') return false
       if (mode === 'owner_full' || mode === 'owner_inspect') return true
@@ -149,7 +150,10 @@ export function createRelationsText({
       if (itemWindow) {
         const itemKind = place(itemWindow).kind
         if (itemKind === 'private') return false
-        if (mode === 'group' && itemKind === 'group' && itemWindow !== win) return false
+        if (mode === 'group' && itemKind === 'group') {
+          const groupWins = Array.isArray(item?.windows) && item.windows.length ? item.windows : [itemWindow]
+          if (!groupWins.includes(win)) return false
+        }
       }
       return true
     }
@@ -159,12 +163,10 @@ export function createRelationsText({
      * @param {string} currentVal
      */
     const resolveScalar = (field, currentVal) => {
-      if (mode === 'none') return ''
-      if (currentVal) {
-        const meta = g.rel.scopes?.[field]
-        if (itemAllowed(meta)) return currentVal
-      }
-      if (!lore || (!currentVal && field !== 'conflict')) return ''
+      if (mode === 'none' || !currentVal) return ''
+      const meta = g.rel.scopes?.[field]
+      if (itemAllowed(meta)) return currentVal
+      if (!lore) return ''
       const allowedScopes = mode === 'self_private'
         ? [REL_SCOPES.PERSON_PRIVATE, REL_SCOPES.GROUP, REL_SCOPES.PUBLIC]
         : [REL_SCOPES.GROUP, REL_SCOPES.PUBLIC]
@@ -175,7 +177,15 @@ export function createRelationsText({
     const r = g.rel
     const t = g.tom
     const curNow = now()
-    const recentFlirts = (r.flirts || []).filter((ts) => typeof ts === 'number' && Number.isFinite(ts) && curNow - ts < FLIRT_WINDOW_MS)
+    const recentFlirts = mode === 'none'
+      ? []
+      : (r.flirts || []).filter((entry) => {
+        if (typeof entry === 'number') return Number.isFinite(entry) && curNow - entry < FLIRT_WINDOW_MS
+        if (!entry || typeof entry !== 'object') return false
+        const ts = Number(entry.at)
+        if (!Number.isFinite(ts) || curNow - ts >= FLIRT_WINDOW_MS) return false
+        return itemAllowed(entry)
+      })
     const showNote = mode === 'owner_full' || mode === 'owner_inspect' || mode === 'self_private'
 
     return {

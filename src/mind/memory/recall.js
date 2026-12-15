@@ -23,7 +23,7 @@ const DAY = 86400000
  *   getRerank: () => ((query: string, docs: string[], opts?: { timeoutMs?: number }) => Promise<number[]>) | null | undefined,
  *   log: import('../../../types/kith-mind.d.ts').MindLog,
  *   deps: { isPrivateHistoryWindow: (w: unknown) => boolean },
- *   render: (e: MindEpisode, level: 'clear' | 'vague' | 'tip', compact?: boolean) => string,
+ *   render: (e: MindEpisode, level: 'clear' | 'vague' | 'tip', opts?: boolean | { compact?: boolean, includeDetail?: boolean, maxDetail?: number }) => string,
  *   hasSecretScope: (e: MindEpisode) => boolean,
  * }} deps
  */
@@ -39,9 +39,9 @@ export function createRecall({ store, now, S, getState, embedText, vectors, embe
   // ---------- 想起 ----------
   /**
    * 按线索想起（period：{ start, end } 只想这段时间里的事（end 不含）；deliberate：她自己在使劲想，线索门槛放低一点）。
-   * @param {{ cue?: string, contextCue?: string, window?: string, audienceWindow?: string | null, people?: string[], embeddingTimeoutMs?: number, limit?: number, deliberate?: boolean, period?: { start: number, end: number } | null, compact?: boolean }} [q]
+   * @param {{ cue?: string, contextCue?: string, window?: string, audienceWindow?: string | null, people?: string[], embeddingTimeoutMs?: number, limit?: number, deliberate?: boolean, period?: { start: number, end: number } | null, compact?: boolean, detailTop?: number }} [q]
    */
-  async function recall({ cue = '', contextCue = '', window = '', audienceWindow, people = [], embeddingTimeoutMs, limit = Number(S('recallLimit')), deliberate = false, period = null, compact = false } = {}) {
+  async function recall({ cue = '', contextCue = '', window = '', audienceWindow, people = [], embeddingTimeoutMs, limit = Number(S('recallLimit')), deliberate = false, period = null, compact = false, detailTop = 0 } = {}) {
     if (!limit) return []
     const at = now()
     /** @param {MindEpisode} e */
@@ -140,8 +140,8 @@ export function createRecall({ store, now, S, getState, embedText, vectors, embe
     }
     const top = eligible.slice(0, limit)
     // 联想（扩散激活）：从最相关的两条出发，顺着联系往下想几步；离得越远越淡，太淡的想不起来。
-    // 对话的联想沿用会话可见范围，按日期查时不联想。
-    if (top.length && S('assoc') !== false && !period && !compact) {
+    // 对话的联想沿用会话可见范围，按日期查时不联想（精简模式也照常联想，不再阉割联想图谱）。
+    if (top.length && S('assoc') !== false && !period) {
       const hops = Math.max(1, Math.min(3, Number(S('assocHops')) || 2))
       const cap = Math.max(0, Math.min(5, Number(S('assocLimit') ?? 2)))
       const decay = Math.max(0.3, Math.min(0.9, Number(S('assocDecay')) || 0.6))
@@ -184,7 +184,21 @@ export function createRecall({ store, now, S, getState, embedText, vectors, embe
       found.sort((a, b) => (a.hop || 0) - (b.hop || 0) || b.sim - a.sim)
       top.push(...found.slice(0, cap))
     }
-    return top.map(({ e, r, level, associated, hop }) => ({ id: e.id, at: e.at, window: e.window, kind: e.data.kind, level, r, associated: Boolean(associated), hop: hop || 0, text: render(e, level, compact), emotion: e.data.emotion || null, target: e.data.about || '', secret: Boolean(e.data.secret && (hasSecretScope(e) || deps.isPrivateHistoryWindow(e.window))), toldTo: e.data.toldTo || null }))
+    const maxDetailTop = Math.max(0, Math.floor(Number(detailTop) || 0))
+    let detailUsed = 0
+    return top.map(({ e, r, level, associated, hop }) => {
+      const includeDetail = !compact || (!associated && level === 'clear' && detailUsed < maxDetailTop)
+      if (compact && !associated && level === 'clear' && includeDetail) detailUsed++
+      const renderOpts = compact ? { compact: true, includeDetail, maxDetail: 160 } : false
+      return {
+        id: e.id, at: e.at, window: e.window, kind: e.data.kind, level, r,
+        associated: Boolean(associated), hop: hop || 0,
+        text: render(e, level, renderOpts),
+        emotion: e.data.emotion || null, target: e.data.about || '',
+        secret: Boolean(e.data.secret && (hasSecretScope(e) || deps.isPrivateHistoryWindow(e.window))),
+        toldTo: e.data.toldTo || null,
+      }
+    })
   }
 
 

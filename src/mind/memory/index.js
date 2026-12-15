@@ -41,10 +41,13 @@ const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
  *   now: () => number,
  *   setting: (key: string) => unknown,
  *   identity: () => { name: string },
- *   person: (id: unknown) => { name?: string } | null | undefined,
+ *   person: (id: unknown) => { name?: string, noMemory?: boolean } | null | undefined,
  *   nameOf?: (id: unknown) => string,
  *   place?: (w: string | null | undefined) => import('../../../types/kith-mind.d.ts').MindPlace,
  *   isOwner?: (id: unknown) => boolean,
+ *   isOwnerWindow?: (w: unknown) => boolean,
+ *   canon?: (id: unknown) => string,
+ *   threads?: ReturnType<typeof import('../store-v5.js').createV5Stores>['threads'],
  *   isPrivateHistoryWindow: (w: unknown) => boolean,
  *   care?: (about: unknown) => number,
  *   firstMet?: () => Array<{ id: string, firstSeen?: number, owner?: boolean }>,
@@ -280,14 +283,14 @@ export function createMemory(deps) {
    * 到时候该问一问的事：这几个人的、没放下的、还没问够的、到了该问的时间的。
    * deps.care(人) 0～1：她有多在乎这个人（心疼人的程度 + 亲近），决定问不问、问几次、隔多久。
    */
-  const followupsKit = createFollowups({ store, now, S, DAY, save, row, keywordHits, visibleIn, visibleForRecall, deps })
-  const { pendingRows: _pendingRows, dueFollowups, markAsked, closeFollowup, followups, dueIntentions, completeIntention } = followupsKit
+  const followupsKit = createFollowups({ store, now, S, DAY, save, row, keywordHits, visibleIn, visibleForRecall, place, deps })
+  const { pendingRows: _pendingRows, dueFollowups, dueThreads, markAsked, closeFollowup, followups, dueIntentions, completeIntention } = followupsKit
 
   const special = createSpecial({ store, now, deps, DAY, visibleIn, visibleForRecall, localParts, nameOf, row, save })
   const { specialDays, dueNow, pendingReminders, setReminderDelivery } = special
   const working = createWorking({
     store, now, S, deps, recall, row, visibleIn, visibleForRecall, save, keywords, markAsked, strengthen,
-    dueIntentions, dueFollowups, memorySummary, specialDays, visibleOriginalLines,
+    dueIntentions, dueFollowups, dueThreads, memorySummary, specialDays, visibleOriginalLines,
     embedText, vectors, embedModel, sharesIn, insert, queueJob, hash, nameOf, dayKey, shortTime,
   })
   const { noteSaid, workingMemory, remember } = working

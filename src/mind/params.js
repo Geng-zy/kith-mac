@@ -73,6 +73,7 @@ export const PARAMS = [
   { key: 'memory.recallLimit', group: 'memory', label: '每轮最多想起几条', def: 8, min: 0, max: 20, step: 1, source: EXP, hint: '工作记忆有限，只放最相关的。' },
   { key: 'memory.workingChars', group: 'memory', label: '工作记忆字数上限', def: 4000, min: 300, max: 12000, step: 100, unit: '字', source: EXP, hint: '每轮放进上下文的记忆、情绪、身体等的总字数。', advanced: true },
   { key: 'memory.followup', group: 'memory', label: '惦记别人的事', def: true, source: 'Huang 等 2017（JPSP，「问一问不吃亏」）：聊天里追问对方的事会让对方更喜欢你，追问（follow-up question）的效果最明显', hint: '别人说过还没结果的事（面试、考试、体检、等通知……），到时候她会在聊天里自然地问一句。会不会问、问几次看她有多心疼人、和对方多亲近。' },
+  { key: 'memory.proactiveFollowup', group: 'memory', label: '到时间主动关心近况', def: true, source: 'Huang 等 2017（JPSP）：恰当的后续关心能显著拉近关系', hint: '对方提过的持续近况（考试、项目、出差、追番、生病、约定等）到时间后，聊天有空档时她会顺口自然关心一句，不必等对方先重提关键词。' },
   { key: 'memory.followupMaxAsks', group: 'memory', label: '同一件事最多问几次', def: 3, min: 1, max: 5, step: 1, source: EXP, hint: '问过没下文就往后推，问到这么多次就放下；有了结果或对方说别问了也放下。越不在乎的人问得越少。', advanced: true },
   { key: 'memory.followupGapDays', group: 'memory', label: '问过之后隔几天再问', def: 2, min: 0.5, max: 14, step: 0.5, unit: '天', source: EXP, hint: '越在乎的人隔得越短。', advanced: true },
   { key: 'memory.assoc', group: 'memory', label: '联想', def: true, source: 'Collins & Loftus 1975 扩散激活理论：想起一件事会顺着联系激活相关的事，离得越远激活越弱', hint: '想起一件事时顺着「相像的、因果的、接着发生的」联系再往下想一两步。内部思考可以联想，聊天只使用当前会话能看到的经历。' },
