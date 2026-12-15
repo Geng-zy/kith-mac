@@ -82,8 +82,9 @@ export function classifyThought({ text, feel, evidenceWindow = '', ownerEvidence
 }
 
 /**
- * 判定内心活动产出的计划是否允许穿透到执行器与聊天提示（shareable）。
- * 含私密/秘密词、来自跨人私聊依据或跨人私密回忆、负面情绪螺旋深想，或涉管理员私密却指向非管理员动作的计划一律拦截。
+ * 判定内心活动产出的计划是否允许穿透到执行器与聊天提示（shareable），以及是否仅限管理员路径（ownerOnly）。
+ * 含私密/秘密词、来自跨人私聊依据或跨人私密回忆、负面情绪螺旋深想，或涉管理员私密/管理员私聊回忆却指向非管理员动作的计划一律拦截。
+ * 涉及管理员或源于管理员私密回忆的计划统一标为 ownerOnly: true，禁止透传给非 reach_owner 的外部 offer。
  * @param {{
  *   plan: string,
  *   evidenceWindow?: string,
@@ -96,29 +97,44 @@ export function classifyThought({ text, feel, evidenceWindow = '', ownerEvidence
  *   recalled?: Array<{ text?: string, window?: string | null, secret?: boolean }>,
  *   otherPrivateTexts?: string[],
  * }} args
- * @returns {boolean}
+ * @returns {{ shareable: boolean, ownerOnly: boolean }}
  */
-export function isPlanShareable({ plan, evidenceWindow = '', ownerEvidence = false, isOwnerWindow = () => false, place, ownerName = '', isDeep = false, deepReason = '', recalled = [], otherPrivateTexts = [] }) {
+export function classifyPlan({ plan, evidenceWindow = '', ownerEvidence = false, isOwnerWindow = () => false, place, ownerName = '', isDeep = false, deepReason = '', recalled = [], otherPrivateTexts = [] }) {
   const p = String(plan || '').trim()
-  if (!p || PRIVATE_PLAN_RE.test(p)) return false
-  if (isDeep && deepReason === '越想越难受') return false
   const win = String(evidenceWindow || '').trim()
   const evKind = win ? place(win).kind : 'other'
   const evIsOwner = Boolean(ownerEvidence || (win && isOwnerWindow(win)))
-  if (win && evKind === 'private' && !evIsOwner) return false
   const recalledList = Array.isArray(recalled) ? recalled : []
+  const hitRecalledOwner = recalledList.some((m) => {
+    if (!m || !m.text) return false
+    const mw = String(m.window || '').trim()
+    return Boolean(mw && isOwnerWindow(mw)) && overlap(p, m.text) >= 0.25
+  })
+  const ownerScoped = Boolean((win && evKind === 'private' && evIsOwner) || hitRecalledOwner || deepReason === '涉及管理员和你们的关系')
+  const ownerOnly = Boolean(ownerScoped || evIsOwner || mentionsOwner(p, ownerName))
+  if (!p || PRIVATE_PLAN_RE.test(p)) return { shareable: false, ownerOnly }
+  if (isDeep && deepReason === '越想越难受') return { shareable: false, ownerOnly }
+  if (win && evKind === 'private' && !evIsOwner) return { shareable: false, ownerOnly }
   const hitRecalledPrivate = recalledList.some((m) => {
     if (!m || !m.text) return false
     const mw = String(m.window || '').trim()
     const isOtherPrivate = Boolean(m.secret) || Boolean(mw && place(mw).kind === 'private' && !isOwnerWindow(mw))
     return isOtherPrivate && overlap(p, m.text) >= 0.25
   })
-  if (hitRecalledPrivate) return false
+  if (hitRecalledPrivate) return { shareable: false, ownerOnly }
   const hitOtherPrivateLine = (Array.isArray(otherPrivateTexts) ? otherPrivateTexts : []).some((line) => Boolean(line) && overlap(p, line) >= 0.35)
-  if (hitOtherPrivateLine) return false
-  const ownerScoped = Boolean((win && evKind === 'private' && evIsOwner) || deepReason === '涉及管理员和你们的关系')
-  if (ownerScoped && !isOwnerChatPlan(p, ownerName)) return false
-  return true
+  if (hitOtherPrivateLine) return { shareable: false, ownerOnly }
+  if (ownerScoped && !isOwnerChatPlan(p, ownerName)) return { shareable: false, ownerOnly: true }
+  return { shareable: true, ownerOnly }
+}
+
+/**
+ * 判定内心活动产出的计划是否允许穿透到执行器与聊天提示（shareable）。
+ * @param {Parameters<typeof classifyPlan>[0]} args
+ * @returns {boolean}
+ */
+export function isPlanShareable(args) {
+  return classifyPlan(args).shareable
 }
 
 /** 两句话有多像（按字的重合，0～1）。 @param {unknown} a @param {unknown} b */

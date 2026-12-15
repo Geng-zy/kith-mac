@@ -282,7 +282,7 @@ export function createMindAdapter(opts) {
   const { encodeTick, encodeChat } = encoding
 
   const body = createBody({
-    mind, mem, opts, log, now, isClosed: () => closed, windowOf, deliveryChat, parseChat,
+    mind, mem, opts, local, log, now, isClosed: () => closed, windowOf, deliveryChat, parseChat,
     checkPromises: () => checkPromises(),
     dailySnapshot: () => dailySnapshot(), missOwner: () => missOwner(),
   })

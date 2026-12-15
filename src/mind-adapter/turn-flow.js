@@ -52,6 +52,7 @@ export function createTurnFlow({ mind, log, now, debug, syncOwner, noteChatActiv
       const withOwner = people.some((id) => mind.isOwner(id))
       noteChatActivity({ chatId, direct: true, owner: withOwner })
       if (withOwner) mind.body.noteOwner()
+      else mind.body.noteActiveChat(now())
       for (const id of people) if (!notRemembered(id)) mind.relations.touch(id, now())
       mind.motivation.satisfy('companion', withOwner ? 0.2 : 0.08)
       if (withOwner) mind.motivation.satisfy('intimacy', 0.1)

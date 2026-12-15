@@ -42,6 +42,8 @@ export const PARAMS = [
   { key: 'body.sleepRiseHours', group: 'body', label: '困意上升时间常数', def: 18.2, min: 8, max: 30, step: 0.1, unit: '小时', source: 'Daan、Beersma & Borbély 1984；Borbély 等 2016', hint: '醒着越久越困，这个数越小困得越快。', advanced: true },
   { key: 'body.sleepDecayHours', group: 'body', label: '睡眠恢复时间常数', def: 4.2, min: 1, max: 8, step: 0.1, unit: '小时', source: '双过程模型常用值 4.2；个体拟合 1.2～2.9（2010）', hint: '睡着时困意消退的快慢，越小恢复越快。', advanced: true },
   { key: 'body.sleepWindow', group: 'body', label: '生物钟上的夜晚', def: '23:30-07:30', source: EXP, hint: '困了并且到了这段时间，她就想睡。会随她的作息习惯慢慢变。' },
+  { key: 'body.weekendShiftHours', group: 'body', label: '周末作息顺延', def: 1, min: 0, max: 3, step: 0.5, unit: '小时', source: EXP, hint: '周六/周日（含周五深夜入睡）比工作日自然晚睡晚起约这么多小时；0 = 关闭。' },
+  { key: 'body.napEnabled', group: 'body', label: '午后偶发小憩', def: true, source: '设计决定', hint: '下午偏困且空闲时偶尔小睡 20～45 分钟，恢复一点精力。' },
   { key: 'body.hungerHours', group: 'body', label: '多久从饱到很饿', def: 5, min: 2, max: 12, step: 0.5, unit: '小时', source: '经验值（三餐通常相隔 4～6 小时）', hint: '越小饿得越快。睡着时饿得慢一些。', advanced: true },
   { key: 'body.selfFeedAt', group: 'body', label: '饿到多少自己去吃', def: 0.7, min: 0.3, max: 1, step: 0.05, source: EXP, hint: '饿到这个程度、又在饭点前后一小时，她就自己去吃；饿得受不了时不管饭点也吃。「只靠管理员投喂」开着时不吃。', advanced: true },
   { key: 'body.energyRecoverPerHour', group: 'body', label: '醒着时每小时恢复精力', def: 0.08, min: 0, max: 0.5, step: 0.01, source: EXP, hint: '歇着时慢慢恢复；越困恢复的上限越低。睡觉恢复得快得多（跟着睡眠恢复时间常数）。', advanced: true },

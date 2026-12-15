@@ -4,7 +4,7 @@
 
 import { emotionOf } from '../emotion/catalog.js'
 import { placeOf } from '../place.js'
-import { classifyThought, isPlanShareable } from './text.js'
+import { classifyPlan, classifyThought } from './text.js'
 
 /** @param {unknown} x */
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, Number(x) || 0))
@@ -19,7 +19,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   budgetAllow: (kind: string, tokens: number) => boolean,
  *   memory: { recall: (q: { cue: string, limit: number, deliberate?: boolean }) => Promise<Array<{ at: number, text: string, window?: string | null, secret?: boolean }>>, insert: (o: import('../../../types/kith-mind.d.ts').MindInsertInput) => unknown },
  *   emotion: { reappraiseThoughts: (times: number[]) => void, feel: (items: Array<{ name: string, intensity: number, reg?: string, why?: string, importance?: number }>, opts?: { source?: string }) => unknown },
- *   motivation: { want: (text: string, opts?: { strength?: number, internal?: boolean, shareable?: boolean }) => unknown },
+ *   motivation: { want: (text: string, opts?: { strength?: number, internal?: boolean, shareable?: boolean, ownerOnly?: boolean }) => unknown },
  *   body: { describe: () => string },
  *   identity: () => { name?: string },
  *   now: () => number,
@@ -117,8 +117,8 @@ export function createDeepThink({ getAsk, budgetAllow, memory, emotion, motivati
       })
     }
     if (out.want) {
-      const shareable = isPlanShareable({ ...privacyCtx, plan: String(out.want) })
-      motivation.want(String(out.want), { strength: 0.6, internal: true, shareable })
+      const { shareable, ownerOnly } = classifyPlan({ ...privacyCtx, plan: String(out.want) })
+      motivation.want(String(out.want), { strength: 0.6, internal: true, shareable, ownerOnly })
     }
     return {
       thought: deepThought,

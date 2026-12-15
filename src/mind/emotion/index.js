@@ -277,10 +277,10 @@ export function createEmotion(deps) {
     save({ ...s, active, history })
   }
 
-  /** 触发条件已经消失，结束仍在起作用的情绪，留下发生过的记录。 @param {string} source @param {string} target @param {number} contactAt */
-  function resolveSource(source, target, contactAt) {
+  /** 触发条件已经消失，结束仍在起作用的情绪，留下发生过的记录。 @param {string} source @param {string} target @param {number} contactAt @param {string} [name] */
+  function resolveSource(source, target, contactAt, name = '') {
     const s = load()
-    const active = s.active.filter((e) => e.source !== source || e.target !== target || (e.startedAt ?? e.at) > contactAt)
+    const active = s.active.filter((e) => e.source !== source || e.target !== target || (name && e.name !== name) || (e.startedAt ?? e.at) > contactAt)
     if (active.length === s.active.length) return false
     updateMood(s, now(), deps.body?.())
     save({ ...s, active })

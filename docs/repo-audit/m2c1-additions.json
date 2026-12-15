@@ -1,0 +1,9 @@
+[
+  {
+    "path": "test/mind-body-circadian.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "M2-C1 拟人作息节律与拟人自主饮食接缝单测（522 行，依赖 src/mind/index.js、src/mind-adapter/index.js 与 src/mind-adapter/body.js 共 3 个内部模块）：覆盖 Task 0 的 ownerOnly 计划隔离与 offers 24 小时日志新鲜度窗口、Task 1 的周末作息顺延 weekendShiftHours、午后小憩 napEnabled 与不触发整夜 sleep、非管理员活跃对话短 stayUp、自然醒与被叫醒区分及克制时段氛围，以及 Task 2 的五时段拟人自主饮食、人格口味匹配、防连续重复、热启动本地模型润色回退与手动/投喂优先级。"
+  }
+]

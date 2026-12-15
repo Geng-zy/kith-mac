@@ -12,7 +12,7 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   canReachOwner: () => true | string,
  *   actionBudget: () => true | string,
  *   reachOwner: (reason?: string) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean }>,
- *   handleBodyEvent: (ev: { kind: string, at: number }) => Promise<unknown>,
+ *   handleBodyEvent: (ev: { kind: string, at: number, [k: string]: unknown }) => Promise<unknown>,
  * }} deps
  */
 export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent }) {
@@ -51,8 +51,9 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
       const specificWant = wants.find((w) => w !== '想管理员了，想找他说说话')
       if (specificWant) return reachOwner(specificWant)
 
-      // 2) 最新一条未分享的梦境 / 生活日志 / 有趣念头（发送成功后标记已分享）
-      const journalEntry = mind.journal?.unshared({ limit: 1 })?.[0] || null
+      const at = now()
+      // 2) 最新一条未分享的梦境 / 生活日志 / 有趣念头（24 小时新鲜度窗口，发送成功后标记已分享）
+      const journalEntry = mind.journal?.unshared({ since: at - 24 * 3600_000, limit: 1 })?.[0] || null
       if (journalEntry) {
         const snippet = clip(String(journalEntry.text || '').replace(/\s+/g, ' ').trim(), 140)
         if (snippet) {
@@ -60,7 +61,9 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
             ? `想起刚做过的一个梦，想跟管理员聊聊：${snippet}`
             : journalEntry.kind === 'thought'
               ? `刚才自己待着突然想到一件事，想找管理员说说：${snippet}`
-              : `最近有点新鲜事想分享给管理员：${snippet}`
+              : journalEntry.kind === 'meal'
+                ? `刚吃过饭，想顺口跟管理员聊一句：${snippet}`
+                : `最近有点新鲜事想分享给管理员：${snippet}`
           const res = await reachOwner(reason)
           if (res?.ok) mind.journal.markShared(journalEntry.id)
           return res
@@ -69,7 +72,6 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
 
       // 3) 管理员名下到期的生活线索（24 小时冷却，发送成功后登记已关心）
       const ownerId = mind.identity().ownerId
-      const at = now()
       if (ownerId && mind.threads) {
         const dueThread = mind.threads.due({ now: at, personId: ownerId, limit: 5 })
           .find((th) => !th.lastAskedAt || at - th.lastAskedAt >= 24 * 3600_000)
@@ -98,8 +100,9 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
     run: async () => {
       const at = now()
       mind.body.feed('', 'self')
-      await handleBodyEvent({ kind: 'ate', at })
-      return { ok: true, summary: '吃了点东西（虚拟）', outcome: 0.7 }
+      const meal = await handleBodyEvent({ kind: 'ate', at, by: 'self' })
+      const summary = meal && typeof meal === 'object' && 'text' in meal && meal.text ? String(meal.text) : '自己吃了顿饭'
+      return { ok: true, summary, outcome: 0.7 }
     },
   })
 }

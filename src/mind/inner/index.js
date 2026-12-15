@@ -8,7 +8,7 @@
 // - 走神比例：闲着时有多少时间在想、多少在发呆（Killingsworth & Gilbert 2010 等，默认 0.4）。
 
 import { parseJson } from '../memory/index.js'
-import { buildSystem, classifyThought, factualRules, fitLines, isPlanShareable, overlap, parseThought } from './text.js'
+import { buildSystem, classifyPlan, classifyThought, factualRules, fitLines, overlap, parseThought } from './text.js'
 import { createDeepThink } from './deep.js'
 
 export { overlap, parseThought, fitLines, factualRules } from './text.js'
@@ -363,8 +363,8 @@ export function createInner(deps) {
       }
     }
     if (p.plan && !repeated) {
-      const shareable = isPlanShareable({ ...privacyCtx, plan: p.plan })
-      deps.motivation.want(p.plan, { strength: 0.4, internal: true, shareable })
+      const { shareable, ownerOnly } = classifyPlan({ ...privacyCtx, plan: p.plan })
+      deps.motivation.want(p.plan, { strength: 0.4, internal: true, shareable, ownerOnly })
     }
     s.log.unshift(st)
     s.log = s.log.slice(0, 300)

@@ -252,7 +252,7 @@ export function createMind(opts) {
   const personality = createPersonality({ store, now, setting, tz, log, isOwner: (id) => isOwner(id), addVersion: (kind, data, meta) => addVersion(kind, data, meta), listVersions: (/** @type {string} */ kind, /** @type {number | undefined} */ limit) => listVersions(kind, limit), getVersion, goals: () => self.goals() })
   const relations = createRelations({ store, now, setting, log, place, canon, lore, identity: () => identity(), isOwner, isOwnerWindow, person: (id) => person(id), savePerson, listPeople: () => listPeople(), trustBase: () => personality.value('trust') })
   // ---------- 身体和情绪 ----------
-  const body = createBody({ store, now, setting, tz, log })
+  const body = createBody({ store, now, setting, tz, log, random: opts.random })
   const emotion = createEmotion({ store, now, setting, log, random: opts.random, identity: () => identity(), isOwner: (id) => isOwner(id), person: (id) => person(id), closeness: (id) => relations.closeness(id), trait: (id) => personality.value(id), body: () => body.state({ persist: false }) })
   /** 此刻的身体和心情（记忆、说话方式都看它）。 */
   function feeling() {
