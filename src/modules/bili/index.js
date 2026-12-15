@@ -13,6 +13,60 @@ import { createBiliShareCoordinator, formatShareSummary } from './share.js'
 const errMsg = (err) => (err instanceof Error ? err.message : String(err))
 
 /**
+ * 解析本地小模型从候选列表中挑出的视频编号与一句感想。
+ * @param {string | null | undefined} raw
+ * @param {number} maxIndex
+ * @returns {{ index: number, reaction: string } | null}
+ */
+function parseLocalBiliPick(raw, maxIndex) {
+  const text = String(raw || '').trim()
+  if (!text || maxIndex < 1) return null
+  let idx = -1
+  let reaction = ''
+  for (const line of text.split(/\r?\n/)) {
+    const s = line.trim().replace(/^[-*·]\s*/, '')
+    let m
+    if ((m = s.match(/^编号[：:]\s*#?(\d+)/))) {
+      idx = Number(m[1])
+    } else if ((m = s.match(/^感想[：:]\s*(.+)$/))) {
+      reaction = m[1].trim()
+    }
+  }
+  if (idx < 1 || idx > maxIndex) {
+    const fallbackNum = text.match(/\b(\d+)\b/)
+    if (fallbackNum) {
+      const n = Number(fallbackNum[1])
+      if (n >= 1 && n <= maxIndex) idx = n
+    }
+  }
+  if (idx < 1 || idx > maxIndex) return null
+  const cleanReaction = reaction
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/^[「『"“'‘]+|[」』"”'’]+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+  return { index: idx - 1, reaction: cleanReaction }
+}
+
+/**
+ * 无本地模型时的确定性启发式打分（按兴趣命中、摘要丰富度与榜单顺位）。
+ * @param {{ title: string, desc: string, fromInterest?: string }} video
+ * @param {string[]} interests
+ * @param {number} rankIndex
+ */
+function scoreBiliCandidate(video, interests, rankIndex) {
+  const hay = `${video.title} ${video.desc}`.toLowerCase()
+  let score = 0
+  if (video.fromInterest) score += 2
+  for (const kw of interests) {
+    if (kw && hay.includes(kw.toLowerCase())) score += 3
+  }
+  if (video.desc) score += 0.5
+  return score - rankIndex * 0.01
+}
+
+/**
  * @typedef {{
  *   enabled?: boolean,
  *   ownerOnly?: boolean,
@@ -81,6 +135,147 @@ export default {
     api.onDispose?.(() => {
       try { api.core.qr?.dispose?.() } catch {}
       shareCoord.reset()
+    })
+
+    api.mind?.offer?.({
+      id: 'browse',
+      label: '逛逛 B 站',
+      needs: { fun: 0.65, curiosity: 0.6 },
+      effort: 0.08,
+      cooldownMinutes: 240,
+      available: () => {
+        if (!isModuleEnabled()) return 'Bilibili 模块未开启'
+        if (auth.isPaused()) return 'Bilibili 模块已暂停'
+        const blocked = api.mind?.autonomousBlocked?.('bili')
+        if (blocked) return blocked
+        return api.mind?.actionBudget?.() ?? true
+      },
+      async run({ checkpoint, signal }) {
+        if (!isModuleEnabled()) return { ok: false, summary: 'Bilibili 模块未开启' }
+        if (auth.isPaused()) return { ok: false, summary: 'Bilibili 模块已暂停' }
+        const blocked = api.mind?.autonomousBlocked?.('bili')
+        if (blocked) return { ok: false, summary: blocked }
+        await checkpoint()
+
+        const interests = api.mind?.interests?.() || []
+        const recentEntries = api.mind?.journal?.recent?.({ kind: 'bili', limit: 30, days: 7 }) || []
+        /** @type {Set<string>} */
+        const seenBvids = new Set()
+        for (const entry of recentEntries) {
+          if (entry.sourceRef) seenBvids.add(String(entry.sourceRef).trim())
+          const metaBvid = entry.meta && typeof entry.meta === 'object' ? entry.meta.bvid : ''
+          if (typeof metaBvid === 'string' && metaBvid.trim()) seenBvids.add(metaBvid.trim())
+        }
+
+        /** @type {Array<{ bvid: string, title: string, author: string, desc: string, url: string, fromInterest?: string }>} */
+        const pool = []
+        /** @type {Set<string>} */
+        const poolSeen = new Set()
+        /** @param {Array<{ bvid?: string, title?: string, author?: string, desc?: string, url?: string }>} items @param {string} [fromInterest] */
+        const appendCandidates = (items, fromInterest = '') => {
+          for (const item of items || []) {
+            const bvid = String(item.bvid || '').trim()
+            if (!bvid || seenBvids.has(bvid) || poolSeen.has(bvid)) continue
+            poolSeen.add(bvid)
+            pool.push({
+              bvid,
+              title: String(item.title || '').trim(),
+              author: String(item.author || '').trim(),
+              desc: String(item.desc || '').trim(),
+              url: String(item.url || canonicalVideoUrl(bvid)).trim(),
+              ...(fromInterest ? { fromInterest } : {}),
+            })
+          }
+        }
+
+        if (interests.length) {
+          const keyword = interests[recentEntries.length % interests.length]
+          try {
+            const found = await client.searchVideos({ keyword, pageSize: 8 })
+            appendCandidates(found.map((v) => ({ bvid: v.bvid, title: v.title, author: v.author, desc: '', url: v.url })), keyword)
+          } catch (error) {
+            api.log.debug('[bili] 自主按兴趣搜索失败，回退热门列表：', errMsg(error))
+          }
+        }
+        if (pool.length < 3) {
+          try {
+            const popular = await client.getPopularVideos({ ps: 12 })
+            appendCandidates(popular)
+          } catch (error) {
+            if (!pool.length) return { ok: false, summary: `逛 B 站获取视频失败：${errMsg(error)}` }
+          }
+        }
+        if (signal?.aborted) return { ok: false, summary: '逛 B 站已取消' }
+        if (!pool.length) return { ok: false, summary: '最近没有刷到新的 B 站视频' }
+
+        const shortlist = pool.slice(0, 8)
+        /** @type {typeof shortlist[number] | null} */
+        let picked = null
+        let reaction = ''
+
+        if (typeof api.mind?.localPick === 'function') {
+          const system = '你正在空闲时逛 B 站。从候选视频里挑 1 条你最想看的，严格按两行输出：\n编号：<数字>\n感想：<一句简短自然的中文感想，25字以内，不要网址>'
+          const interestHint = interests.length ? `你平时的兴趣：${interests.slice(0, 6).join('、')}\n` : ''
+          const lines = shortlist.map((v, i) => `${i + 1}. 《${v.title}》${v.author ? `（UP：${v.author}）` : ''}${v.desc ? ` - ${v.desc.slice(0, 60)}` : ''}`)
+          const rawPick = await api.mind.localPick(system, `${interestHint}候选视频：\n${lines.join('\n')}`)
+          const parsed = parseLocalBiliPick(rawPick, shortlist.length)
+          if (parsed) {
+            picked = shortlist[parsed.index]
+            reaction = parsed.reaction
+          }
+        }
+
+        if (!picked) {
+          let best = shortlist[0]
+          let bestScore = -Infinity
+          for (let i = 0; i < shortlist.length; i++) {
+            const score = scoreBiliCandidate(shortlist[i], interests, i)
+            if (score > bestScore) {
+              bestScore = score
+              best = shortlist[i]
+            }
+          }
+          picked = best
+        }
+
+        await checkpoint()
+        const hay = `${picked.title} ${picked.desc}`.toLowerCase()
+        const matchedInterest = interests.find((kw) => hay.includes(kw.toLowerCase())) || ''
+        const highMatch = Boolean(matchedInterest)
+        const topicTag = matchedInterest || picked.fromInterest || ''
+        const noteText = reaction
+          ? `在 B 站刷到《${picked.title}》：${reaction}`
+          : topicTag
+            ? `在 B 站刷到和「${topicTag}」相关的《${picked.title}》${picked.author ? `（UP：${picked.author}）` : ''}，觉得挺有意思`
+            : `在 B 站刷到《${picked.title}》${picked.author ? `（UP：${picked.author}）` : ''}，顺手看了一会儿`
+
+        api.mind?.experience({
+          kind: 'seen',
+          text: noteText,
+          tags: ['B站', '视频', ...(topicTag ? [topicTag] : [])],
+          importance: highMatch ? 0.45 : 0.35,
+          effort: 0.03,
+          emotion: { name: '好奇', intensity: highMatch ? 0.4 : 0.25 },
+          meta: { bvid: picked.bvid, title: picked.title, author: picked.author, url: picked.url, platform: 'bilibili' },
+          publicSummary: noteText,
+        })
+        const journalEntry = api.mind?.journal?.add({
+          kind: 'bili',
+          text: noteText,
+          visibility: 'shareable',
+          sourceRef: picked.bvid,
+          meta: { bvid: picked.bvid, title: picked.title, author: picked.author, url: picked.url, ...(topicTag ? { interest: topicTag } : {}) },
+        })
+        if (highMatch) {
+          await api.mind?.share?.({
+            text: noteText,
+            url: picked.url,
+            hint: '刚在 B 站刷到的合口味视频，聊到合适时可以顺口提一句',
+            ...(journalEntry?.id ? { journalId: journalEntry.id } : {}),
+          }).catch(() => {})
+        }
+        return { ok: true, summary: `逛了 B 站，看了《${picked.title}》`, outcome: highMatch ? 0.8 : 0.65 }
+      },
     })
 
     /**

@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createAppearance } from '../../features/appearance.js'
 import { findSharp, shrinkWithSharp } from '../../core/img.js'
 import { canSeeImages } from '../../core/llm.js'
@@ -131,14 +131,28 @@ export default {
         const prompt = await api.mind?.creativeIdea?.('art', wants)
         if (!prompt) return { ok: false, summary: '这次没有想出画面' }
         if (!gen.enabled() || !api.mind?.creativeTarget?.('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
-        if (!gen.localReady() && hub.containsProtectedText?.('system:creative', prompt)) return { ok: false, summary: '画面描述含私密内容' }
+        const hasProtected = Boolean(hub.containsProtectedText?.('system:creative', prompt))
+        if (!gen.localReady() && hasProtected) return { ok: false, summary: '画面描述含私密内容' }
         await checkpoint()
         const bytes = await gen.generate(prompt, { signal })
         await checkpoint()
         if (!api.mind?.creativeTarget?.('art', { continuing: true })) return { ok: false, summary: '主动画画已暂停' }
         const saved = savePainting(bytes, prompt)
         if (!saved) return { ok: false, summary: '画作未能保存' }
-        api.mind?.experience({ text: `自己画了一张图，主题是：${prompt}`, tags: ['画画'], importance: 0.5, effort: 0.05, secret: true })
+        const fileName = basename(saved)
+        const artText = `自己画了一张图，主题是：${prompt}`
+        if (hasProtected) {
+          api.mind?.experience({ text: artText, tags: ['画画'], importance: 0.5, effort: 0.05, secret: true, meta: { file: fileName } })
+          api.mind?.journal?.add({ kind: 'art', text: artText, visibility: 'private', sourceRef: fileName, meta: { file: fileName } })
+        } else {
+          api.mind?.experience({ text: artText, tags: ['画画'], importance: 0.5, effort: 0.05, meta: { prompt, file: fileName }, publicSummary: artText })
+          const journalEntry = api.mind?.journal?.add({ kind: 'art', text: artText, visibility: 'shareable', sourceRef: fileName, meta: { prompt, file: fileName } })
+          await api.mind?.share?.({
+            text: `刚自己画了一张图，主题是：${prompt}`,
+            hint: `画作已存入画作库（${fileName}），聊到合适时可以给他看`,
+            ...(journalEntry?.id ? { journalId: journalEntry.id } : {}),
+          }).catch(() => {})
+        }
         return { ok: true, summary: '画了一张图，已保存', outcome: 0.7 }
       },
     })

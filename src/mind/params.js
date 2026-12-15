@@ -128,6 +128,7 @@ export const PARAMS = [
   { key: 'motivation.rewardLearning', group: 'motivation', label: '从结果里学的快慢', def: 0.2, min: 0, max: 1, step: 0.05, source: 'Lefebvre 等 2017；2021 Scientific Reports（具体学习率待查，暂取中等）', hint: '一次结果比预想好/坏，对以后想不想做的影响有多大。' },
   { key: 'motivation.distractibility', group: 'motivation', label: '容易分心', def: 1, min: 0.2, max: 3, step: 0.1, source: 'Steel 2007（时间动机理论：容易分心 × 回报要等多久，越大越拖延）；以后由性格里的尽责性决定', hint: '越大，回报要等越久的事越容易拖着不做。' },
   { key: 'motivation.outreachWaitHours', group: 'motivation', label: '主动找你后等多久算没回', def: 4, min: 0.5, max: 12, step: 0.5, unit: '小时', source: EXP, hint: '这么久你还没回，她会有点失落；没回之前她不会再追着发。' },
+  { key: 'motivation.autonomousBili', group: 'motivation', ownerOnly: true, label: '允许她偶尔自主逛 B 站', def: true, source: '设计决定', hint: '空闲时按兴趣偶尔自主逛 B 站，看到好玩的记进生活日志或分享，每日最多 2 次。' },
   { key: 'motivation.autonomousArt', group: 'motivation', ownerOnly: true, label: '允许她主动画画', def: false, source: '设计决定', hint: '会使用已配置的生图服务，成品保存到画作库。' },
   { key: 'motivation.autonomousSong', group: 'motivation', ownerOnly: true, label: '允许她主动唱歌', def: false, source: '设计决定', hint: '需要已配置翻唱环境。唱好会在合适时发到你的私聊。' },
 

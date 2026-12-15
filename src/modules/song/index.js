@@ -93,10 +93,15 @@ export default {
         const title = (await api.mind?.creativeIdea?.('song', wants)) || ''
         if (!title) return { ok: false, summary: '这次没有选出歌' }
         if (hub.containsProtectedText?.('system:creative', title)) return { ok: false, summary: '歌名含私密内容' }
-        return await song.requestAutonomous({ song: title, chatId, signal: activeSignal(signal), checkpoint: async () => {
+        const res = await song.requestAutonomous({ song: title, chatId, signal: activeSignal(signal), checkpoint: async () => {
           await checkpoint()
           if (closed || api.mind?.creativeTarget?.('song', { continuing: true }) !== chatId) throw new Error('主动翻唱已暂停')
         }, delivery: { isCurrent: () => !closed && !signal?.aborted && api.mind?.creativeTarget?.('song', { continuing: true }) === chatId } })
+        if (res?.ok && !('simulated' in res && res.simulated)) {
+          const songTitle = String(('title' in res && res.title) || title).trim()
+          api.mind?.journal?.add({ kind: 'song', text: `自己翻唱了一首《${songTitle}》`, visibility: 'shareable', sourceRef: songTitle, meta: { title: songTitle } })
+        }
+        return res
       },
     })
 

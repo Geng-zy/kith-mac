@@ -1,7 +1,11 @@
-// 关系上下文、群聊接话意愿、贴表情意愿、叫醒词。
+// 关系上下文、群聊接话意愿、贴表情意愿、叫醒词与熟人破冰对象筛选。
 import { classifyReactContext, filterReactPool } from '../chat/react-sticker.js'
 
+const SOCIAL_IDLE_MS = 2 * 3600_000
+const FRIEND_MIN_CLOSENESS = 0.45
+
 /**
+ * @typedef {{ chatId: string, kind: 'private' | 'group', userId: string, groupId: string, personId: string, name: string, closeness: number, score: number }} SocialShareTarget
  * @param {{
  *   mind: ReturnType<typeof import('../mind/index.js').createMind>,
  *   mem: ReturnType<typeof import('../mind/index.js').createMind>['memory'],
@@ -12,9 +16,18 @@ import { classifyReactContext, filterReactPool } from '../chat/react-sticker.js'
  *   personIn: (chatId: string, userId: string) => string,
  *   effects: () => { sticker?: number, voice?: number, delay?: number, chatty?: number } | null,
  *   debug: () => boolean,
+ *   now?: () => number,
+ *   getConfig?: () => Record<string, unknown> | undefined,
+ *   ownerOf?: () => string,
+ *   deliveryChat?: (chatId: string) => string,
+ *   privateChatOf?: (personId: string) => string,
+ *   parseChat?: (chatId: string) => { id: string, kind: string, platform?: string } | null,
+ *   checkAllowed?: (cfg: Record<string, unknown>, target: { kind: string, chatId: string, userId?: string, groupId?: string }) => { allowed: boolean },
+ *   isOwner?: (cfg: Record<string, unknown>, userId: unknown, chatId?: unknown) => boolean,
+ *   groupName?: (groupId: string, platform?: string) => string,
  * }} deps
  */
-export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug }) {
+export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug, now = () => Date.now(), getConfig, ownerOf, deliveryChat, privateChatOf, parseChat, checkAllowed, isOwner, groupName }) {
   /** @param {{ chatId: string, kind?: string, userId?: string } | null | undefined} chat */
   function relationContext(chat) {
     if (!chat || chat.kind === 'system') return ''
@@ -112,5 +125,123 @@ export function createSocialPreferences({ mind, mem, isOwnerChat, shortId, speak
     return mind.wakeWords(extra)
   }
 
-  return { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords }
+  /** 查询指定窗口的最近活跃时间与消息条数。 @param {string} win */
+  function windowStats(win) {
+    try {
+      const row = mind._store.prep('SELECT MAX(at) AS lastAt, COUNT(*) AS total FROM perception WHERE window = ?').get(win)
+      return { lastAt: Number(row?.lastAt) || 0, total: Number(row?.total) || 0 }
+    } catch {
+      return { lastAt: 0, total: 0 }
+    }
+  }
+
+  /**
+   * 为 `proactiveSocial` 挑选熟悉、气氛合适且非近期刚聊过的私聊好友或熟人群聊。
+   * 严格校验白名单、亲近度、不讨厌、无活跃负面情绪与冷场时长。
+   * @param {{ excludeChatId?: string }} [opt]
+   * @returns {SocialShareTarget | null}
+   */
+  function pickSocialTarget({ excludeChatId = '' } = {}) {
+    if (!deliveryChat || !privateChatOf || !parseChat || !checkAllowed) return null
+    const cfg = getConfig?.() || {}
+    const at = now()
+    const ownerId = ownerOf?.() || ''
+    const body = mind.body.state({ persist: false })
+    if (body.asleep) return null
+    const emo = mind.emotion.state(body)
+    const activeEmos = Array.isArray(emo?.active) ? emo.active : []
+    /** @type {SocialShareTarget[]} */
+    const candidates = []
+
+    // 1) 私聊熟人好友（closeness >= 0.45，不讨厌、无未解冲突、无活跃负面情绪、在白名单且非近期刚聊过）
+    for (const p of mind.relations.list()) {
+      if (!p || p.owner || mind.isOwner(p.id) || p.noMemory || (ownerId && p.id === ownerId)) continue
+      const closeness = Number(p.rel?.closeness) || 0
+      if (closeness < FRIEND_MIN_CLOSENESS) continue
+      if (mind.relations.dislikes(p.id)) continue
+      if (p.rel?.conflict) continue
+      const hasNegative = activeEmos.some((e) => e.target === p.id && (e.def?.v ?? 0) < -0.1 && e.intensity > 0.15)
+      if (hasNegative) continue
+      const rawChat = privateChatOf(p.id)
+      const chatId = rawChat ? deliveryChat(rawChat) : ''
+      const parsed = chatId ? parseChat(chatId) : null
+      if (!chatId || !parsed || parsed.kind !== 'private') continue
+      if (isOwner?.(cfg, parsed.id, chatId)) continue
+      if (!checkAllowed(cfg, { kind: 'private', chatId, userId: parsed.id }).allowed) continue
+      const win = windowOf(chatId)
+      const stats = windowStats(win)
+      const lastAt = Math.max(Number(p.rel?.lastContact) || 0, stats.lastAt)
+      if (lastAt > 0 && at - lastAt < SOCIAL_IDLE_MS) continue
+      candidates.push({
+        chatId,
+        kind: 'private',
+        userId: parsed.id,
+        groupId: '',
+        personId: p.id,
+        name: p.name || shortId(p.id),
+        closeness,
+        score: closeness + (chatId === excludeChatId ? -0.3 : 0),
+      })
+    }
+
+    // 2) 启用了自主发言的熟人群聊（在白名单、未禁用自主发言、有群聊熟识度、冷场且无活跃负面情绪）
+    const interjectScale = Number(mind.setting('relations.interjectScale'))
+    const gCfg = cfg.group && typeof cfg.group === 'object' ? /** @type {Record<string, unknown>} */ (cfg.group) : {}
+    const overrides = gCfg.overrides && typeof gCfg.overrides === 'object' ? /** @type {Record<string, Record<string, unknown>>} */ (gCfg.overrides) : {}
+
+    /** @type {Set<string>} */
+    const groupWindows = new Set()
+    for (const g of mind.relations.groups()) {
+      if (g?.id) groupWindows.add(windowOf(String(g.id)))
+    }
+    const rawAllow = cfg.allow && typeof cfg.allow === 'object' ? /** @type {{ groups?: unknown[] }} */ (cfg.allow) : null
+    for (const gid of rawAllow?.groups || []) {
+      const s = String(gid || '').trim()
+      if (s) groupWindows.add(windowOf(s.includes(':') ? s : `group:${s}`))
+    }
+    const platforms = cfg.platforms && typeof cfg.platforms === 'object' ? /** @type {Record<string, { allow?: { groups?: unknown[] } }>} */ (cfg.platforms) : null
+    if (platforms) {
+      for (const [plat, pCfg] of Object.entries(platforms)) {
+        for (const gid of pCfg?.allow?.groups || []) {
+          const s = String(gid || '').trim()
+          if (s) groupWindows.add(windowOf(s.includes(':') ? s : `${plat}:group:${s}`))
+        }
+      }
+    }
+
+    for (const win of groupWindows) {
+      const chatId = deliveryChat(win)
+      const parsed = chatId ? parseChat(chatId) : null
+      if (!chatId || !parsed || parsed.kind !== 'group') continue
+      if (!checkAllowed(cfg, { kind: 'group', chatId, groupId: parsed.id }).allowed) continue
+      const ov = overrides[parsed.id] || overrides[win] || overrides[chatId] || {}
+      const ovChance = typeof ov.interjectChance === 'number' ? ov.interjectChance : undefined
+      // 与 src/chat/on-message-gate.js 对齐：单群 0 禁言、单群 1 强制开启，其余遵循 relations.interjectScale > 0
+      const autonomousOn = ovChance === 0 ? false : ovChance === 1 ? true : interjectScale > 0
+      if (!autonomousOn) continue
+      const gInfo = mind.relations.groupOf(win)
+      const stats = windowStats(win)
+      const familiar = Boolean(gInfo.at > 0 || (Array.isArray(gInfo.style) && gInfo.style.length > 0) || gInfo.note || stats.total >= 3)
+      if (!familiar) continue
+      if (stats.lastAt > 0 && at - stats.lastAt < SOCIAL_IDLE_MS) continue
+      const hasNegative = activeEmos.some((e) => e.window === win && (e.def?.v ?? 0) < -0.1 && e.intensity > 0.15)
+      if (hasNegative) continue
+      const score = 0.48 + (stats.total >= 10 ? 0.08 : 0) + (gInfo.style?.length ? 0.05 : 0) + (chatId === excludeChatId ? -0.3 : 0)
+      candidates.push({
+        chatId,
+        kind: 'group',
+        userId: '',
+        groupId: parsed.id,
+        personId: '',
+        name: groupName?.(parsed.id, parsed.platform) || parsed.id,
+        closeness: 0.5,
+        score,
+      })
+    }
+
+    candidates.sort((a, b) => b.score - a.score || b.closeness - a.closeness)
+    return candidates[0] || null
+  }
+
+  return { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords, pickSocialTarget }
 }

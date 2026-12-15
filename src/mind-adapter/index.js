@@ -25,7 +25,7 @@ export { personIn, deliveryChat } from './identity.js'
 
 import { shortId } from '../mind/index.js'
 import { isSilence } from '../chat/reply.js'
-import { checkAllowed } from '../chat/access.js'
+import { checkAllowed, isOwner } from '../chat/access.js'
 import { isFoodTopic } from '../chat/reply-style.js'
 import { migrateLegacy, LEGACY_TAG } from './migrate.js'
 import { deliveryChat, personIn } from './identity.js'
@@ -90,6 +90,7 @@ export { windowOf, personOf }
  *   random?: () => number,
  *   onWakeReplay?: (list: Array<{ chatId: string, event?: unknown, owner: boolean, at: number }>) => Promise<unknown>,  // 醒来后把睡着时的消息重新交给聊天中枢
  *   reachOut?: (o: { chatId: string, userId: string, note: string }) => Promise<boolean | { tokens?: number, delivered?: boolean } | void>,   // 让她在某个私聊里主动说话（交给聊天中枢，由她自己组织语言）
+ *   reachSocial?: (o: { chatId: string, kind: 'private' | 'group', userId: string, groupId: string, nickname: string, note: string }) => Promise<boolean | { tokens?: number, delivered?: boolean } | void>, // 让她在熟人私聊或熟人群冷场时主动破冰分享
  *   deliverReminder?: (o: { chatId: string, text: string, isCurrent: () => boolean }) => Promise<boolean>, // 确认发出才返回 true
  *   heavyBusy?: () => boolean,   // 本机正在跑吃内存的活（比如翻唱）：本地小模型先让路
  *   foregroundBusy?: () => boolean,
@@ -180,8 +181,9 @@ export function createMindAdapter(opts) {
   const speakersOf = new Map() // chatId → 这一轮说话的人
   const socialPrefs = createSocialPreferences({
     mind, mem, isOwnerChat, shortId, speakersOf, windowOf, personIn, effects, debug,
+    now, getConfig: opts.getConfig, ownerOf, deliveryChat, privateChatOf, parseChat, checkAllowed, isOwner, groupName: opts.groupName,
   })
-  const { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords } = socialPrefs
+  const { relationContext, dislikes, ignoreChance, groupInterest, reactWish, interjectCap, wakeWords, pickSocialTarget } = socialPrefs
   const contextAssembly = createContextAssembly({
     mind, mem, windowOf, keywords, dayKey, shortTime, personIn, shortId, speakersOf, isOwnerChat, debug,
     isFoodTopic: (/** @type {unknown} */ text) => isFoodTopic(String(text || '')), elsewhere, getTurnContext: () => turnContext, getInner: () => inner,
@@ -247,11 +249,11 @@ export function createMindAdapter(opts) {
 
   // ---------- 想给管理员看的东西 / 主动联系 ----------
   const outreach = createOutreach({
-    mind, opts, ownerOf, ownerChat, parseChat, now, debug, isClosed: () => closed,
+    mind, opts, ownerOf, ownerChat, parseChat, now, debug, isClosed: () => closed, pickSocialTarget,
   })
-  const { pendingShares, canReachOwner, reachOwner, checkOutreach } = outreach
+  const { pendingShares, canReachOwner, reachOwner, checkOutreach, canReachSocial, reachSocial } = outreach
   outreachRef = outreach
-  registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent: (ev) => handleBodyEvent(ev) })
+  registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, canReachSocial, reachSocial, handleBodyEvent: (ev) => handleBodyEvent(ev) })
 
   // ---------- 申请权限 ----------
   const permission = createPermission({
@@ -260,7 +262,7 @@ export function createMindAdapter(opts) {
   })
   const { free, granted, requestPermission, checkApproval, decide, revoke } = permission
   moduleApiFactory = createMindModuleApi({
-    mind, mem, outreach, opts, now, debug, ownerOf, ownerChat, parseChat, windowOf, personOf,
+    mind, mem, outreach, local, opts, now, debug, ownerOf, ownerChat, parseChat, windowOf, personOf,
     refOfChat, notRemembered, canThink: () => canThink(), actionBudget: (tokens) => actionBudget(tokens),
     runAction: (id, scheduled) => runAction(id, /** @type {Parameters<typeof runAction>[1]} */ (scheduled)),
     granted: (key) => granted(key), canReachOwner,
@@ -344,7 +346,7 @@ export function createMindAdapter(opts) {
   })
   const { start, close } = lifecycle
 
-  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, start, close,
+  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, start, close,
     /** @param {Parameters<typeof mind.selfPrompt>[0]} [options] */
     selfPrompt: (options) => mind.selfPrompt(options),
     /** @param {string} chatId */

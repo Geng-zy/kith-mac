@@ -52,6 +52,16 @@ export function createMind(d) {
         const res = await hub.pushToSession({ chatId, kind: 'private', userId: String(userId), nickname: d.ownerCall() }, [{ type: 'text', text: note }], '', { internal: true, confirmDelivery: true })
         return /** @type {boolean | { tokens?: number, delivered?: boolean } | undefined} */ (res)
       },
+      // 熟人私聊或熟人群冷场轻量分享（仅在 motivation.proactiveSocial === true 时启用）
+      reachSocial: async (/** @type {{ chatId: string, kind: 'private' | 'group', userId?: unknown, groupId?: unknown, nickname?: string, note: string }} */ { chatId, kind, userId, groupId, nickname, note }) => {
+        const hub = d.getHub()
+        if (!hub) return false
+        const chat = kind === 'group'
+          ? { chatId, kind: 'group', groupId: String(groupId || ''), nickname: String(nickname || '') }
+          : { chatId, kind: 'private', userId: String(userId || ''), nickname: String(nickname || '') }
+        const res = await hub.pushToSession(chat, [{ type: 'text', text: note }], '', { internal: true, confirmDelivery: true })
+        return /** @type {boolean | { tokens?: number, delivered?: boolean } | undefined} */ (res)
+      },
       deliverReminder: async (/** @type {{ chatId: string, text: string, isCurrent: () => boolean }} */ { chatId, text, isCurrent }) => {
         const result = await d.backgroundText(chatId, text, '提醒', { isCurrent, allowQueue: false, throwOnError: true })
         return Boolean(result && !result.queued)

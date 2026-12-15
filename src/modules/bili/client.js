@@ -141,7 +141,9 @@ export function formatDurationSec(sec) {
  *   now?: () => number,
  * }} deps
  */
-export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPublicUrl = assertPublicUrl, now = () => Date.now() }) {
+export function createBiliClient({ auth, fetchImpl, checkPublicUrl = assertPublicUrl, now = () => Date.now() }) {
+  /** @type {typeof globalThis.fetch} */
+  const doFetch = (...args) => (fetchImpl || globalThis.fetch)(...args)
   let cachedWbi = { key: '', at: 0 }
 
   /** @param {string} url @param {Record<string, string>} [extraHeaders] */
@@ -150,7 +152,7 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     await checkPublicUrl(safeUrl)
     await auth.ensureBuvid()
     const cookie = auth.cookieHeader()
-    const res = await fetchImpl(safeUrl, {
+    const res = await doFetch(safeUrl, {
       method: 'GET',
       headers: {
         'user-agent': DEFAULT_UA,
@@ -196,7 +198,7 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     let cur = assertAllowedBiliUrl(shortUrl)
     for (let i = 0; i < 3; i++) {
       await checkPublicUrl(cur)
-      const res = await fetchImpl(cur, {
+      const res = await doFetch(cur, {
         method: 'GET',
         headers: { 'user-agent': DEFAULT_UA },
         signal: AbortSignal.timeout(10_000),
@@ -280,7 +282,7 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
       if (!firstUrl) return ''
       const safeSubUrl = assertAllowedBiliUrl(firstUrl)
       await checkPublicUrl(safeSubUrl)
-      const r = await fetchImpl(safeSubUrl, { method: 'GET', signal: AbortSignal.timeout(10_000), redirect: 'error' })
+      const r = await doFetch(safeSubUrl, { method: 'GET', signal: AbortSignal.timeout(10_000), redirect: 'error' })
       if (!r.ok) {
         await r.body?.cancel().catch(() => {})
         return ''
@@ -299,7 +301,7 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     try {
       const url = assertAllowedBiliUrl(`https://api.bilibili.com/x/v1/dm/list.so?oid=${encodeURIComponent(cid)}`)
       await checkPublicUrl(url)
-      const res = await fetchImpl(url, {
+      const res = await doFetch(url, {
         method: 'GET',
         headers: { 'user-agent': DEFAULT_UA },
         signal: AbortSignal.timeout(12_000),
@@ -389,11 +391,30 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     return { items, offset: String(data?.offset || '') }
   }
 
+  /** 免登录获取 B 站热门视频列表（严格复用 SSRF 防护与域名白名单）。 @param {{ ps?: number }} [args] */
+  async function getPopularVideos({ ps = 10 } = {}) {
+    const count = Math.max(1, Math.min(20, Math.floor(Number(ps) || 10)))
+    const data = /** @type {{ list?: Array<Record<string, unknown>> }} */ (
+      await requestBiliJson(`https://api.bilibili.com/x/web-interface/popular?pn=1&ps=${count}`)
+    )
+    return (Array.isArray(data?.list) ? data.list : []).map((item) => {
+      const owner = item.owner && typeof item.owner === 'object' ? /** @type {Record<string, unknown>} */ (item.owner) : {}
+      const bvid = String(item.bvid || '').trim()
+      return {
+        bvid,
+        title: String(item.title || '').replace(/<[^>]+>/g, '').trim(),
+        author: String(owner.name || item.author || '').trim(),
+        desc: String(item.desc || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+        url: bvid ? canonicalVideoUrl(bvid) : '',
+      }
+    }).filter((it) => it.bvid)
+  }
+
   /** @param {string} coverUrl */
   async function downloadCover(coverUrl) {
     const safeUrl = assertAllowedBiliUrl(coverUrl)
     await checkPublicUrl(safeUrl)
-    const res = await fetchImpl(safeUrl, {
+    const res = await doFetch(safeUrl, {
       method: 'GET',
       headers: { 'user-agent': DEFAULT_UA, referer: 'https://www.bilibili.com/' },
       signal: AbortSignal.timeout(15_000),
@@ -422,6 +443,7 @@ export function createBiliClient({ auth, fetchImpl = globalThis.fetch, checkPubl
     getDanmakuSample,
     getHotComments,
     searchVideos,
+    getPopularVideos,
     getDynamicFeed,
     downloadCover,
   }

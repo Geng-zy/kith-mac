@@ -1,6 +1,7 @@
-// 给心智核心注册她自己能做的事：找管理员、自己吃点东西。
+// 给心智核心注册她自己能做的事：找管理员、熟人轻量破冰分享、自己吃点东西。
 import { wantsMeal, wantsOwnerChat } from '../mind/index.js'
 import { minuteOfDay } from '../core/clock.js'
+import { formatJournalShareReason } from './outreach.js'
 
 /** @param {unknown} x @param {number} n */
 const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
@@ -12,10 +13,12 @@ const clip = (x, n) => [...String(x || '').toWellFormed()].slice(0, n).join('')
  *   canReachOwner: () => true | string,
  *   actionBudget: () => true | string,
  *   reachOwner: (reason?: string) => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean }>,
+ *   canReachSocial?: () => true | string,
+ *   reachSocial?: () => Promise<{ ok: boolean, summary?: string, outcome?: number, deferred?: boolean }>,
  *   handleBodyEvent: (ev: { kind: string, at: number, [k: string]: unknown }) => Promise<unknown>,
  * }} deps
  */
-export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, handleBodyEvent }) {
+export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOwner, canReachSocial, reachSocial, handleBodyEvent }) {
   function fallbackMissReason() {
     const { mood } = mind.feeling()
     const tz = mind.identity().timezone
@@ -52,18 +55,11 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
       if (specificWant) return reachOwner(specificWant)
 
       const at = now()
-      // 2) 最新一条未分享的梦境 / 生活日志 / 有趣念头（24 小时新鲜度窗口，发送成功后标记已分享）
+      // 2) 最新一条未分享的梦境 / B 站 / 自主创作 / 生活日志 / 有趣念头（24 小时新鲜度窗口，发送成功后标记已分享）
       const journalEntry = mind.journal?.unshared({ since: at - 24 * 3600_000, limit: 1 })?.[0] || null
       if (journalEntry) {
-        const snippet = clip(String(journalEntry.text || '').replace(/\s+/g, ' ').trim(), 140)
-        if (snippet) {
-          const reason = journalEntry.kind === 'dream'
-            ? `想起刚做过的一个梦，想跟管理员聊聊：${snippet}`
-            : journalEntry.kind === 'thought'
-              ? `刚才自己待着突然想到一件事，想找管理员说说：${snippet}`
-              : journalEntry.kind === 'meal'
-                ? `刚吃过饭，想顺口跟管理员聊一句：${snippet}`
-                : `最近有点新鲜事想分享给管理员：${snippet}`
+        const reason = formatJournalShareReason(journalEntry, 'owner')
+        if (reason) {
           const res = await reachOwner(reason)
           if (res?.ok) mind.journal.markShared(journalEntry.id)
           return res
@@ -86,6 +82,27 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
 
       // 4) 均无具体由头时，结合当前心情与时段生成自然想念文案
       return reachOwner(fallbackMissReason())
+    },
+  })
+  mind.motivation.offer({
+    id: 'social_share',
+    label: '和熟人分享点日常近况',
+    needs: { companion: 0.45, fun: 0.4, recognition: 0.25 },
+    effort: 0.15,
+    delayHours: 0.3,
+    cooldownMinutes: 360,
+    payoff: 0.55,
+    record: true,
+    available: () => {
+      if (mind.setting('motivation.proactiveSocial') !== true) return '熟人主动破冰未开启'
+      if (typeof canReachSocial !== 'function') return '没有可用的社交分享入口'
+      const status = canReachSocial()
+      return status === true ? actionBudget() : status
+    },
+    run: async () => {
+      if (mind.setting('motivation.proactiveSocial') !== true) return { ok: false, summary: '熟人主动破冰未开启' }
+      if (typeof reachSocial !== 'function') return { ok: false, summary: '没有可用的社交分享入口' }
+      return reachSocial()
     },
   })
   mind.motivation.offer({

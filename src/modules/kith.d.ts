@@ -269,7 +269,7 @@ export interface MindApi {
   /** 她经历了一件事。来自聊天的经历应提供 chatId。about 是带渠道的账号，也可给当前会话的裸账号。返回经历 id。 */
   experience(e: {
     text: string; kind?: 'event' | 'seen' | 'own-post'; about?: string; importance?: number; tags?: string[]; chatId?: ChatId
-    meta?: { title?: string; author?: string; url?: string; platform?: string; id?: string | number }
+    meta?: { title?: string; author?: string; url?: string; platform?: string; id?: string | number; bvid?: string; file?: string; [key: string]: unknown }
     /** 限制经历的可见范围，例如仅好友或自己可见的动态。 */
     secret?: boolean
     /** 可对外发布的独立摘要。只用于无聊天来源且可公开的经历。 */
@@ -298,6 +298,19 @@ export interface MindApi {
   }): () => void
   /** 管理员有没有批准她这项权限。 */
   granted(key: string): boolean
+  /** 她刷到或做了想给管理员看的东西（不绕过退避与日上限）。 */
+  share?(e: { text?: string; url?: string; hint?: string; importance?: number; journalId?: string }): Promise<{ ok: boolean; summary?: string }>
+  /** 内置模块可用的最小生活日志接口（写入/查询 inner_journal）。 */
+  journal?: {
+    add(entry: { kind: string; text: string; visibility?: 'shareable' | 'private'; sourceRef?: string | null; meta?: Record<string, unknown> | null }): { id: string } | null
+    recent(opts?: { kind?: string; limit?: number; since?: number; days?: number }): Array<{ id: string; at: number; kind: string; text: string; visibility: string; sharedAt: number | null; sourceRef: string | null; meta: Record<string, unknown> | null }>
+  }
+  /** 自主活动是否被当前开关/状态/每日上限拦住（空串代表可以）。 */
+  autonomousBlocked?(kind: 'bili' | 'art' | 'song'): string
+  /** 从自我档案提炼的安全公开兴趣词（绝不含私密关系或称呼）。 */
+  interests?(): string[]
+  /** 仅在本地 MLX 小模型运行且非高负载时调用的轻量筛选/感想接口（零远程 API 费用）；不可用时返回 null。 */
+  localPick?(system: string, text: string): Promise<string | null>
   /** 自主创作是否被当前配置/预算拦住（空串代表可以）。 */
   creativeBlocked?(kind: 'art' | 'song', continuing?: boolean): string
   /** 自主创作目标会话。 */
