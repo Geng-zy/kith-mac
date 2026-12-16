@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { dataDir, readJsonStrict, tightenFileMode, writeJson } from './store.js'
 import { deepMerge, isObj, normalize } from './config-normalize.js'
+import { LOCAL_PRESET_IMPLICIT } from './local-image-schema.js'
 
 // 对外契约不变：这两样一直是从 config.js 导出的，测试与面板都在用
 export { DEFAULTS } from './config-defaults.js'
@@ -111,13 +112,31 @@ export function reconcilePlatformAliases(next, previous = {}) {
 
 /** @param {DynRec} cfg @param {DynRec} [previous] */
 export function saveConfig(cfg, previous = loadConfig()) {
-  const c = normalize(reconcilePlatformAliases(cfg, previous))
+  const input = isObj(cfg) ? { ...cfg } : cfg
+  const rawIg = isObj(input?.imageGen) ? input.imageGen : null
+  const prevIg = isObj(previous?.imageGen) ? previous.imageGen : null
+  // 若旧配置从未显式指定 localModelPreset，且本次保存未显式改动它，保持隐式状态以免破坏老用户 Qwen 2.1 平滑兼容
+  if (rawIg && Boolean(/** @type {Record<symbol, unknown>} */ (rawIg)[LOCAL_PRESET_IMPLICIT])) {
+    const cleanIg = { ...rawIg }
+    delete cleanIg.localModelPreset
+    input.imageGen = cleanIg
+  } else if (prevIg && Boolean(/** @type {Record<symbol, unknown>} */ (prevIg)[LOCAL_PRESET_IMPLICIT]) && (!rawIg || !Object.hasOwn(rawIg, 'localModelPreset'))) {
+    if (rawIg) {
+      const cleanIg = { ...rawIg }
+      delete cleanIg.localModelPreset
+      input.imageGen = cleanIg
+    }
+  }
+  const c = normalize(reconcilePlatformAliases(input, previous))
   // Only the previous authoritative configuration can carry an authorization forward.
   if (c.ownerQQ) {
     const revision = c.ownerQQ === previous.ownerQQ ? ownerAuthorizationRevision(previous) : ''
     c.ownerAuthorization = { owner: c.ownerQQ, revision: revision || randomUUID() }
   } else delete c.ownerAuthorization
-  writeJson(FILE(), c, { durable: true, mode: 0o600 })
+  const toDisk = isObj(c.imageGen) && Boolean(/** @type {Record<symbol, unknown>} */ (c.imageGen)[LOCAL_PRESET_IMPLICIT])
+    ? { ...c, imageGen: Object.fromEntries(Object.entries(c.imageGen).filter(([k]) => k !== 'localModelPreset')) }
+    : c
+  writeJson(FILE(), toDisk, { durable: true, mode: 0o600 })
   return c
 }
 
@@ -175,6 +194,10 @@ export function mergeFromPanel(current, incoming) {
   const incIg = isObj(inc.imageGen) ? inc.imageGen : null
   const curIg = isObj(current.imageGen) ? current.imageGen : null
   const nextIg = isObj(next.imageGen) ? next.imageGen : (next.imageGen = {})
+  // 面板保存其他设置且未显式提交 localModelPreset 时，延续隐式标记，避免老用户 Qwen 2.1 兼容意外失效
+  if (curIg && Boolean(/** @type {Record<symbol, unknown>} */ (curIg)[LOCAL_PRESET_IMPLICIT]) && (!incIg || incIg.localModelPreset === undefined)) {
+    delete nextIg.localModelPreset
+  }
   if (Array.isArray(incIg?.fallbacks)) {
     const saved = new Map((Array.isArray(curIg?.fallbacks) ? curIg.fallbacks : []).filter(isObj).map((item) => [item.id, item]))
     nextIg.fallbacks = incIg.fallbacks.filter(isObj).map((item) => {

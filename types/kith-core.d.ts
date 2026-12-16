@@ -60,6 +60,54 @@ export interface ChatModelRule {
   model: string
 }
 
+export type LocalImagePresetId = 'z-image-turbo-4bit' | 'flux2-klein-4bit' | 'qwen-image-2.1-4bit' | 'custom'
+export type LocalImageDownloadSource = 'auto' | 'hf-mirror' | 'modelscope' | 'huggingface'
+export type LocalImageCustomSource = 'huggingface' | 'modelscope' | 'local'
+export type LocalImageBaseModel = 'z-image-turbo' | 'z-image' | 'flux2-klein' | 'flux1-schnell' | 'flux1-dev' | 'qwen-image' | 'qwen-image-2.1'
+
+export interface LocalImagePresetInfo {
+  id: Exclude<LocalImagePresetId, 'custom'>
+  label: string
+  memoryHint: string
+  sizeGiB: number
+  defaultSteps: number
+  supportsEdit: boolean
+  baseModel: LocalImageBaseModel
+  hfRepo: string
+  revision: string
+  modelscopeRepo: string
+  licenseUrl: string
+  installed: boolean
+}
+
+export interface LocalImageStatus {
+  supported: boolean
+  ready: boolean
+  running: boolean
+  step: string
+  message: string
+  ok: boolean | null
+  model: string
+  python: string
+  reusedModel: boolean
+  reusedPython: boolean
+  modelBytes: number
+  remainingBytes: number
+  memoryGiB: number
+  pending: number
+  presets: LocalImagePresetInfo[]
+  activePreset: LocalImagePresetId
+  activeModelLabel: string
+  activeBaseModel: LocalImageBaseModel
+  supportsEdit: boolean
+  recommendedSteps: number
+  downloadSource: LocalImageDownloadSource
+  legacyFallback: boolean
+  baseModels: Array<{ id: LocalImageBaseModel; label: string; defaultSteps: number; supportsEdit: boolean }>
+  loraCount: number
+  loraValid: boolean
+}
+
 export interface ConfigObject extends UnknownRecord {
   enabled: boolean
   dryRun: boolean
@@ -94,7 +142,17 @@ export interface ConfigObject extends UnknownRecord {
   diary: UnknownRecord
   qzoneSocial: UnknownRecord
   local: UnknownRecord
-  imageGen: UnknownRecord
+  imageGen: {
+    localSteps?: number
+    localModelPreset?: LocalImagePresetId
+    downloadSource?: LocalImageDownloadSource
+    customSource?: LocalImageCustomSource
+    customModel?: string
+    customBaseModel?: LocalImageBaseModel
+    loraPaths?: string[]
+    loraScale?: number
+    [k: string]: unknown
+  }
   song: UnknownRecord
   mind: UnknownRecord
   memory: UnknownRecord

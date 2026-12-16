@@ -149,6 +149,10 @@ function withPreset(c) {
  * @typedef {{
  *   enabled?: boolean, provider?: string, baseUrl?: string, model?: string, apiKey?: string,
  *   size?: string, shape?: string, stylePrompt?: string, img2img?: boolean, localSteps?: number,
+ *   localModelPreset?: 'z-image-turbo-4bit' | 'flux2-klein-4bit' | 'qwen-image-2.1-4bit' | 'custom',
+ *   downloadSource?: 'auto' | 'hf-mirror' | 'modelscope' | 'huggingface',
+ *   customSource?: 'huggingface' | 'modelscope' | 'local',
+ *   customModel?: string, customBaseModel?: string, loraPaths?: string[], loraScale?: number,
  *   fallbackEnabled?: boolean,
  *   fallbacks?: Array<{ provider?: string, model?: string, baseUrl?: string, [k: string]: unknown }>,
  *   codex?: { model?: string, quality?: string, background?: string },
@@ -202,7 +206,8 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
     if (c.provider === 'local') {
       if (!c.enabled) throw new Error('生图还没开启')
       if (!localImage) throw new Error('内置本地生图不可用')
-      return localImage.generate(full, { size: c.size, image, redraw, steps: c.localSteps, signal })
+      const steps = Number(c.localSteps) > 0 ? Number(c.localSteps) : undefined
+      return localImage.generate(full, { size: c.size, image, redraw, steps, signal })
     }
     // 本地接口接管：用用户自己电脑上的画图服务
     if (local?.active('image')) {

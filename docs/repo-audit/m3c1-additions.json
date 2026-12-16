@@ -1,0 +1,30 @@
+[
+  {
+    "path": "src/core/local-image-schema.js",
+    "area": "core",
+    "owner": "core-config",
+    "verdict": "keep",
+    "evidence": "101 行，零外部依赖（符合 core-only-core 分层）；提供本地生图预设/下载源/自定义架构白名单、隐式预设 Symbol 标记、HF/魔搭仓库 ID（禁止前导连字符与路径段）及本地路径/LoRA .safetensors 纯校验函数，供 src/core/config-normalize-media.js、src/core/config.js 与 src/features/local-image-presets.js 共用。"
+  },
+  {
+    "path": "src/features/local-image-presets.js",
+    "area": "features",
+    "owner": "features-imagegen",
+    "verdict": "keep",
+    "evidence": "601 行，仅依赖 node:fs（lstatSync 拦截符号链接）与 src/core/local-image-schema.js（符合 features-service 分层）；定义 16GB 友好内置 MFLUX 4-bit 预设表（z-image-turbo-4bit / flux2-klein-4bit / qwen-image-2.1-4bit）与 mflux==0.22.0 架构族映射、老用户 Qwen 2.1 平滑兼容解析、4 种下载源计划、truststore 前导注入、CLI 参数构建与 SSL 报错中文建议；供 src/features/local-image.js 调用，由 test/unit/local-image-presets.test.js 覆盖验证。"
+  },
+  {
+    "path": "test/unit/local-image-presets.test.js",
+    "area": "test",
+    "owner": "test-features",
+    "verdict": "keep",
+    "evidence": "279 行，依赖 src/core/config.js 与 src/features/local-image-presets.js；6 个单测验证 3 个内置预设元数据、imageGen 新增配置规范化与默认值/白名单/夹紧、HF/魔搭仓库 ID（含前导连字符拦截）与路径穿越/控制字符/符号链接/LoRA 后缀及存在性校验、老用户 Qwen 2.1 平滑兼容（含保存无关配置后保持兼容）、4 种 downloadSource 环境变量与缺魔搭仓库回退 hf-mirror，以及多架构 mflux CLI 参数/LoRA/改画降级/SSL 报错提示。"
+  },
+  {
+    "path": "test/unit/local-image-engine.test.js",
+    "area": "test",
+    "owner": "test-features",
+    "verdict": "keep",
+    "evidence": "385 行，依赖 src/features/local-image.js、src/features/imagegen.js、src/features/local-image-presets.js 与 src/core/config.js；6 个单测覆盖 truststore 依赖与 4 种 downloadSource 下载路径（含魔搭按需安装与缓存复用）、SSL UNEXPECTED_EOF_WHILE_READING 报错排查提示、老用户 Qwen 2.1 自动就绪、截断权重不误判就绪、Z-Image-Turbo 参考图改画降级与 LoRA 透传/缺失拦截、自定义本地目录/魔搭模型按 slug 下载推理，以及 Qwen 2.1 参考图改画入口与 createImageGen 自动步数联动。"
+  }
+]

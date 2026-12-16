@@ -28,11 +28,11 @@ export default {
   version: '1.0.0',
   description: '画一张图发到聊天里（qq_draw_image）',
   tab: 'imagegen',
-  files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js'],
+  files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js', 'features/local-image-presets.js'],
   /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
     const { hub, local } = api.core
-    const localImage = createLocalImage({ log: api.log, mirror: () => String(api.config().song?.pypiMirror || 'auto') })
+    const localImage = createLocalImage({ log: api.log, getConfig: api.config, mirror: () => String(api.config().song?.pypiMirror || 'auto') })
     const gen = createImageGen({ getConfig: api.config, log: api.log, local, localImage })
     const auth = gen.codexAuth
     const lifetime = new AbortController()
@@ -81,7 +81,8 @@ export default {
     }, panelOnly)
     api.route('/image/local/test', localAction(async () => {
       try {
-        const buf = await localImage.generate('一条蓝色小鱼在水草间游动，柔和光线，水彩插画', { size: '512x512', steps: 8 })
+        const rec = localImage.status().recommendedSteps || 8
+        const buf = await localImage.generate('一条蓝色小鱼在水草间游动，柔和光线，水彩插画', { size: '512x512', steps: Math.min(8, rec) })
         return { ok: true, image: buf.toString('base64'), message: '本地试画成功。' }
       } catch (error) { return { ok: false, message: errMsg(error) } }
     }), panelOnly)

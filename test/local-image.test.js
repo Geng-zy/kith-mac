@@ -14,6 +14,8 @@ test('本地部署只补缺失环境和权重，重复提交不并发，下载�
   const call = []
   const write = (path) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, '') }
   const backend = createLocalImage({ root, legacy: join(work, 'legacy'), supported: true, mirror: () => 'off', uv: async () => 'test-uv',
+    getConfig: () => ({ imageGen: { localModelPreset: 'qwen-image-2.1-4bit' } }),
+    cnCheck: async () => false,
     runImpl: async (cmd, args) => {
       call.push({ cmd, args })
       if (args[0] === 'venv') write(python)
@@ -41,8 +43,9 @@ test('本地部署只补缺失环境和权重，重复提交不并发，下载�
 })
 
 test('本地生图配置允许选内置后端并校验步数', () => {
-  assert.equal(normalize({}).imageGen.localSteps, 20)
+  assert.equal(normalize({}).imageGen.localSteps, 0)
   const config = normalize({ imageGen: { provider: 'local', localSteps: 1000 } })
   assert.equal(config.imageGen.provider, 'local')
   assert.equal(config.imageGen.localSteps, 50)
+  assert.equal(normalize({ imageGen: { provider: 'local', localSteps: 2 } }).imageGen.localSteps, 4)
 })

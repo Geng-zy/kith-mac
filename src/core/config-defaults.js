@@ -81,7 +81,14 @@ export const DEFAULTS = {
   imageGen: {
     enabled: false,
     provider: 'openai', // openai / seedream / xai / gemini / custom / codex / local
-    localSteps: 20,
+    localSteps: 0, // 0 = 自动跟随当前本地模型预设的默认步数；4~50 = 自定义步数
+    localModelPreset: 'z-image-turbo-4bit', // z-image-turbo-4bit | flux2-klein-4bit | qwen-image-2.1-4bit | custom
+    downloadSource: 'auto', // auto | hf-mirror | modelscope | huggingface
+    customSource: 'huggingface', // huggingface | modelscope | local
+    customModel: '',
+    customBaseModel: 'z-image-turbo', // z-image-turbo | z-image | flux2-klein | flux1-schnell | flux1-dev | qwen-image | qwen-image-2.1
+    loraPaths: [],
+    loraScale: 1.0,
     baseUrl: '',
     apiKey: '',
     model: '',

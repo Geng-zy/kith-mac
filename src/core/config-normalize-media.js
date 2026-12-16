@@ -2,6 +2,17 @@
 // 配置归一化子模块（语音/TTS/ASR、表情、日记、空间互动、本地模型、生图与翻唱）。
 
 import { DIARY_AUDIENCES } from './qzone-audience.js'
+import {
+  CUSTOM_BASE_MODELS,
+  CUSTOM_MODEL_SOURCES,
+  DEFAULT_LOCAL_PRESET,
+  DOWNLOAD_SOURCES,
+  LOCAL_MODEL_PRESET_IDS,
+  LOCAL_PRESET_IMPLICIT,
+  isValidRepoId,
+  sanitizeLocalPath,
+  sanitizeLoraPaths,
+} from './local-image-schema.js'
 
 /**
  * @typedef {{
@@ -138,9 +149,10 @@ function normalizeVoiceConfig(v, { BIG, isObj, num, defaults }) {
 /**
  * 归一化生图及回退引擎列表设置。
  * @param {Record<string, unknown>} ig
+ * @param {Record<string, unknown> | null} rawIg
  * @param {MediaPrimitives} p
  */
-function normalizeImageGenConfig(ig, { isObj, bool, defaults }) {
+function normalizeImageGenConfig(ig, rawIg, { isObj, num, bool, defaults }) {
   ig.fallbackEnabled = bool(ig.fallbackEnabled, false)
   const fallbackIds = new Set()
   ig.fallbacks = (Array.isArray(ig.fallbacks) ? ig.fallbacks : []).flatMap((item) => {
@@ -167,7 +179,30 @@ function normalizeImageGenConfig(ig, { isObj, bool, defaults }) {
   ig.galleryShown = Math.min(50, Math.max(1, Math.round(Number(ig.galleryShown) || 20)))
   ig.shape = ['her', 'square', 'portrait', 'landscape', 'wide'].includes(String(ig.shape)) ? ig.shape : 'her'
   ig.provider = IMAGE_PROVIDERS.includes(String(ig.provider)) ? ig.provider : 'openai'
-  ig.localSteps = Math.max(4, Math.min(50, Math.round(Number(ig.localSteps) || 20)))
+  const rawSteps = ig.localSteps
+  if (rawSteps === 0 || rawSteps === '' || rawSteps === null || rawSteps === undefined || rawSteps === 'auto') {
+    ig.localSteps = 0
+  } else {
+    const parsedSteps = Number(rawSteps)
+    ig.localSteps = Number.isFinite(parsedSteps) && parsedSteps > 0
+      ? Math.max(4, Math.min(50, Math.round(parsedSteps)))
+      : 0
+  }
+  const rawPreset = typeof rawIg?.localModelPreset === 'string' ? rawIg.localModelPreset.trim() : ''
+  ig.localModelPreset = LOCAL_MODEL_PRESET_IDS.includes(/** @type {typeof LOCAL_MODEL_PRESET_IDS[number]} */ (String(ig.localModelPreset)))
+    ? String(ig.localModelPreset)
+    : DEFAULT_LOCAL_PRESET
+  if (!rawPreset) {
+    Object.defineProperty(ig, LOCAL_PRESET_IMPLICIT, { value: true, enumerable: false, configurable: true })
+  }
+  ig.downloadSource = DOWNLOAD_SOURCES.includes(/** @type {typeof DOWNLOAD_SOURCES[number]} */ (String(ig.downloadSource))) ? String(ig.downloadSource) : 'auto'
+  ig.customSource = CUSTOM_MODEL_SOURCES.includes(/** @type {typeof CUSTOM_MODEL_SOURCES[number]} */ (String(ig.customSource))) ? String(ig.customSource) : 'huggingface'
+  ig.customBaseModel = CUSTOM_BASE_MODELS.includes(/** @type {typeof CUSTOM_BASE_MODELS[number]} */ (String(ig.customBaseModel))) ? String(ig.customBaseModel) : 'z-image-turbo'
+  ig.customModel = ig.customSource === 'local'
+    ? sanitizeLocalPath(ig.customModel)
+    : (isValidRepoId(ig.customModel) ? String(ig.customModel).trim() : '')
+  ig.loraPaths = sanitizeLoraPaths(ig.loraPaths)
+  ig.loraScale = num(ig.loraScale, 1, 0, 2)
 
   if (!isObj(ig.codex)) ig.codex = { ...defaults.imageGen.codex }
   const igx = /** @type {Record<string, unknown>} */ (ig.codex)
@@ -263,7 +298,7 @@ export function normalizeMediaConfig(c, raw, p) {
   local.ffmpegPath = String(rawLocal?.ffmpegPath ?? '').trim()
   local.hashes = Object.fromEntries(Object.entries(isObj(local.hashes) ? local.hashes : {}).filter(([k, val]) => ['tts', 'image', 'song', 'asr', 'video'].includes(k) && typeof val === 'string' && /^[a-f0-9]{64}$/.test(val)))
 
-  normalizeImageGenConfig(/** @type {Record<string, unknown>} */ (c.imageGen), p)
+  normalizeImageGenConfig(/** @type {Record<string, unknown>} */ (c.imageGen), isObj(raw?.imageGen) ? raw.imageGen : null, p)
 
   if (!isObj(c.video)) c.video = { provider: 'local', confirmBeforeGenerate: true, expandPrompt: false, selfCheck: true, minimax: structuredClone(defaults.video.minimax), custom: structuredClone(defaults.video.custom) }
   const vd = /** @type {Record<string, unknown>} */ (c.video)
