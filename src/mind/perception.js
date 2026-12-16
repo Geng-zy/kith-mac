@@ -109,5 +109,14 @@ export function createPerception({ store, now, canon, notePerson, isOwner, isOwn
     return Number(r.changes || 0)
   }
 
-  return { perceive, noteAddressed, lastOwnerMessageAt, said, history, audienceOf, prune }
+  /** @param {string} window @param {string | undefined} msgId */
+  function idFor(window, msgId) {
+    if (!window || !msgId) return null
+    const row = store.prep("SELECT id FROM perception WHERE window = ? AND msg_id = ? AND dir = 'in' ORDER BY id DESC LIMIT 1")
+      .get(String(window), String(msgId))
+    const n = Number(row?.id)
+    return Number.isInteger(n) && n > 0 ? n : null
+  }
+
+  return { perceive, noteAddressed, idFor, lastOwnerMessageAt, said, history, audienceOf, prune }
 }

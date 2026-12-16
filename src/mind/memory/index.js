@@ -48,6 +48,7 @@ const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0))
  *   isOwnerWindow?: (w: unknown) => boolean,
  *   canon?: (id: unknown) => string,
  *   threads?: ReturnType<typeof import('../store-v5.js').createV5Stores>['threads'],
+ *   visual?: ReturnType<typeof import('../store-v5.js').createV5Stores>['visual'],
  *   isPrivateHistoryWindow: (w: unknown) => boolean,
  *   care?: (about: unknown) => number,
  *   firstMet?: () => Array<{ id: string, firstSeen?: number, owner?: boolean }>,

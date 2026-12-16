@@ -5,6 +5,7 @@ import { parseChat } from '../channels/index.js'
 import { segmentBytes } from '../core/net.js'
 import { redact } from '../core/redact.js'
 import { askModel, defaultModel, modelVision, visionModelOf } from '../core/llm.js'
+import { DEFAULT_MAX_VIDEO_BYTES, DEFAULT_VIDEO_TIMEOUT_MS, extractVideoKeyframesFromUrl } from '../core/video-frames.js'
 import { toMono16k } from '../voice/wav.js'
 import { asrConfigured, transcribeAudio } from '../voice/asr.js'
 import { createQuoteResolver } from './quote.js'
@@ -132,6 +133,59 @@ export function createHubMedia({
     log,
   })
 
+  /**
+   * 对入站短视频做安全下载与 FFmpeg 2–3 关键帧抽帧（单条消息最多处理 1 个视频，失败优雅降级为空数组）。
+   * @param {import('../../types/kith-chat.d.ts').InboundMessage} msg
+   * @returns {Promise<{ frames: Array<{ data: string, mediaType: string, timestampSec?: number }>, reason?: string }>}
+   */
+  async function videoFramesOf(msg) {
+    const first = Array.isArray(msg?.videos) ? msg.videos[0] : null
+    if (!first) return { frames: [] }
+    let url = String(first.url || '').trim()
+    if (!/^https?:\/\//i.test(url) && /^https?:\/\//i.test(String(first.file || '').trim())) {
+      url = String(first.file || '').trim()
+    }
+    if (!/^https?:\/\//i.test(url) && first.file) {
+      const ch = /** @type {{ call?: (a: string, p: Record<string, unknown>, o?: Record<string, unknown>) => Promise<Record<string, unknown>> } | null | undefined} */ (runtime.channelOf(msg.chatId))
+      if (typeof ch?.call === 'function') {
+        try {
+          const info = await ch.call('get_file', { file: String(first.file) }, { timeoutMs: 8000 })
+          const resolved = String(info?.url || '').trim()
+          if (/^https?:\/\//i.test(resolved)) url = resolved
+        } catch (err) {
+          log.debug('解析短视频下载链接失败（降级为 [视频]）：', err instanceof Error ? err.message : String(err))
+        }
+      }
+    }
+    if (!/^https?:\/\//i.test(url)) return { frames: [], reason: 'no-url' }
+    const cfg = getConfig()
+    const extracted = await extractVideoKeyframesFromUrl(url, {
+      configuredFfmpeg: String(cfg?.local?.ffmpegPath || ''),
+      maxBytes: DEFAULT_MAX_VIDEO_BYTES,
+      timeoutMs: DEFAULT_VIDEO_TIMEOUT_MS,
+      count: 3,
+      log,
+    })
+    if (!extracted.ok || !extracted.frames.length) return { frames: [], reason: extracted.reason }
+    /** @type {Array<{ data: string, mediaType: string, timestampSec?: number }>} */
+    const fitted = []
+    for (const f of extracted.frames.slice(0, 3)) {
+      try {
+        const buf = Buffer.from(f.data, 'base64')
+        const ready = await fitForModel(buf)
+        if (!ready?.length) continue
+        fitted.push({
+          data: ready.toString('base64'),
+          mediaType: f.mediaType,
+          ...(f.timestampSec !== undefined ? { timestampSec: f.timestampSec } : {}),
+        })
+      } catch (err) {
+        log.debug('短视频关键帧缩放失败：', err instanceof Error ? err.message : String(err))
+      }
+    }
+    return { frames: fitted, ...(fitted.length ? {} : { reason: 'fit-failed' }) }
+  }
+
   return {
     quotedInfo,
     senderLabel,
@@ -143,6 +197,7 @@ export function createHubMedia({
     animatedNote,
     fitForModel,
     imagesOf,
+    videoFramesOf,
     admit,
     typingIndicator,
     historySeeding,

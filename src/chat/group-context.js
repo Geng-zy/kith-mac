@@ -1,6 +1,6 @@
 /**
  * @typedef {import('../../types/kith-chat.d.ts').GroupContextEntry & { fed?: boolean, inputRejected?: boolean, quote?: { ok?: boolean, isBot?: boolean, uid?: unknown, who?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: number } | null }} CtxGroupRow
- * @typedef {{ type: string, data?: unknown, mediaType?: string, name?: string, text?: string, groupEntry?: CtxGroupRow | null, imageSource?: string }} PendingImageBlock
+ * @typedef {{ type: string, data?: unknown, mediaType?: string, name?: string, text?: string, groupEntry?: CtxGroupRow | null, imageSource?: string, videoTotal?: number }} PendingImageBlock
  * @param {{
  *   IMAGE_SOURCE_PREFIX: string,
  *   MAX_MESSAGE_IMAGES: number,
@@ -12,7 +12,9 @@
  *   groupKey: (chatId: string) => string,
  *   groupName: (groupId: unknown) => Promise<string>,
  *   groupRefs: Map<string, Record<string, { mid: string, uid?: string, direct?: boolean, mention?: boolean }>>,
- *   imagesOf: (msg: { chatId: string, stickers: unknown[], images: unknown[] }) => Promise<Array<{ data: string, mediaType: string, frames: number }>>,
+ *   imagesOf: (msg: { chatId: string, stickers: unknown[], images: unknown[] }) => Promise<Array<{ data: string, mediaType: string, frames: number, isSticker?: boolean, url?: string, bytes?: number }>>,
+ *   videoFramesOf?: (msg: { chatId: string, videos?: Array<{ url?: string, file?: string, name?: string }> }) => Promise<{ frames: Array<{ data: string, mediaType: string, timestampSec?: number }>, reason?: string }>,
+ *   recordVisualTurn?: (args: { chatId: string, userId: string, nickname?: string, messageId?: string, mediaKind: 'image' | 'video', images: Array<{ data: string, mediaType: string, url?: string, bytes?: number, frames?: number, isSticker?: boolean }>, text?: string }) => void,
  *   indentBody: (body: unknown) => string,
  *   inlineLabel: (name: unknown) => string,
  *   log: { debug: (...a: unknown[]) => void },
@@ -27,16 +29,38 @@
  *   expandForward?: (chatId: string, forwards: unknown[], text: string) => Promise<{ text: string, images: unknown[], stickers: unknown[] }>,
  * }} deps
  */
-export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf, groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, indentBody, inlineLabel, log, pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending, expandForward }) {
-  /** @param {{ chatId: string, messageId?: string, stickers: unknown[], images: unknown[] }} msg @param {CtxGroupRow | null} [entry] */
+export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf, groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, videoFramesOf, recordVisualTurn, indentBody, inlineLabel, log, pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending, expandForward }) {
+  /** @param {{ chatId: string, userId?: string, nickname?: string, text?: string, messageId?: string, stickers: unknown[], images: unknown[], videos?: Array<{ url?: string, file?: string, name?: string }> }} msg @param {CtxGroupRow | null} [entry] */
   async function addGroupImages(msg, entry = null) {
     const p = pending.get(msg.chatId)
     if (!p || p.images.length >= MAX_MESSAGE_IMAGES) return
     try {
       const imgs = await imagesOf(msg)
       for (let i = 0; i < imgs.length && p.images.length < MAX_MESSAGE_IMAGES; i++) p.images.push({ type: 'image', data: imgs[i].data, mediaType: imgs[i].mediaType, name: `qq-${msg.messageId}-${i + 1}`, groupEntry: entry })
-      if (imgs.length && entry) entry.mediaPending = true // 这些图已经进 pending.images，groupPrompt 不用再带
-      if (animatedNote(imgs) && (await canSeeFor(p.chat)) !== false) p.images.push({ type: 'text', text: animatedNote(imgs) })
+      const canSee = (imgs.length || msg.videos?.length) ? (await canSeeFor(p.chat)) !== false : true
+      if (animatedNote(imgs) && canSee) p.images.push({ type: 'text', text: animatedNote(imgs) })
+      let videoFramesCount = 0
+      if (msg.videos?.length && typeof videoFramesOf === 'function' && canSee && p.images.length < MAX_MESSAGE_IMAGES) {
+        const vr = await videoFramesOf(msg).catch(() => ({ frames: [] }))
+        const frames = Array.isArray(vr?.frames) ? vr.frames : []
+        videoFramesCount = frames.length
+        for (let i = 0; i < frames.length && p.images.length < MAX_MESSAGE_IMAGES; i++) {
+          p.images.push({ type: 'image', data: frames[i].data, mediaType: frames[i].mediaType, name: `qq-video-${msg.messageId}-${i + 1}`, groupEntry: entry, videoTotal: frames.length })
+        }
+        if (frames.length && typeof recordVisualTurn === 'function' && msg.userId) {
+          recordVisualTurn({
+            chatId: msg.chatId, userId: msg.userId, nickname: msg.nickname, messageId: msg.messageId,
+            mediaKind: 'video', images: frames.map((f) => ({ data: f.data, mediaType: f.mediaType, url: msg.videos?.[0]?.url || msg.videos?.[0]?.file || '' })), text: msg.text,
+          })
+        }
+      }
+      if ((imgs.length || videoFramesCount) && entry) entry.mediaPending = true // 这些图已经进 pending.images，groupPrompt 不用再带
+      if (imgs.length && typeof recordVisualTurn === 'function' && msg.userId) {
+        const photos = imgs.filter((im) => !im.isSticker && typeof im.data === 'string' && im.data.length > 0)
+        if (photos.length) {
+          recordVisualTurn({ chatId: msg.chatId, userId: msg.userId, nickname: msg.nickname, messageId: msg.messageId, mediaKind: 'image', images: photos, text: msg.text })
+        }
+      }
     } catch {}
   }
 
@@ -104,20 +128,51 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     const out = []
     let got = 0
     const cutoff = Date.now() - GROUP_IMAGE_WINDOW_MS
+    let videoExtracted = false
     for (const x of fresh.slice().reverse()) {
       if (got >= take) break
-      if (x.mediaPending || !x.t || x.t < cutoff || (!x.images?.length && !x.stickers?.length)) continue
-      try {
-        const imgs = await imagesOf({ chatId, stickers: x.stickers || [], images: x.images || [] })
-        for (const img of imgs) {
-          if (got >= take) break
-          got++
-          out.push({ type: 'image', data: img.data, mediaType: img.mediaType, name: `qq-${x.mid || 'group'}-${got}`, groupEntry: x })
+      const hasImgs = Boolean(x.images?.length || x.stickers?.length)
+      const hasVideos = Boolean(x.videos?.length && typeof videoFramesOf === 'function' && !videoExtracted)
+      if (x.mediaPending || !x.t || x.t < cutoff || (!hasImgs && !hasVideos)) continue
+      if (hasImgs) {
+        try {
+          const imgs = await imagesOf({ chatId, stickers: x.stickers || [], images: x.images || [] })
+          for (const img of imgs) {
+            if (got >= take) break
+            got++
+            out.push({ type: 'image', data: img.data, mediaType: img.mediaType, name: `qq-${x.mid || 'group'}-${got}`, groupEntry: x })
+          }
+          const note = animatedNote(imgs)
+          if (note) out.push({ type: 'text', text: note })
+          if (imgs.length && typeof recordVisualTurn === 'function' && x.uid) {
+            const photos = imgs.filter((im) => !im.isSticker && typeof im.data === 'string' && im.data.length > 0)
+            if (photos.length) {
+              recordVisualTurn({ chatId, userId: x.uid, nickname: x.nick, messageId: x.mid, mediaKind: 'image', images: photos, text: x.text })
+            }
+          }
+        } catch (error) {
+          log.debug('群聊图片读取失败：', error instanceof Error ? error.message : String(error))
         }
-        const note = animatedNote(imgs)
-        if (note) out.push({ type: 'text', text: note })
-      } catch (error) {
-        log.debug('群聊图片读取失败：', error instanceof Error ? error.message : String(error))
+      }
+      if (hasVideos && typeof videoFramesOf === 'function' && got < take && (await canSeeFor({ chatId })) !== false) {
+        videoExtracted = true
+        try {
+          const vr = await videoFramesOf({ chatId, videos: x.videos })
+          const frames = Array.isArray(vr?.frames) ? vr.frames : []
+          const allowedFrames = Math.min(frames.length, Math.max(2, take - got), room - got)
+          for (let i = 0; i < allowedFrames; i++) {
+            got++
+            out.push({ type: 'image', data: frames[i].data, mediaType: frames[i].mediaType, name: `qq-video-${x.mid || 'group'}-${i + 1}`, groupEntry: x, videoTotal: allowedFrames })
+          }
+          if (frames.length && typeof recordVisualTurn === 'function' && x.uid) {
+            recordVisualTurn({
+              chatId, userId: x.uid, nickname: x.nick, messageId: x.mid,
+              mediaKind: 'video', images: frames.map((f) => ({ data: f.data, mediaType: f.mediaType, url: x.videos?.[0]?.url || x.videos?.[0]?.file || '' })), text: x.text,
+            })
+          }
+        } catch (error) {
+          log.debug('群聊短视频抽帧失败：', error instanceof Error ? error.message : String(error))
+        }
       }
     }
     return out
@@ -127,10 +182,11 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
   const hasGroupPhoto = (entry) => Boolean(entry.images?.length)
   const imageCorrection = /(?:看|认|读|算|说|搞)(?:错|串|反)|(?:不是|并非).{0,8}(?:小时|分钟|张图)|(?:重新|再|仔细)看.{0,6}(?:图|截图)/u
   /** @param {PendingImageBlock[]} images @param {Map<CtxGroupRow, number>} refs */
-  const groupImageBlocks = (images, refs) => images.flatMap(({ groupEntry, imageSource, ...part }) => {
+  const groupImageBlocks = (images, refs) => images.flatMap(({ groupEntry, imageSource, videoTotal, ...part }) => {
     if (part.type !== 'image') return [part]
     const index = groupEntry && refs.get(groupEntry)
-    const label = imageSource || (groupEntry && `${index ? '群消息 [' + index + ']' : '较早的群消息'}，发送者 ${inlineLabel(groupEntry.nick || '群友')}(${groupEntry.uid})`)
+    const videoSuffix = videoTotal ? `（对方发来的短视频抽帧画面，共 ${videoTotal} 张）` : ''
+    const label = imageSource || (groupEntry && `${index ? '群消息 [' + index + ']' : '较早的群消息'}，发送者 ${inlineLabel(groupEntry.nick || '群友')}(${groupEntry.uid})${videoSuffix}`)
     return [{ type: 'text', text: IMAGE_SOURCE_PREFIX + (label || '本轮群聊，未能定位到具体消息') }, part]
   })
 
@@ -259,7 +315,7 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     }
     // 这一段里群友发的图也给她看；看不了图就明说有几张，别让她照着占位编（#181）
     const mediaNow = Date.now()
-    const mediaEntries = fresh.filter((x) => !x.mediaPending && (x.images?.length || x.stickers?.length) && x.t && mediaNow - x.t < GROUP_IMAGE_WINDOW_MS)
+    const mediaEntries = fresh.filter((x) => !x.mediaPending && (x.images?.length || x.stickers?.length || x.videos?.length) && x.t && mediaNow - x.t < GROUP_IMAGE_WINDOW_MS)
     let mediaNote = ''
     /** @type {PendingImageBlock[]} */
     let extraImages = []
@@ -283,7 +339,7 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     if (mediaEntries.length) {
       const mediaCount = mediaEntries.reduce((n, x) => n + (x.images?.length || 0) + (x.stickers?.length || 0), 0)
       if ((await canSeeFor(chat)) === false) {
-        mediaNote = '\n（这一段里对方一共发了 ' + mediaCount + ' 张图/表情，你现在的模型看不了图，只能知道有这回事；别猜图里是什么，也别当成自己看过）'
+        if (mediaCount > 0) mediaNote = '\n（这一段里对方一共发了 ' + mediaCount + ' 张图/表情，你现在的模型看不了图，只能知道有这回事；别猜图里是什么，也别当成自己看过）'
       } else {
         extraImages = await freshGroupImages(chat.chatId, fresh, Math.max(0, imageRoom - quotedImages.length - correctionImages.length))
       }

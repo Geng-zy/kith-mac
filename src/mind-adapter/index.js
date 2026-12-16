@@ -13,7 +13,7 @@ import { paramOf } from '../mind/index.js'
 import { createEmbedClient, createRerankClient } from '../mind/index.js'
 import { parseJson } from '../mind/index.js'
 import { keywords } from '../core/keywords.js'
-import { dayKey, parsePeriod, shortTime } from '../core/clock.js'
+import { dayKey, dayStartEpoch, parsePeriod, shortTime } from '../core/clock.js'
 import { createLocalModel } from './local-runner.js'
 import { defineTool, str, int } from '../tools/tools.js'
 import {
@@ -366,7 +366,55 @@ export function createMindAdapter(opts) {
     return result
   }
 
-  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, resetEmbedCooldown, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, resetMemory, start, close,
+  /** 统计本地自然日内已写入的视觉记忆条数（按她自己的时区 00:00 日界线）。 */
+  function visualCountToday() {
+    try {
+      const tz = mind.identity().timezone
+      const start = dayStartEpoch(now(), tz, '00:00')
+      return mind.visual.countSince(start)
+    } catch {
+      return 0
+    }
+  }
+
+  /**
+   * 写入一条视觉记忆（严格按 window 隔离，过滤不记人对象和调试模式）。
+   * @param {{ chatId?: string, window?: string, userId?: string, who?: string, mediaKind: string, summary: string, tags?: string[], messageId?: string, perceptionId?: number | null, at?: number }} arg
+   */
+  function recordVisual(arg) {
+    if (debug() || !arg) return null
+    try {
+      const win = windowOf(arg.window || arg.chatId || '')
+      if (!win) return null
+      const summary = String(arg.summary || '').trim()
+      if (!summary) return null
+      const parsedWin = parseChat(win)
+      const rawActor = arg.who || arg.userId || ''
+      const whoRaw = rawActor
+        ? mind.canon(parsedWin ? personIn(win, String(rawActor)) : personOf(rawActor))
+        : ''
+      if (whoRaw && notRemembered(whoRaw)) return null
+      if (parsedWin?.kind === 'private' && notRemembered(refOfChat(win))) return null
+      const cleanMid = arg.messageId && String(arg.messageId) !== '0' ? String(arg.messageId) : ''
+      const perceptionId = arg.perceptionId !== undefined
+        ? arg.perceptionId
+        : (cleanMid ? mind.perceptionIdFor(win, cleanMid) : null)
+      return mind.visual.add({
+        perceptionId,
+        window: win,
+        who: whoRaw || undefined,
+        mediaKind: String(arg.mediaKind || 'image').trim() || 'image',
+        summary,
+        tags: Array.isArray(arg.tags) ? arg.tags : [],
+        at: arg.at ?? now(),
+      })
+    } catch (error) {
+      log.debug('写入视觉记忆失败：', error instanceof Error ? error.message : String(error))
+      return null
+    }
+  }
+
+  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, resetEmbedCooldown, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, resetMemory, start, close, visualCountToday, recordVisual,
     /** @param {Parameters<typeof mind.selfPrompt>[0]} [options] */
     selfPrompt: (options) => mind.selfPrompt(options),
     /** @param {string} chatId */

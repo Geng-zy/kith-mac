@@ -35,14 +35,20 @@ export function createImageTools({
   /** @param {{ chatId: string, stickers: unknown[], images: unknown[] }} msg */
   async function imagesOf(msg) {
     const out = []
-    for (const seg of [...msg.stickers, ...msg.images].slice(0, maxMessageImages)) {
+    const stickerSet = new Set(Array.isArray(msg.stickers) ? msg.stickers : [])
+    for (const seg of [...(msg.stickers || []), ...(msg.images || [])].slice(0, maxMessageImages)) {
       try {
         const raw = await segmentBytes(seg, channelOf(msg.chatId), { maxBytes: maxImageBytes, allowLocal: false })
         const frames = gifFrames(raw)
         const buf = await fitForModel(raw)
         const mime = mimeOf(buf)
         if (!mime.startsWith('image/')) continue
-        out.push({ data: buf.toString('base64'), mediaType: mime, frames })
+        const segObj = seg && typeof seg === 'object' ? /** @type {{ data?: Record<string, unknown>, url?: unknown }} */ (seg) : null
+        const segData = segObj?.data && typeof segObj.data === 'object' ? segObj.data : null
+        const subType = Number(segData?.subType ?? segData?.sub_type ?? 0)
+        const isSticker = stickerSet.has(seg) || subType === 1
+        const url = String(segData?.url || segObj?.url || '').trim()
+        out.push({ data: buf.toString('base64'), mediaType: mime, frames, isSticker, url, bytes: buf.length })
       } catch (error) {
         log.debug('图片下载失败：', error instanceof Error ? error.message : String(error))
       }

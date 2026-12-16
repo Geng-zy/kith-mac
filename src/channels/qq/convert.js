@@ -67,6 +67,8 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
   const stickers = []
   /** @type {QqSeg[]} */
   const records = []
+  /** @type {Array<{ url: string, file: string, name: string }>} */
+  const videos = []
   /** @type {ForwardRef[]} */
   const forwards = [] // 合并转发的 id 或内联节点包
   /** @type {QqSeg[]} */
@@ -111,9 +113,15 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
       case 'record':
         records.push(seg)
         break
-      case 'video':
+      case 'video': {
         texts.push('[视频]')
+        const rawUrl = String(d.url || d.path || '').trim()
+        const file = String(d.file || '').trim()
+        const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : (/^https?:\/\//i.test(file) ? file : rawUrl)
+        const name = String(d.name || d.file_name || '').trim()
+        if (url || file || name) videos.push({ url, file, name })
         break
+      }
       case 'file':
         texts.push(`[文件 ${d.name || d.file || ''}]`)
         files.push({ name: String(d.name || d.file || ''), size: Number(d.size ?? d.file_size) || 0, id: String(d.id ?? d.file_id ?? ''), url: String(d.url || ''), hash: String(d.file_hash || ''), busid: Number(d.busid) || 0 })
@@ -188,6 +196,7 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
     images,
     stickers,
     records,
+    videos,
     forwards,
     files,
     subType: String(event.sub_type || ''),

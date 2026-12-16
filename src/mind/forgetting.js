@@ -103,6 +103,7 @@ export function createForgetting({
       store.set(forgottenKey(pid), bundle)
       for (const r of eps) getMemory().deleteEpisodeRaw(r.id)
       for (const r of per) store.prep('DELETE FROM perception WHERE id = ?').run(r.id)
+      store.prep(`DELETE FROM visual_memories WHERE who = ?${winSql}`).run(pid, ...wins)
       getEmotion().forgetAppraisals(pid, wins)
       if (!keepPerson) { store.prep('DELETE FROM people WHERE id = ?').run(pid); recordDeletion(pid, 'person') }
       else if (p) {

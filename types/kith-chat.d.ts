@@ -22,6 +22,7 @@ export type HubConfig = {
   voice: { enabled?: boolean; emojiSeparate?: boolean; autoMaxChars: number; autoChance: number; asr?: boolean; asrApi?: { prefer?: string } & Record<string, unknown> } & Record<string, unknown>
   model: { provider?: string; model?: string; vision?: string; visionModel?: { provider?: unknown; model?: unknown }; visionReasoningEffort?: string; reasoningEffort?: string } & Record<string, unknown>
   memory?: { keepChatlogDays?: number }
+  mind?: { embedBackend?: 'remote' | 'local'; embedKey?: string; visualMemoryDailyCap?: number }
   merge: { enabled?: boolean; groupWaitSec: number; waitSec: number; groupMaxSec: number; maxSec: number }
   chat?: {
     everyStep?: boolean
@@ -61,6 +62,7 @@ export interface InboundMessage {
   images: unknown[]
   stickers: unknown[]
   records: unknown[]
+  videos?: Array<{ url?: string, file?: string, name?: string }>
   files: unknown[]
   forwards?: unknown[]
 }
@@ -81,6 +83,7 @@ export interface GroupContextEntry {
   replyId?: string
   images: unknown[]
   stickers: unknown[]
+  videos?: Array<{ url?: string, file?: string, name?: string }>
   voicePromise?: Promise<string> | null
   voiceText?: string
   forwards?: unknown[]
@@ -114,7 +117,7 @@ export interface OnMessageDeps {
     message?: (msg: InboundMessage) => Promise<boolean>
     groupDecide?: (dec: Record<string, unknown>, ctx: Record<string, unknown>) => Promise<Record<string, unknown> | null | undefined>
   } | null
-  imagesOf: (msg: InboundMessage) => Promise<Array<{ data: unknown, mediaType: string }>>
+  imagesOf: (msg: InboundMessage) => Promise<Array<{ data: unknown, mediaType: string, frames?: number, isSticker?: boolean, url?: string, bytes?: number }>>
   indentBody: (text: string) => string
   inlineLabel: (nick: string) => string
   isMuted?: (chatId: string) => boolean
@@ -150,6 +153,16 @@ export interface OnMessageDeps {
   lastPrivateAt: Map<string, number>
   topicRelevance: (texts: string[], interests: string[], memScore: number) => number
   transcribe: (msg: InboundMessage) => Promise<string>
+  videoFramesOf?: (msg: InboundMessage) => Promise<{ frames: Array<{ data: string, mediaType: string, timestampSec?: number }>, reason?: string }>
+  recordVisualTurn?: (args: {
+    chatId: string
+    userId: string
+    nickname?: string
+    messageId?: string
+    mediaKind: 'image' | 'video'
+    images: Array<{ data: string, mediaType: string, url?: string, bytes?: number, frames?: number, isSticker?: boolean }>
+    text?: string
+  }) => void
   wantsVoice: (text: string) => boolean
   getMind: () => Record<string, unknown> | null | undefined
   getSelfId: () => string

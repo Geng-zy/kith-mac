@@ -170,6 +170,8 @@ export function createMind(opts) {
   const said = (...a) => perceptionOf().said(...a)
   /** @type {MindPerceptionApi['history']} */
   const history = (...a) => perceptionOf().history(...a)
+  /** @type {MindPerceptionApi['idFor']} */
+  const perceptionIdFor = (...a) => perceptionOf().idFor(...a)
   /** @type {MindPerceptionApi['prune']} */
   const prunePerception = (...a) => perceptionOf().prune(...a)
 
@@ -283,6 +285,7 @@ export function createMind(opts) {
     isOwnerWindow: (w) => isOwnerWindow(String(w || '')),
     canon,
     threads,
+    visual,
     nameOf: (pid) => person(pid)?.name || shortId(pid),
     // 认识满一年、两年……：只算管理员和挺熟的人
     firstMet: () => listPeople().filter((p) => p.firstSeen && (isOwner(p.id) || (Number(p.rel?.closeness) || 0) >= 0.4)).map((p) => ({ id: p.id, firstSeen: p.firstSeen, owner: isOwner(p.id) })),
@@ -504,7 +507,7 @@ export function createMind(opts) {
     person, notePerson, listPeople,
     forgetPerson, setNoMemory, forgottenList, restorePerson, peopleGraph, peopleGraphAsync,
     // 感知
-    perceive, noteAddressed, lastOwnerMessageAt, said, history, prunePerception, conversation,
+    perceive, noteAddressed, perceptionIdFor, lastOwnerMessageAt, said, history, prunePerception, conversation,
     // 导入
     importBatch, imported, importDone, vectorOf, episode,
     // 删除、备份、重置

@@ -2,13 +2,16 @@
 // 评论在专用的后台会话里按她的人格写；试运行时只记日志不发。
 
 import { dataDir, readJson, writeJson } from '../../../../core/store.js'
+import { fetchGuarded, readResponseBytes } from '../../../../core/net.js'
+import { mimeOf } from '../../../../core/image-info.js'
 import { isSilence, stripMarkdown, cleanOutboundText } from '../../../../security/outbound-clean.js'
+import { extractQzoneImageUrls } from '../../qzone-parse.js'
 import { createQzoneOneBot } from '../../qzone-web.js'
 
 /**
  * @typedef {{ comment_id?: string | number, uin?: string | number, name?: string, time?: number, content?: unknown, replies?: QzoneCommentRaw[] }} QzoneCommentRaw
  * @typedef {QzoneCommentRaw & { id: string }} QzoneCommentNode
- * @typedef {{ appid?: number, uin?: number | string, key?: string, time?: number, html?: string, nickname?: string, is_private?: boolean, ugc_right?: number }} QzoneFeedItem
+ * @typedef {{ appid?: number, uin?: number | string, key?: string, time?: number, html?: string, nickname?: string, images?: string[], pic?: unknown, pics?: unknown, is_private?: boolean, ugc_right?: number }} QzoneFeedItem
  * @typedef {{ day: string, count: number, lastRun: number, lastReplyCheck?: number, replied: Record<string, string[]>, seen: string[], history: Record<string, unknown>[] }} QzoneSocialState
  * @typedef {{
  *   enabled: boolean,
@@ -117,14 +120,39 @@ export function pickFeeds(feeds, selfId, now = Date.now()) {
  *     logChat?: (chatId: string, who: string, text: string, uid?: unknown) => void,
  *     containsProtectedText?: (target: string, text: string) => boolean,
  *     checkOutgoingPrivacy?: (target: string, text: string) => Promise<boolean>,
+ *     understandImages?: (args: { images: Array<{ data: string, mediaType: string, url?: string }>, context?: string, window?: string, chatId?: string, who?: string, userId?: string, mediaKind?: string, recordVisual?: boolean }) => Promise<{ ok: boolean, summary: string, tags: string[], saved?: boolean }>,
  *     runSystemTurn: (id: string, label: string, prompt: string, opts?: Record<string, unknown>) => Promise<string>,
  *   },
+ *   fetchImageBytes?: (url: string) => Promise<{ data: string, mediaType: string, url: string } | null>,
  *   log: { debug: (...a: unknown[]) => void, info: (...a: unknown[]) => void, warn: (...a: unknown[]) => void },
  *   mind?: { experience?: (e: Record<string, unknown>) => unknown } | null,
  * }} deps
  */
-export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind }) {
+export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind, fetchImageBytes }) {
   const onebot = createQzoneOneBot({ onebot: rawOnebot, getConfig, log })
+  const MAX_QZONE_IMAGE_BYTES = 8 * 1024 * 1024
+
+  /** 安全下载公网动态配图（经 fetchGuarded 做严格 SSRF 防护 + 体积上限）。 @param {string} url */
+  async function defaultFetchImageBytes(url) {
+    try {
+      const res = await fetchGuarded(url, { timeoutMs: 12_000 })
+      if (!res.ok) {
+        await res.body?.cancel?.().catch(() => {})
+        return null
+      }
+      const buf = await readResponseBytes(res, MAX_QZONE_IMAGE_BYTES, '空间配图超过 8MB')
+      if (!buf.length) return null
+      const mediaType = mimeOf(buf)
+      if (!mediaType.startsWith('image/')) return null
+      return { data: buf.toString('base64'), mediaType, url }
+    } catch (err) {
+      const msg = errMsg(err)
+      if (/内网|回环|本机|只允许\s*http|SSRF/i.test(msg)) log.warn('拦截不安全的空间动态配图链接：', msg)
+      else log.debug('空间动态配图下载跳过：', msg)
+      return null
+    }
+  }
+  const loadQzoneImage = fetchImageBytes || defaultFetchImageBytes
   // 空间里看到的东西记进流水（chatId = qzone），每次整理记忆时从里面提炼关于好友的事
   /** @param {string} who @param {unknown} uin @param {string} text */
   const remember = (who, uin, text) => { try { hub.logChat?.('qzone', who, text, uin) } catch {} }
@@ -276,17 +304,41 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
       let images = 0
       /** @type {string[]} */
       let existing = []
-      /** @type {{ is_private?: boolean, ugc_right?: number } | null} */
+      /** @type {{ is_private?: boolean, ugc_right?: number, images?: string[], pic?: unknown, pics?: unknown } | null} */
       let detail = null
       try {
-        const d = /** @type {{ content?: string, comments?: QzoneCommentRaw[], is_private?: boolean, ugc_right?: number } | null} */ (await onebot.call('get_qzone_msg_detail', { tid: f.key, target_uin: Number(f.uin), num: 10 }, { timeoutMs: 20000 }))
+        const d = /** @type {{ content?: string, comments?: QzoneCommentRaw[], images?: string[], pic?: unknown, pics?: unknown, is_private?: boolean, ugc_right?: number } | null} */ (await onebot.call('get_qzone_msg_detail', { tid: f.key, target_uin: Number(f.uin), num: 10 }, { timeoutMs: 20000 }))
         detail = d
         content = String(d?.content || '')
         existing = summarizeComments(d?.comments, { selfId: self(), ownerQQ: getConfig().ownerQQ, ownerName: owner(), max: 8 })
       } catch {
         content = String(f.html || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
       }
-      images = (String(f.html || '').match(/<img/g) || []).length
+      const imageUrls = [...new Set([
+        ...extractQzoneImageUrls(detail, 2),
+        ...extractQzoneImageUrls(f, 2),
+      ])].slice(0, 2)
+      images = imageUrls.length
+      let imageNote = images ? '（配了图）' : ''
+      if (imageUrls.length && typeof hub.understandImages === 'function') {
+        const downloaded = []
+        for (const imgUrl of imageUrls) {
+          const got = await loadQzoneImage(imgUrl)
+          if (got) downloaded.push(got)
+        }
+        if (downloaded.length) {
+          const curCfg = getConfig()
+          const vision = await hub.understandImages({
+            images: downloaded,
+            context: `${isOwner ? owner() : f.nickname}发的 QQ 空间说说：${content.slice(0, 200)}`,
+            chatId: `private:${f.uin}`,
+            userId: String(f.uin),
+            mediaKind: 'qzone_image',
+            recordVisual: !previewTask && !curCfg.dryRun && !curCfg.debug,
+          }).catch(() => ({ ok: false, summary: '', tags: [] }))
+          if (vision?.ok && vision.summary) imageNote = `（配图画面：${vision.summary}）`
+        }
+      }
       const latest = getConfig()
       if (latest.enabled && latest.qzoneSocial.enabled && latest.qzoneSocial.like && !latest.dryRun) {
         try {
@@ -294,7 +346,7 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
           record(s, { kind: 'like', who: f.nickname, post: content.slice(0, 30), text: '' }, false)
         } catch (error) { log.debug('点赞失败：', errMsg(error)) }
       }
-      const text = await write(`你在刷 QQ 空间，看到${isOwner ? `你的${owner()}` : `好友 ${f.nickname}`}发的说说：「${content.slice(0, 300) || '（只有图片）'}」${images ? `（配了图）` : ''}\n` +
+      const text = await write(`你在刷 QQ 空间，看到${isOwner ? `你的${owner()}` : `好友 ${f.nickname}`}发的说说：「${content.slice(0, 300) || '（只有图片）'}」${imageNote}\n` +
         (existing.length ? `下面已经有这些评论：\n${existing.join('\n')}\n\n` : '') +
         `想评论的话，结合说说内容${existing.length ? '和下面大家在聊的（别重复别人说过的话，可以接大家的梗）' : ''}，用你的口气评一句（像朋友之间随手评论那样）。`)
       if (!text) { if (!getConfig().dryRun) seen.add(f.key); continue }

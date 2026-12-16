@@ -1,0 +1,51 @@
+[
+  {
+    "path": "src/core/video-frames.js",
+    "area": "core",
+    "owner": "core-media",
+    "verdict": "keep",
+    "evidence": "288 行，仅依赖 node:child_process、node:fs、node:os、node:path 与 src/core/img.js、src/core/net.js（符合 core-only-core 分层）；提供 FFmpeg 短视频 2–3 关键帧抽取、输出缓冲限流、严格 SSRF 校验（fetchGuarded）与 25MB 体积上限下载、os.tmpdir 临时目录 finally 清理与无 FFmpeg/超时优雅降级；供 src/chat/hub-media.js 调用，由 test/unit/video-keyframes.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/chat/visual-memory.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "335 行，依赖 node:crypto 与 src/core/llm.js（askModel、canUnderstandImages）；承载聊天图片/短视频关键帧后台异步视觉记忆提炼与 QQ 空间配图视觉理解，内置线性抗 ReDoS 解析、AbortSignal 超时保护、表情包/小图过滤、30 分钟去重缓存、每日上限预占与并发防重入节流；供 src/chat/hub.js 装配并注入 on-message、group-context 与 qzone-social，由 test/unit/visual-memory.test.js 覆盖验证。"
+  },
+  {
+    "path": "test/unit/mind-visual-store.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "106 行，依赖 src/core/config.js 与 src/mind/index.js；4 个单测验证 mind.visualMemoryDailyCap 默认值与 0..200 整数夹紧、visual.countSince 时间边界计数、visual.searchForWindow 严格单窗隔离与关键词/标签优先排序、perceptionIdFor 关联以及 mind.resetMemory 清空 visual_memories。"
+  },
+  {
+    "path": "test/unit/video-keyframes.test.js",
+    "area": "test",
+    "owner": "test-chat",
+    "verdict": "keep",
+    "evidence": "286 行，依赖 src/channels/qq/convert.js、src/core/video-frames.js、src/chat/on-message.js、src/chat/group-context.js；6 个单测覆盖 QQ video 段解析到 msg.videos、FFmpeg 时长解析与 2–3 关键帧抽帧、os.tmpdir 清理、无 FFmpeg/SSRF 内网拦截/超体积/超时优雅降级、私聊 onMessage 附带抽帧，以及群聊独立 [视频] 后 @bot 追问通过 groupPrompt 补抽关键帧。"
+  },
+  {
+    "path": "test/unit/visual-memory.test.js",
+    "area": "test",
+    "owner": "test-chat",
+    "verdict": "keep",
+    "evidence": "147 行，依赖 src/chat/visual-memory.js；4 个单测覆盖视觉摘要 JSON/围栏/纯文本解析、表情包/过小图/短期重复 URL 过滤、多图连发单轮合并与每日上限并发防超额（含 0 关闭写入），以及 understandImages 空间配图理解与无视觉模型降级。"
+  },
+  {
+    "path": "test/unit/qzone-visual-perception.test.js",
+    "area": "test",
+    "owner": "test-channels",
+    "verdict": "keep",
+    "evidence": "201 行，依赖 src/channels/qq/qzone-parse.js 与 src/channels/qq/features/qzone-social/social.js；3 个单测覆盖 pic/pics 与大小写 HTML img/data-src 提取（过滤表情装饰图、限 2 张）、browseFriends 视觉描述注入评论提示并写入严格好友窗口 qzone_image 记忆，以及 SSRF 内网配图拦截后优雅回退（配了图）。"
+  },
+  {
+    "path": "test/unit/working-memory-visual.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "167 行，依赖 src/mind/index.js 与 src/mind-adapter/index.js；2 个集成测试覆盖工作记忆同窗口召回【之前看过的图/视频】（限 3 条、关键词优先、空窗口零 token）、管理员/好友视觉记忆严格三层隐私不跨窗泄露，以及 mind-adapter 的 visualCountToday、recordVisual、noMemory 屏蔽、forgetPerson 同步清理与 resetMemory 闭环。"
+  }
+]

@@ -658,6 +658,64 @@ export function createV5Stores({ store, now, canon = (id) => String(id || '') })
         'SELECT * FROM visual_memories WHERE perception_id = ? ORDER BY at ASC, rowid ASC'
       ).all(pid).map(toVisual)
     },
+
+    /**
+     * 统计指定时间点以来已写入的视觉记忆条数（用于按本地日界线控制每日写入上限）。
+     * @param {number} sinceMs
+     * @returns {number}
+     */
+    countSince(sinceMs) {
+      const since = toFiniteInt(sinceMs)
+      if (since == null) return 0
+      const row = store.prep('SELECT COUNT(*) AS n FROM visual_memories WHERE at >= ?').get(since)
+      return Number(row?.n || 0)
+    },
+
+    /**
+     * 在单个窗口内按关键词/标签检索视觉记忆（严格限定 window = ?，绝不跨窗检索）。
+     * 命中关键词/标签的记录排在前列，其余按最近时间回退补足；未命中且 matchOnly 为 true 时返回空数组。
+     * @param {string} win
+     * @param {string[]} [keywords]
+     * @param {number} [limit]
+     * @param {{ matchOnly?: boolean }} [opts]
+     * @returns {MindVisualMemory[]}
+     */
+    searchForWindow(win, keywords = [], limit = 3, { matchOnly = false } = {}) {
+      const cleanWin = String(win || '').trim()
+      const lim = resolveLimit(limit, 3)
+      if (!cleanWin || !lim) return []
+      const rows = store.prep(
+        'SELECT * FROM visual_memories WHERE window = ? ORDER BY at DESC, rowid DESC LIMIT 60'
+      ).all(cleanWin).map(toVisual)
+      if (!rows.length) return []
+      const terms = [...new Set(
+        (Array.isArray(keywords) ? keywords : [])
+          .map((k) => String(k || '').trim().toLowerCase())
+          .filter((k) => [...k].length >= 2)
+      )].slice(0, 12)
+      if (!terms.length) return matchOnly ? [] : rows.slice(0, lim)
+
+      const scored = rows.map((row, idx) => {
+        const sumLow = row.summary.toLowerCase()
+        const tagsLow = row.tags.map((t) => t.toLowerCase())
+        let score = 0
+        for (const term of terms) {
+          if (tagsLow.some((t) => t.includes(term) || term.includes(t))) score += 2
+          else if (sumLow.includes(term)) score += 1
+        }
+        return { row, score, idx }
+      })
+
+      const matched = scored
+        .filter((x) => x.score > 0)
+        .sort((a, b) => (b.score - a.score) || (b.row.at - a.row.at) || (a.idx - b.idx))
+        .map((x) => x.row)
+      if (matchOnly) return matched.slice(0, lim)
+      if (matched.length >= lim) return matched.slice(0, lim)
+      const picked = new Set(matched.map((r) => r.id))
+      const fallback = rows.filter((r) => !picked.has(r.id))
+      return [...matched, ...fallback].slice(0, lim)
+    },
   }
 
   return { threads, lore, journal, visual }

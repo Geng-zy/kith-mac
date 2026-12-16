@@ -4,6 +4,82 @@
 const MAX_LITERAL_DEPTH = 64
 const AUTH_ERROR_CODES = new Set([-3000, -10001, -4001])
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+const QZONE_DECOR_IMG_RE = /(?:\/qzone\/em\/|spacer\.gif|\/ac\/b\.gif|qlogo\.cn\/)/i
+const IMG_TAG_RE = /<img\b[^>]{0,1000}>/gi
+const IMG_DATA_SRC_RE = /\bdata-src\s*=\s*(?:"([^"<>]{1,1000})"|'([^'<>]{1,1000})')/i
+const IMG_SRC_RE = /\bsrc\s*=\s*(?:"([^"<>]{1,1000})"|'([^'<>]{1,1000})')/i
+
+/**
+ * 规整并筛选合法的公网 http(s) 图片 URL（跳过空间表情/头像/占位图）。
+ * @param {unknown} raw
+ * @returns {string}
+ */
+function normalizeQzoneImageUrl(raw) {
+  let u = String(raw || '').trim().replace(/&amp;/gi, '&')
+  if (!u) return ''
+  if (u.startsWith('//')) u = `https:${u}`
+  if (!/^https?:\/\//i.test(u)) return ''
+  if (QZONE_DECOR_IMG_RE.test(u)) return ''
+  return u
+}
+
+/**
+ * 从好友动态或说说详情对象中提取真实配图 URL（兼容 pic/pics/images/piclist 与 HTML <img src>，去重并限最多 max 张）。
+ * @param {unknown} item
+ * @param {number} [max]
+ * @returns {string[]}
+ */
+export function extractQzoneImageUrls(item, max = 2) {
+  const rawMax = Number(max)
+  const lim = Number.isFinite(rawMax) ? Math.max(0, Math.min(8, Math.floor(rawMax))) : 2
+  if (!lim || !item || typeof item !== 'object') return []
+  const obj = /** @type {JsonRecord} */ (item)
+  /** @type {string[]} */
+  const out = []
+  /** @type {Set<string>} */
+  const seen = new Set()
+  /** @param {unknown} candidate */
+  const push = (candidate) => {
+    if (out.length >= lim) return
+    const url = normalizeQzoneImageUrl(candidate)
+    if (!url || seen.has(url)) return
+    seen.add(url)
+    out.push(url)
+  }
+
+  for (const field of ['images', 'pic', 'pics', 'piclist', 'picture']) {
+    const val = obj[field]
+    if (!val) continue
+    const list = Array.isArray(val) ? val : [val]
+    for (const entry of list) {
+      if (out.length >= lim) break
+      if (typeof entry === 'string') {
+        push(entry)
+      } else if (entry && typeof entry === 'object') {
+        const pic = /** @type {JsonRecord} */ (entry)
+        push(pic.url3 || pic.url2 || pic.url1 || pic.origin_url || pic.url || pic.smallurl)
+      }
+    }
+  }
+
+  for (const field of ['html', 'content']) {
+    if (out.length >= lim) break
+    const html = typeof obj[field] === 'string' ? obj[field].slice(0, 32_000) : ''
+    if (!html || !/<img\b/i.test(html)) continue
+    IMG_TAG_RE.lastIndex = 0
+    let tagMatch
+    while (out.length < lim && (tagMatch = IMG_TAG_RE.exec(html)) !== null) {
+      const tag = tagMatch[0]
+      const dataSrcMatch = IMG_DATA_SRC_RE.exec(tag)
+      const srcMatch = IMG_SRC_RE.exec(tag)
+      const before = out.length
+      if (dataSrcMatch) push(dataSrcMatch[1] || dataSrcMatch[2])
+      if (out.length === before && srcMatch) push(srcMatch[1] || srcMatch[2])
+    }
+  }
+
+  return out
+}
 
 /** @typedef {Record<string, string>} QzoneCookieJar */
 /** @typedef {Record<string, unknown>} JsonRecord */
@@ -409,6 +485,7 @@ export function mapDetail(data) {
   return {
     tid: String(data.tid || ''),
     content: String(data.content || ''),
+    images: extractQzoneImageUrls(data, 2),
     comment_num: Number(data.cmtnum ?? comments.length ?? 0),
     comments: comments.map((rawItem) => {
       const item = /** @type {JsonRecord} */ (rawItem)
@@ -480,6 +557,7 @@ export function mapFeeds(data) {
           appid: Number(item.appid || 0),
           key: String(item.key || item.feedskey || ''),
           html: String(item.html || ''),
+          images: extractQzoneImageUrls(item, 2),
         }
       }),
     has_more: Boolean(main?.hasMoreFeeds ?? outer?.hasmore),

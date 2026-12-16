@@ -319,6 +319,7 @@ export const DEFAULTS = {
   mind: {
     embedBackend: 'remote', // remote | local
     embedKey: '', // 向量接口的密钥（默认 SiliconFlow）；第一次从旧记忆模块的设置里带过来
+    visualMemoryDailyCap: 30, // 后台视觉记忆每日写入上限（0 = 关闭后台写入，不影响聊天当轮正常看图）
   },
   // 断线告警：QQ 网关从 connected 掉线并超过防抖秒数后，通过 Telegram / QQBot / HTTPS Webhook 通知管理员。
   alerts: {

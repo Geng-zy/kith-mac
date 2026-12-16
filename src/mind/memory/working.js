@@ -11,6 +11,8 @@
  *     tz: () => string,
  *     onRecalled?: (items: RecalledMemoryItem[], opts: { window: string }) => void,
  *     threads?: ReturnType<typeof import('../store-v5.js').createV5Stores>['threads'],
+ *     visual?: ReturnType<typeof import('../store-v5.js').createV5Stores>['visual'],
+ *     person?: (id: unknown) => { name?: string, noMemory?: boolean } | null | undefined,
  *     canon?: (id: unknown) => string,
  *   },
  *   recall: (q?: Record<string, unknown>) => Promise<RecalledMemoryItem[]>,
@@ -47,6 +49,21 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
   const lastThreads = new Map() // window → 这一轮注入的到期生活线索
   const THREAD_CARE_RE = /(?:怎么样|顺不顺利|顺利吗|好点没|好点了|结果出来|进展如何|考得怎样|过了没|忙完没|还好吗)/u
   const THREAD_REASK_MS = 48 * 3600_000
+  /** @param {number} at @param {number} currentAt @param {string} tz */
+  function visualWhen(at, currentAt, tz) {
+    const diffMs = Math.max(0, currentAt - at)
+    if (diffMs < 5 * 60_000) return '刚刚'
+    if (diffMs < 3600_000) return `${Math.floor(diffMs / 60_000)}分钟前`
+    if (diffMs < 24 * 3600_000) return `${Math.floor(diffMs / 3600_000)}小时前`
+    if (diffMs < 7 * 86_400_000) return `${Math.floor(diffMs / 86_400_000)}天前`
+    return dayKey(at, tz)
+  }
+  /** @param {string} kind */
+  function visualKindLabel(kind) {
+    if (kind === 'video') return '短视频'
+    if (kind === 'qzone_image') return '空间配图'
+    return '图片'
+  }
   /** @param {unknown} id */
   const canonId = (id) => (deps.canon ? deps.canon(id) : String(id || ''))
   /** @param {MindLifeThread} th @returns {string[]} */
@@ -196,6 +213,22 @@ export function createWorking({ store: _store, now, S, deps, recall, row, visibl
       }
     }
     if (days.length) parts.push('【日子】\n' + days.map((d) => '- ' + d.text).join('\n'))
+    if (window && deps.visual?.searchForWindow) {
+      const visualCueTerms = keywords([cue, contextCue].filter(Boolean).join('\n'), { limit: 10 }).map((k) => k.w)
+      const visualHits = deps.visual.searchForWindow(window, visualCueTerms, 8)
+        .filter((v) => !(v.who && deps.person?.(v.who)?.noMemory))
+        .slice(0, 3)
+      if (visualHits.length) {
+        const curAt = now()
+        const tz = deps.tz()
+        const visualLines = visualHits.map((v) => {
+          const whoPrefix = v.who ? `${nameOf(v.who)}的` : ''
+          const tagNote = v.tags.length ? `（${v.tags.slice(0, 4).join('、')}）` : ''
+          return `- ${visualWhen(v.at, curAt, tz)} ${whoPrefix}${visualKindLabel(v.mediaKind)}：${v.summary}${tagNote}`
+        })
+        parts.push('【之前看过的图/视频】\n' + visualLines.join('\n'))
+      }
+    }
     if (todo.length) parts.push('【你惦记着要做的事】\n' + todo.join('\n'))
     if (threadLines.length) parts.push('【到时间可以顺口关心的近况】\n' + threadLines.join('\n') + '\n（如果这轮气氛合适、有空档，可以顺口自然关心一句进展，不要生硬拷问；正在聊急事或没空档就不必硬提。）')
     if (asks.length) parts.push('【你惦记着别人的事，还不知道结果】\n' + asks.join('\n') + '\n（这些是当时提过的问题。只有这轮确实在聊同一件事时才跟进；被问到日期或进度，先用 mind_recall_more 核对原话。不确定就先澄清。知道结果或对方说别问了，就用 mind_followup_done 放下。）')
