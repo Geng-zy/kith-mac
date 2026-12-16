@@ -8,7 +8,7 @@
  * @typedef {{ id: string, gist: string }} EmbedEpisode
  * @param {{
  *   getThink: () => ((req: { scene: string, system: string, text: string, maxTokens: number }) => Promise<string | { text?: string, tokens?: number }>) | null | undefined,
- *   getEmbed: () => ((texts: string[], opts?: { query?: boolean }) => Promise<number[][]>) | null | undefined,
+ *   getEmbed: () => ((texts: string[], opts?: { query?: boolean }) => Promise<number[][] | null>) | null | undefined,
  *   getEmbedModel: () => string,
  *   canEmbed: () => boolean,
  *   budget: { reserve: (scene: string, est: number) => ((used?: number) => void) | null },
@@ -52,6 +52,7 @@ export function createEmbeddingOps({ getThink, getEmbed, getEmbedModel, canEmbed
     }
     try {
       const vs = await embedFn(list.map((e) => e.gist))
+      if (!Array.isArray(vs)) return 0
       let written = 0
       if (getEmbedModel() !== model) return written
       list.forEach((e, i) => {
@@ -75,7 +76,7 @@ export function createEmbeddingOps({ getThink, getEmbed, getEmbedModel, canEmbed
     try {
       const model = getEmbedModel()
       const r = await Promise.race([embedFn([text], { query: true }), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('超时')), timeoutMs) })])
-      return model === getEmbedModel() ? r[0] || null : null
+      return model === getEmbedModel() && Array.isArray(r) ? r[0] || null : null
     } catch (error) {
       log.debug('线索算向量失败：', error instanceof Error ? error.message : String(error))
       return null

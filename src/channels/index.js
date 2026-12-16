@@ -40,7 +40,7 @@ export * from './ids.js'
 /**
  * 连接发出来的事件。message 里的 msg 是通用形状（见 qq/convert.js 的 parseMessageEvent）：
  *   { platform, kind, chatId, userId, groupId, nickname, text, mentioned, messageId, replyId, images, stickers, records, files, segments, raw … }
- * @typedef {{ type: 'message', msg: Record<string, unknown> } | { type: 'poke', poke: Record<string, unknown> } | { type: 'notice', notice: Record<string, unknown> } | { type: 'raw', event: Record<string, unknown> } | { type: 'state', state: string } | { type: 'delivered', chatId: string, message: Record<string, unknown>[], note?: string, messageId?: string, system?: boolean }} ChannelEvent
+ * @typedef {{ type: 'message', msg: Record<string, unknown> } | { type: 'poke', poke: Record<string, unknown> } | { type: 'notice', notice: Record<string, unknown> } | { type: 'typing', typing: Record<string, unknown> } | { type: 'raw', event: Record<string, unknown> } | { type: 'state', state: string } | { type: 'delivered', chatId: string, message: Record<string, unknown>[], note?: string, messageId?: string, system?: boolean }} ChannelEvent
  */
 
 /** L2 能力分类定义（供平台矩阵分组展示）。 */

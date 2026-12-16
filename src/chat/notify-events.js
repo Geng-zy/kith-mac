@@ -1,12 +1,15 @@
 // QQ 通知和戳一戳：记流水、过滤白名单、把戳一戳转成一条消息。
 import { blockedGroupTrigger } from '../core/member-filter.js'
 
+const MAX_RECALL_SNIPPET = 80
+
 /**
  * @typedef {{ platform?: string, groupId?: string, userId: string, people: string[], raw?: unknown }} NoticeEvent
  * @typedef {{ groupId?: string, userId: string, chatId: string, raw?: unknown }} PokeEvent
+ * @typedef {{ chatId: string, text: string, kind?: string, messageId?: string, operatorId?: string, userId?: string, groupId?: string }} NoticeNote
  * @param {{
- *   getConfig: () => Record<string, unknown> & { ownerQQ?: unknown, allow?: { groups?: unknown[], private?: unknown[] }, platforms?: Record<string, { ownerQQ?: unknown, allow?: { groups?: unknown[], private?: unknown[] } } | undefined> },
- *   channels: { get: (platform: string) => { label?: string, member: (chatId: string, uid: string, opts?: Record<string, unknown>) => Promise<{ card?: string, nickname?: string } | null | undefined>, noticeText: (n: NoticeEvent, ctx: { name: (id: unknown) => string, ownMessage: (id: unknown) => boolean }) => { chatId: string, text: string } | null } | null | undefined },
+ *   getConfig: () => Record<string, unknown> & { ownerQQ?: unknown, chat?: { recallReaction?: string }, allow?: { groups?: unknown[], private?: unknown[] }, platforms?: Record<string, { ownerQQ?: unknown, allow?: { groups?: unknown[], private?: unknown[] } } | undefined> },
+ *   channels: { get: (platform: string) => { label?: string, member: (chatId: string, uid: string, opts?: Record<string, unknown>) => Promise<{ card?: string, nickname?: string } | null | undefined>, noticeText: (n: NoticeEvent, ctx: { name: (id: unknown) => string, ownMessage: (id: unknown) => boolean }) => NoticeNote | null } | null | undefined },
  *   logChat: (chatId: string, who: string, text: string) => void,
  *   noticesFor: Map<string, string[]>,
  *   sentIds: Set<string>,
@@ -18,11 +21,12 @@ import { blockedGroupTrigger } from '../core/member-filter.js'
  *   pokeAt: Map<string, number>,
  *   log: { info: (...a: unknown[]) => void },
  *   onMessage: (msg: unknown) => Promise<unknown>,
+ *   recallCache?: { take: (chatId: string, messageId: string) => { userId: string, nickname: string, text: string, at: number } | null } | null,
  * }} deps
  */
 export function createNotifyEvents({
   getConfig, channels, logChat, noticesFor, sentIds,
-  isDisposed, hooks, titleFilter, channelOf, lastPoker, pokeAt, log, onMessage,
+  isDisposed, hooks, titleFilter, channelOf, lastPoker, pokeAt, log, onMessage, recallCache = null,
 }) {
   /** notice 是连接认出的通知：{ platform, groupId, userId, people, raw }。 @param {NoticeEvent | null | undefined} notice */
   async function onNotice(notice) {
@@ -49,6 +53,22 @@ export function createNotifyEvents({
     if (isDisposed()) return
     const note = channel.noticeText(notice, { name: (id) => names.get(String(id)) || String(id), ownMessage: (id) => sentIds.has(`${notice.platform}:${id}`) })
     if (!note) return
+    if (note.kind === 'recall') {
+      const reaction = cfg.chat?.recallReaction === 'ignore' ? 'ignore' : 'tactful'
+      if (reaction === 'ignore') return
+      const scopeChatId = platform === 'qq' ? note.chatId : `${platform}:${note.chatId}`
+      const hit = note.messageId && recallCache ? recallCache.take(scopeChatId, note.messageId) : null
+      let promptNote = `${note.text}（未留存原文，不必刻意追问，除非对方自己提起）`
+      if (hit && hit.text) {
+        const clean = hit.text.replace(/\s+/g, ' ').trim()
+        const snippet = clean.length > MAX_RECALL_SNIPPET ? clean.slice(0, MAX_RECALL_SNIPPET - 1) + '…' : clean
+        promptNote = `${note.text}（撤回前内容：「${snippet}」；若对方只是轻松口误/打趣可自然轻调侃一句，若是错别字、尴尬或隐私内容则体面装作没看见）`
+      }
+      // 持久化流水仅记录通用撤回提示，绝不把撤回原文落盘
+      logChat(note.chatId, '系统', `【系统】${note.text}`)
+      noticesFor.set(note.chatId, [...(noticesFor.get(note.chatId) || []), promptNote].slice(-8))
+      return
+    }
     logChat(note.chatId, '系统', `【系统】${note.text}`)
     noticesFor.set(note.chatId, [...(noticesFor.get(note.chatId) || []), note.text].slice(-8))
   }

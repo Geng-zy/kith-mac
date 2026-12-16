@@ -1,7 +1,9 @@
 // 引用消息的补取：引用段只有 message_id 时，从历史里找回原文。
+import { expandQuotedForwards } from '../../forward-format.js'
+
 /**
  * @typedef {Record<string, unknown> & { data?: { url?: unknown, file?: unknown } }} QuoteSeg
- * @typedef {{ images?: QuoteSeg[], stickers?: QuoteSeg[] } & Record<string, unknown>} QuoteParsed
+ * @typedef {{ text?: string, images?: QuoteSeg[], stickers?: QuoteSeg[], forwards?: unknown[], forwardExpanded?: boolean } & Record<string, unknown>} QuoteParsed
  * @param {{
  *   call: (action: string, params: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
  *   targetOf: (chatId: string) => { kind: string, id: string } | null,
@@ -9,9 +11,10 @@
  *   fetchHistory: (chatId: string, count: number, opts?: Record<string, unknown>) => Promise<Array<Record<string, unknown>>>,
  *   log: import('../../../../types/kith-core.d.ts').Logger,
  *   isLegacyDirectRecord: (msg: unknown) => boolean,
+ *   readForward?: (id: unknown, opts?: { maxDepth?: number }) => Promise<{ lines: string[], images: unknown[], stickers: unknown[] }>,
  * }} deps
  */
-export function createQuoteApi({ call, targetOf, parse, fetchHistory, log, isLegacyDirectRecord }) {
+export function createQuoteApi({ call, targetOf, parse, fetchHistory, log, isLegacyDirectRecord, readForward }) {
   /** @param {QuoteSeg | null | undefined} seg */
   const quoteSegUsable = (seg) => {
     const d = (seg && seg.data) || {}
@@ -73,6 +76,13 @@ export function createQuoteApi({ call, targetOf, parse, fetchHistory, log, isLeg
         if (!quoteNeedsHistory(again)) parsed = again
         else { parsed.images = [...(parsed.images || []), ...(again.images || [])]; parsed.stickers = [...(parsed.stickers || []), ...(again.stickers || [])] }
       }
+    }
+    if (readForward && Array.isArray(parsed.forwards) && parsed.forwards.length) {
+      const expanded = await expandQuotedForwards(parsed, {
+        readForward,
+        onError: (error) => log.debug(`引用里的合并转发展开失败（${id}）：`, error instanceof Error ? error.message : String(error)),
+      })
+      parsed = { ...parsed, text: expanded.text, images: expanded.images, stickers: expanded.stickers, forwardExpanded: true }
     }
     return { time, userId, nickname, msg: parsed }
   }

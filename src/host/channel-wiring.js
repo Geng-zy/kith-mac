@@ -131,6 +131,8 @@ export function createHostChannels({
       hub.onPoke(/** @type {Parameters<HostHub['onPoke']>[0]} */ (e.poke)).catch((err) => log.error('处理戳一戳出错：', err instanceof Error ? err.message : String(err)))
     } else if (e.type === 'notice') {
       hub.onNotice(/** @type {Parameters<HostHub['onNotice']>[0]} */ (e.notice)).catch((err) => log.debug('处理通知出错：', err instanceof Error ? err.message : String(err)))
+    } else if (e.type === 'typing') {
+      hub.onTyping?.(/** @type {Parameters<NonNullable<HostHub['onTyping']>>[0]} */ (e.typing))
     } else if (e.type === 'delivered') {
       hub.onDelivered(/** @type {Parameters<HostHub['onDelivered']>[0]} */ (/** @type {unknown} */ (e)))
     }

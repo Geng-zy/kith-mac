@@ -7,6 +7,7 @@ import { createChannels, normChat, parseChat } from '../channels/index.js'
 import { createQqChannel } from '../channels/qq/index.js'
 import { createRecentMedia } from './recent-media.js'
 import { createStickerStash } from './sticker-stash.js'
+import { createRecallCache } from './recall-cache.js'
 
 /**
  * @typedef {Record<string, unknown>} DynamicRecord
@@ -179,6 +180,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
   const recentFiles = new Map()
   const stickerStashFactory = /** @type {(opts: Record<string, unknown>) => ReturnType<typeof createStickerStash>} */ (createStickerStash)
   const stickerStash = stickerStashFactory({ file: () => dataDir('sticker-stash.json'), log })
+  const recallCache = createRecallCache()
   /** @type {Set<string>} */
   const slowNoticeSent = new Set()
   /** @type {Map<ReturnType<typeof setTimeout>, string>} */
@@ -500,6 +502,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
       collection.clear()
     }
     stickerStash.clear()
+    recallCache.clear()
     turnEpochs.clear()
     secretaryLogs.clear()
     running.clear()
@@ -537,6 +540,7 @@ export function createHubRuntime({ dsh, getConfig, log, channels: initialChannel
     recentMedia,
     recentFiles,
     stickerStash,
+    recallCache,
     slowNoticeSent,
     slowTimers,
     pauses,

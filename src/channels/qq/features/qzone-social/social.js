@@ -33,6 +33,20 @@ import { createQzoneOneBot } from '../../qzone-web.js'
 /** @param {unknown} err */
 const errMsg = (err) => (err instanceof Error ? err.message : String(err))
 
+/** 外部网关有时会把 QZone 正常的空列表响应（"code":0 且 "msglist":null）误判为响应结构异常。 @param {unknown} err */
+function isEmptyQzoneListError(err) {
+  const msg = errMsg(err)
+  return /"code"\s*:\s*0\b/i.test(msg) && /"msglist"\s*:\s*null\b/i.test(msg)
+}
+
+/** 识别 QQ 空间登录态过期（code=-3000）。 @param {unknown} err */
+function isQzoneAuthExpiredError(err) {
+  const msg = errMsg(err)
+  return /(?:sub)?code\s*[=:]\s*-3000\b/i.test(msg) || /登录态已过期/.test(msg)
+}
+
+const QZONE_AUTH_EXPIRED_MSG = 'QQ 空间登录态已过期（code=-3000），请检查 QQ 登录状态或稍后重试'
+
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** 模型写的评论：去掉 Markdown、只要第一段、限长；不想评返回 ''。
@@ -179,7 +193,19 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
    */
   async function replyOwn(s, budget, checkpoint) {
     let done = 0
-    const list = /** @type {{ msglist?: Array<{ tid: string, comment_num?: number, time: number, content?: string, images?: unknown[], is_private?: boolean, ugc_right?: number }> } | null} */ (await onebot.call('get_qzone_msg_list', { num: 5 }, { timeoutMs: 20000 }))
+    /** @typedef {{ msglist?: Array<{ tid: string, comment_num?: number, time: number, content?: string, images?: unknown[], is_private?: boolean, ugc_right?: number }> }} QzoneMsgListRes */
+    /** @type {QzoneMsgListRes | null} */
+    let list = null
+    try {
+      list = /** @type {QzoneMsgListRes | null} */ (await onebot.call('get_qzone_msg_list', { num: 5 }, { timeoutMs: 20000 }))
+    } catch (error) {
+      if (isEmptyQzoneListError(error)) {
+        log.debug('QQ 空间说说列表为空（外部网关将 code=0 且 msglist=null 误报为结构异常，已按空列表跳过）：', errMsg(error))
+        return 0
+      }
+      if (isQzoneAuthExpiredError(error)) throw new Error(QZONE_AUTH_EXPIRED_MSG)
+      throw error
+    }
     for (const m of list?.msglist || []) {
       if (done >= budget) break
       if (!(Number(m.comment_num) > 0) || Date.now() / 1000 - m.time > 3 * 86400) continue
@@ -307,8 +333,9 @@ export function createQzoneSocial({ getConfig, onebot: rawOnebot, hub, log, mind
       const comments = scope !== 'replies' && c.commentFriends ? await browseFriends(s, Math.min(2, Math.max(0, c.maxPerDay - s.count))) : 0
       return { ok: true, message: `回了 ${replies} 条评论，评了 ${comments} 条好友说说`, replies, comments }
     } catch (error) {
-      log.warn('逛空间出错：', errMsg(error))
-      return { ok: false, message: errMsg(error) }
+      const msg = isQzoneAuthExpiredError(error) ? QZONE_AUTH_EXPIRED_MSG : errMsg(error)
+      log.warn('逛空间出错：', msg)
+      return { ok: false, message: msg }
     } finally {
       try { save(s) } catch (error) { log.warn('空间状态保存失败：', errMsg(error)) }
       busy = false

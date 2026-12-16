@@ -78,7 +78,7 @@ export function registerConfigSecrets(cfg) {
  * @param {{ get: (id: string) => unknown }} deps.channels
  * @param {{ resetInbox: () => void, resetAccount: () => void, state: () => string, stop: () => void, restart: () => void, start: () => void }} deps.qq
  * @param {() => { refresh: () => void } | null} deps.getBridge
- * @param {() => { mind?: { self?: { change: (patch: { what: string, content: string, why: string }, meta: { by: string }) => void } } } | null} deps.getMind
+ * @param {() => { mind?: { self?: { change: (patch: { what: string, content: string, why: string }, meta: { by: string }) => void } }, resetEmbedCooldown?: () => void } | null} deps.getMind
  * @param {() => { sync: () => Promise<unknown>, emit: (ev: string, ...args: unknown[]) => void } | null} deps.getMods
  * @param {() => void} deps.scheduleBackup
  * @param {{ warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
@@ -147,6 +147,13 @@ export function applyConfigTransitions({
   if (bridge && beforeBridge?.dshTools !== afterBridge?.dshTools) bridge.refresh()
 
   const mind = getMind()
+  if (mind) {
+    const beforeMind = /** @type {{ embedKey?: unknown, embedBackend?: unknown } | undefined} */ (before.mind)
+    const afterMind = /** @type {{ embedKey?: unknown, embedBackend?: unknown } | undefined} */ (cfg.mind)
+    if (beforeMind?.embedKey !== afterMind?.embedKey || beforeMind?.embedBackend !== afterMind?.embedBackend) {
+      mind.resetEmbedCooldown?.()
+    }
+  }
   if (mind && String(before.ownerName || '') !== String(cfg.ownerName || '') && String(cfg.ownerName || '').trim()) {
     try {
       mind.mind?.self?.change({ what: 'ownerCall', content: String(cfg.ownerName).trim(), why: '管理员在面板里改了称呼' }, { by: 'owner' })

@@ -8,9 +8,10 @@
  *   createRerankClient: typeof import('../mind/index.js').createRerankClient,
  *   paramOf: typeof import('../mind/index.js').paramOf,
  *   createHash: typeof import('node:crypto').createHash,
+ *   log?: { warn?: (...a: unknown[]) => void },
  * }} deps
  */
-export function createEmbedding({ mind, opts, localEmbedding, createEmbedClient, createRerankClient, paramOf, createHash }) {
+export function createEmbedding({ mind, opts, localEmbedding, createEmbedClient, createRerankClient, paramOf, createHash, log }) {
   const embedBackend = () => opts.getConfig?.()?.mind?.embedBackend === 'local' ? 'local' : 'remote'
   const embedUrl = () => String(mind.setting('memory.embedUrl') || '').trim().replace(/\/+$/, '')
   const localIdentity = 'local:bge-small-zh-v1.5-int8'
@@ -20,6 +21,7 @@ export function createEmbedding({ mind, opts, localEmbedding, createEmbedClient,
     model: () => String(mind.setting('memory.embedModel') || ''),
     key: () => opts.embedKey?.() || '',
     fetch: opts.fetch,
+    log,
   })
   const rerankRemote = createRerankClient({
     url: () => String(mind.setting('memory.embedUrl') || ''),
@@ -51,5 +53,5 @@ export function createEmbedding({ mind, opts, localEmbedding, createEmbedClient,
       rerank: async (cue, candidates, options) => embedBackend() === 'local' ? [] : rerankRemote(cue, candidates, options),
     })
   }
-  return { embeddingStatus, connect }
+  return { embeddingStatus, connect, resetCooldown: () => embedRemote.reset() }
 }

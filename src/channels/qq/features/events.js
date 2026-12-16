@@ -1,5 +1,5 @@
-// QQ 入站事件的二次归类：戳一戳、群文件、通知。
-import { noticeText } from '../notices.js'
+// QQ 入站事件的二次归类：戳一戳、群文件、通知、正在输入。
+import { noticeText, typingEvent } from '../notices.js'
 
 /**
  * @typedef {Record<string, unknown>} EventRec
@@ -60,5 +60,8 @@ export function createEventApi({ call, parse, selfId, faceName }) {
 
     /** @param {{ raw: EventRec }} notice @param {{ name?: (qq: unknown) => string, ownMessage?: (id: unknown) => boolean }} [opts] */
     noticeText: (notice, { name, ownMessage } = {}) => noticeText(notice.raw, { botQQ: selfId(), name, ownMessage, faceName }),
+
+    /** 对方「正在输入」子事件 → 规范化 typing 信号。 @param {EventRec | null | undefined} ev */
+    typingOf: (ev) => typingEvent(ev, { botQQ: selfId() }),
   }
 }

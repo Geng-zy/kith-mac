@@ -1,0 +1,44 @@
+[
+  {
+    "path": "src/channels/forward-format.js",
+    "area": "channels",
+    "owner": "channels-core",
+    "verdict": "keep",
+    "evidence": "113 行，零外部依赖的平台无关合并转发文本格式化与引用摘要展开辅助；被 src/channels/qq/forward.js、src/channels/qq/features/quote.js、src/chat/quote.js、src/chat/hub.js、src/chat/on-message.js 复用，解除 chat 对 qq 内部实现的直接依赖；由 test/forward.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/channels/qq/cards.js",
+    "area": "channels",
+    "owner": "qq-channel",
+    "verdict": "keep",
+    "evidence": "244 行，零依赖纯函数模块，承载 QQ JSON（B 站/网易云/QQ 音乐/multimsg）与线性抗 ReDoS XML 卡片解析；由 src/channels/qq/convert.js 导入并重导出以保持 convert.js 内聚精简；由 test/cards-and-group-quote.test.js 与 test/forward.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/chat/recall-cache.js",
+    "area": "chat",
+    "owner": "chat-hub",
+    "verdict": "keep",
+    "evidence": "166 行，依赖 src/channels/index.js 的 normChat；纯内存撤回原文短期缓存，按规范化会话 ID 严格隔离私聊与群聊作用域，提供 TTL 与单会话/全局容量淘汰且绝不落盘；供 src/chat/hub-runtime.js、src/chat/on-message.js 与 src/chat/notify-events.js 调用，由 test/recall-typing.test.js 覆盖验证。"
+  },
+  {
+    "path": "test/recall-typing.test.js",
+    "area": "test",
+    "owner": "test-chat",
+    "verdict": "keep",
+    "evidence": "236 行，依赖 src/core/config.js、src/channels/qq/notices.js、src/chat/recall-cache.js、src/chat/notify-events.js、src/chat/attention.js；5 个单测覆盖 chat.recallReaction 归一化、撤回元数据与 typingEvent 解析、recallCache TTL/容量/刷新不误淘汰/跨会话隔离、tactful 原文不落盘与 ignore 模式，以及私聊 typing 顺延硬上限。"
+  },
+  {
+    "path": "test/cards-and-group-quote.test.js",
+    "area": "test",
+    "owner": "test-chat",
+    "verdict": "keep",
+    "evidence": "290 行，依赖 src/channels/qq/convert.js、src/chat/group-context.js、src/chat/quote-format.js；3 个单测覆盖 B 站/网易云/QQ 音乐 JSON 卡片（含跨关键词不误判与截断）、线性抗 ReDoS XML 卡片，以及 group-context.js 对超出最近 20 条 fresh 窗口和 older 窗口的旧引用补查（含合并转发摘要与本地 groupBuf 兜底懒展开）。"
+  },
+  {
+    "path": "test/v300-fixes.test.js",
+    "area": "test",
+    "owner": "test-mind",
+    "verdict": "keep",
+    "evidence": "278 行，依赖 src/mind/memory/embed-client.js、src/mind/memory/embedding-ops.js、src/channels/qq/features/qzone-social/social.js、src/channels/qq/features/diary/qzone.js、src/channels/qq/qzone-parse.js、src/mind-adapter/lifecycle.js；3 个单测覆盖向量 401/402/403 冷却熔断与恢复、QZone 空说说列表兼容与 code=-3000 提示，以及启动 inferTraits 回退模型与可清理延迟重试。"
+  }
+]

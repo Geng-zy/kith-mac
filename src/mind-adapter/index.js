@@ -84,7 +84,7 @@ export { windowOf, personOf }
  *   trashDir?: string,           // 旧快照移去哪（默认 ~/.Trash，不直接删）
  *   persona?: () => ({ name?: string, body: string } | null),   // 当前面板里的人格卡
  *   legacyDir?: string,          // Kith 旧数据目录：第一次启动从这里迁移；恢复备份后从这里找恢复前的库
- *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string }) => Promise<string | { text: string, tokens?: number }>,   // 调模型
+ *   ask?: (o: { system: string, text: string, maxTokens: number, reasoningEffort?: string, scene: string, model?: { provider: string, model: string } }) => Promise<string | { text: string, tokens?: number }>,   // 调模型
  *   embedKey?: () => string,     // 向量接口密钥
  *   fetch?: typeof fetch,
  *   random?: () => number,
@@ -129,9 +129,9 @@ export function createMindAdapter(opts) {
   const mem = mind.memory
 
   const localEmbedding = opts.localEmbedding || createEmbedder(fileURLToPath(new URL('../../models/', import.meta.url)))
-  const embedding = createEmbedding({ mind, opts, localEmbedding, createEmbedClient, createRerankClient, paramOf, createHash })
+  const embedding = createEmbedding({ mind, opts, localEmbedding, createEmbedClient, createRerankClient, paramOf, createHash, log })
   embedding.connect(mem)
-  const { embeddingStatus } = embedding
+  const { embeddingStatus, resetCooldown: resetEmbedCooldown } = embedding
 
   // 本地小模型（内心活动用）：路径来自心智设置；留空就用 Kith 的安装位置 ~/Kith/mind（和翻唱的 ~/Kith/rvc 一样）
   const local = opts.localModel || createLocalModel({
@@ -333,7 +333,11 @@ export function createMindAdapter(opts) {
 
   const { replayDeletionsAfterRestore } = createRestore({ opts, mind, mem, log })
 
-  const selfKit = createSelf({ mind, mem, opts, log, ownerOf, outreach, now })
+  const selfKit = createSelf({
+    mind, mem, opts, log, ownerOf, outreach, now,
+    askWithModel: /** @type {Parameters<typeof createSelf>[0]['askWithModel']} */ (askWithTimeout || null),
+    effortFor,
+  })
   const { changeSelf, inferTraits, resolveOwnerAbsence, missOwner, syncPersona } = selfKit
 
   const { dailySnapshot, backupFiles } = createSnapshot({ opts, mind, log, trashDir })
@@ -358,10 +362,11 @@ export function createMindAdapter(opts) {
     outreach.clearRuntime()
     inner.clearRuntime()
     feelings.clearRuntime()
+    resetEmbedCooldown()
     return result
   }
 
-  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, resetMemory, start, close,
+  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, resetEmbedCooldown, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, resetMemory, start, close,
     /** @param {Parameters<typeof mind.selfPrompt>[0]} [options] */
     selfPrompt: (options) => mind.selfPrompt(options),
     /** @param {string} chatId */

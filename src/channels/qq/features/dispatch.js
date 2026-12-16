@@ -6,6 +6,7 @@
  *   getChannel: () => {
  *     parse: (ev: Parameters<typeof import('../convert.js').parseMessageEvent>[0]) => Record<string, unknown>,
  *     pokeOf: (ev: Record<string, unknown>) => Record<string, unknown> | null,
+ *     typingOf?: (ev: Record<string, unknown>) => Record<string, unknown> | null,
  *     groupFileMessage: (ev: Record<string, unknown>) => Promise<Record<string, unknown> | null>,
  *     noticeOf: (ev: Record<string, unknown>) => Record<string, unknown> | null,
  *   },
@@ -26,6 +27,9 @@ export function createDispatcher({ emit, inbox, getChannel, isDisposed, log }) {
     } else if (ev.notice_type === 'notify' && ev.sub_type === 'poke') {
       const poke = channel.pokeOf(ev)
       if (poke) emit({ type: 'poke', poke })
+    } else if (ev.notice_type === 'notify' && ev.sub_type === 'input_status') {
+      const typing = channel.typingOf?.(ev)
+      if (typing) emit({ type: 'typing', typing })
     } else if (ev.notice_type === 'group_upload') {
       // 群文件是单独的通知，不是消息：转成一条文件消息走正常流程（白名单、头衔过滤都照旧）
       channel.groupFileMessage(ev).then((msg) => { if (msg && !isDisposed()) emit({ type: 'message', msg }) }).catch((/** @type {unknown} */ error) => log.warn('处理群文件出错：', error instanceof Error ? error.message : String(error)))

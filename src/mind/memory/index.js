@@ -73,7 +73,7 @@ export function createMemory(deps) {
   // 外面接进来的能力：想（模型）、算向量、此刻的心情和精力
   /** @type {((req: { scene: string, system: string, text: string, maxTokens: number }) => Promise<string | { text?: string, tokens?: number }>) | null} */
   let think = null
-  /** @type {((texts: string[], opts?: { query?: boolean }) => Promise<number[][]>) | null} */
+  /** @type {((texts: string[], opts?: { query?: boolean }) => Promise<number[][] | null>) | null} */
   let embed = null
   /** @type {(() => string | null) | null} */
   let embeddingIdentity = null

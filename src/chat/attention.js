@@ -1,5 +1,5 @@
 /**
- * @typedef {{ chat: { chatId: string, kind: string }, texts: string[], privateMessages?: Array<{ text: string, mid?: string }>, images: Array<Record<string, unknown>>, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, senders: Set<string>, wantVoice: boolean, timer: ReturnType<typeof setTimeout> | null, firstAt: number, mode: string, count: number, waiting?: boolean, stickerPick?: number, mustReply?: boolean, nonOwnerCall?: boolean, query?: string, speakers?: string[], contextEntryIds?: string[], autoReply?: unknown, retryContent?: Array<Record<string, unknown>>, retryQuery?: string, retryObservations?: Array<{ speaker: string, text: string, replyId?: unknown }>, retrySpeakers?: string[], retryContextEntryIds?: string[], retryRefs?: Record<string, unknown> }} PendingBatch
+ * @typedef {{ chat: { chatId: string, kind: string }, texts: string[], privateMessages?: Array<{ text: string, mid?: string }>, images: Array<Record<string, unknown>>, observations: Array<{ speaker: string, text: string, replyId?: unknown }>, senders: Set<string>, wantVoice: boolean, timer: ReturnType<typeof setTimeout> | null, fireAt?: number, typingExtendedMs?: number, firstAt: number, mode: string, count: number, waiting?: boolean, stickerPick?: number, mustReply?: boolean, nonOwnerCall?: boolean, query?: string, speakers?: string[], contextEntryIds?: string[], autoReply?: unknown, retryContent?: Array<Record<string, unknown>>, retryQuery?: string, retryObservations?: Array<{ speaker: string, text: string, replyId?: unknown }>, retrySpeakers?: string[], retryContextEntryIds?: string[], retryRefs?: Record<string, unknown> }} PendingBatch
  * @typedef {{ allowed: number, blocked: number, lastAt: number, days?: Record<string, { allowed: number, blocked: number }> }} SecretaryRow
  * @param {{
  *   MAX_MESSAGE_IMAGES: number,
@@ -41,9 +41,11 @@
  *   targetModel: (chat: { chatId: string, kind?: string, userId?: string, groupId?: string }) => { provider: string, model: string } | null | undefined,
  *   turnEpochs: Map<string, { token: number, st?: { rewriting?: boolean } }>,
  *   writeJson: (file: string, data: unknown) => void,
+ *   typingExtendMs?: number,
+ *   typingMaxExtendMs?: number,
  * }} deps
  */
-export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked, attentionPriority, attentionQueue, attentionRetryTimers, bump, busy, defaultModel, dsh, flushing, getConfig, getMind, groupBuf, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupPrompt, groupRefs, isBusy, interruptDelivery, isDisposed, isOwner, isSessionBackoff, lastSpeaker, log, pending, pushToSession, release, running, secretaryLogs, secretaryStats, secretaryStatsFile, stickerStash, targetModel, turnEpochs, writeJson }) {
+export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked, attentionPriority, attentionQueue, attentionRetryTimers, bump, busy, defaultModel, dsh, flushing, getConfig, getMind, groupBuf, groupEngagedRun, groupInterjects, groupKey, groupMusts, groupPrompt, groupRefs, isBusy, interruptDelivery, isDisposed, isOwner, isSessionBackoff, lastSpeaker, log, pending, pushToSession, release, running, secretaryLogs, secretaryStats, secretaryStatsFile, stickerStash, targetModel, turnEpochs, writeJson, typingExtendMs = 2500, typingMaxExtendMs = 6000 }) {
   /** @param {unknown} err */
   const errMsg = (err) => (err instanceof Error ? err.message : String(err))
   /** @param {{ chatId: string, kind: string }} chat @param {Array<{ type: string, text?: string } & Record<string, unknown>>} content @param {string | undefined} senderId @param {boolean} wantVoice @param {string} [mode] @param {{ stickerPick?: number, observedText?: string, replyId?: unknown, messageId?: unknown }} [extra] */
@@ -83,8 +85,51 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
     const wait = (group ? m.groupWaitSec : m.waitSec) * 1000
     const max = (group ? m.groupMaxSec : m.maxSec) * 1000
     const left = Math.max(0, max - (Date.now() - p.firstAt))
-    p.timer = setTimeout(() => flush(chat.chatId), Math.min(wait, left))
+    const delay = Math.min(wait, left)
+    p.fireAt = Date.now() + delay
+    p.timer = setTimeout(() => flush(chat.chatId), delay)
     p.timer.unref?.()
+  }
+
+  /**
+   * 私聊防抢话：等待合并窗口期间收到对方「正在输入」信号时，适度顺延触发计时，
+   * 单次最多顺延 typingExtendMs，单轮累计顺延不超过 typingMaxExtendMs。
+   * @param {{ chatId?: string, kind?: string, userId?: string, active?: boolean, platform?: string } | null | undefined} ev
+   */
+  function onTyping(ev) {
+    if (isDisposed() || !ev || ev.active === false) return false
+    if (!getConfig().merge?.enabled) return false
+    const isPrivate = ev.kind === 'private' || String(ev.chatId || '').startsWith('private:') || String(ev.chatId || '').includes(':private:')
+    if (!isPrivate) return false
+    const uid = String(ev.userId || '').trim()
+    const platform = String(ev.platform || 'qq').trim()
+    const candidates = [ev.chatId, uid ? `private:${uid}` : '', uid && platform ? `${platform}:private:${uid}` : ''].filter(Boolean)
+    /** @type {string} */
+    let chatId = ''
+    /** @type {PendingBatch | undefined} */
+    let p
+    for (const c of candidates) {
+      const key = String(c)
+      const hit = pending.get(key)
+      if (hit) { chatId = key; p = hit; break }
+    }
+    if (!p || p.chat.kind !== 'private' || !p.timer || p.waiting || flushing.has(chatId)) return false
+    if (uid && p.senders.size && !p.senders.has(uid)) return false
+    const used = p.typingExtendedMs || 0
+    const budget = typingMaxExtendMs - used
+    if (budget <= 0) return false
+    const now = Date.now()
+    const currentFireAt = p.fireAt || now
+    const desiredFireAt = now + typingExtendMs
+    if (desiredFireAt <= currentFireAt) return false
+    const add = Math.min(desiredFireAt - currentFireAt, budget)
+    if (add <= 0) return false
+    p.typingExtendedMs = used + add
+    p.fireAt = currentFireAt + add
+    clearTimeout(p.timer)
+    p.timer = setTimeout(() => flush(chatId), Math.max(0, p.fireAt - now))
+    p.timer.unref?.()
+    return true
   }
 
   /** @param {string} chatId @param {number} [delay] @param {{ reset?: boolean }} [opts] */
@@ -336,7 +381,7 @@ export function createAttentionQueue({ MAX_MESSAGE_IMAGES, RANK, askModel, atten
   }
 
   /** 她这一轮说完了（或者没说）：放开，把这期间攒下的消息交给她。 */
-  return { enqueue, flush, scheduleAttentionRetry, recordSecretary }
+  return { enqueue, flush, onTyping, scheduleAttentionRetry, recordSecretary }
 }
 
 /**

@@ -3,6 +3,7 @@
 // 命令与群聊/心智门禁逻辑下沉至 chat/on-message-gate.js。
 
 import { randomUUID } from 'node:crypto'
+import { forwardRefKey } from '../channels/forward-format.js'
 import { collectStickers } from './sticker-collect.js'
 import { createInboundGate } from './on-message-gate.js'
 import { groupMemberRestriction, ignoredGroupMember } from '../core/member-filter.js'
@@ -52,21 +53,31 @@ export function createOnMessageHandler(d) {
     LEGACY_PLATFORM, animatedNote, bump, canSeeFor, channelOf, checkAllowed, enqueue,
     forwardBody, getConfig, groupBuf, groupKey, imagesOf, indentBody, inlineLabel, isMuted,
     isOwner, log, logChat, maybeReact, normChat, onActivity, onCommand, ownerAuthorizationRevision,
-    parseChat, privateSources, quoteImages, quoteInline, quotedInfo, recentFiles,
+    parseChat, privateSources, quoteImages, quoteInline, quotedInfo, recallCache, recentFiles,
     recentMedia, senderLabel, sentIds, stickerStash, stickers, titleFilter, lastPrivateAt,
     transcribe, wantsVoice, getMind, getSelfId, setSelfId, setLastChat, setLastOwner, isDisposed,
   } = /** @type {OnMessageDeps} */ (/** @type {unknown} */ (d))
 
   const gate = createInboundGate(d)
+  const MAX_MEMORY_FORWARD_CHARS = 1500
 
   /** 把消息里的「[合并转发]」换成里面的聊天记录，里面的图片并进这条消息一起给她看。 @param {InboundMsg} msg @param {string} text */
   async function expandForwards(msg, text) {
     let out = text
-    for (const id of (msg.forwards || []).slice(0, 5)) {
-      const r = await channelOf(msg.chatId).forward(id)
+    const seen = new Set()
+    for (const ref of (msg.forwards || []).slice(0, 5)) {
+      const fk = forwardRefKey(ref)
+      if (fk) {
+        if (seen.has(fk)) continue
+        seen.add(fk)
+      }
+      const r = await channelOf(msg.chatId).forward(ref)
       msg.images.push(...r.images)
       msg.stickers.push(...r.stickers)
-      out = out.replace('[合并转发]', forwardBody(r))
+      const body = forwardBody(r)
+      const match = /\[合并转发(?:：[^\]\n]*)?\]/.exec(out)
+      if (!r.lines.length && match && match[0].startsWith('[合并转发：')) continue
+      out = match ? out.replace(match[0], body) : (out ? `${out}\n${body}` : body)
     }
     return out
   }
@@ -130,11 +141,15 @@ export function createOnMessageHandler(d) {
     if (msg.kind === 'group') {
       const buf = groupBuf.get(groupKey(msg.chatId)) || []
       const entryText = msg.text || (!voiceCfg?.asr && msg.records.length ? '[发来一条语音]' : '')
-      const entry = { contextEntryId: randomUUID(), t: now, uid: msg.userId, nick: msg.nickname, text: entryText, observedText: entryText, at: Boolean(!backgroundOnly && msg.mentioned), backgroundOnly, systemCard: looksLikeSystemCard(entryText), records: msg.records, mid: String(msg.messageId || ''), direct: false, replyId: msg.replyId, images: msg.images, stickers: msg.stickers, voicePromise: null, voiceText: '' }
+      const entry = { contextEntryId: randomUUID(), t: now, uid: msg.userId, nick: msg.nickname, text: entryText, observedText: entryText, at: Boolean(!backgroundOnly && msg.mentioned), backgroundOnly, systemCard: looksLikeSystemCard(entryText), records: msg.records, mid: String(msg.messageId || ''), direct: false, replyId: msg.replyId, images: msg.images, stickers: msg.stickers, forwards: msg.forwards?.length ? msg.forwards : undefined, forwardPromise: null, voicePromise: null, voiceText: '' }
       groupEntry = entry
       buf.push(entry)
       while (buf.length > 40) buf.shift()
       groupBuf.set(groupKey(msg.chatId), buf)
+    }
+    if (msg.messageId && String(msg.messageId) !== '0') {
+      const recallText = msg.text || (msg.images?.length ? '[图片]' : msg.stickers?.length ? '[表情]' : msg.records?.length ? '[语音]' : '')
+      recallCache?.remember(msg.chatId, String(msg.messageId), { userId: msg.userId, nickname: msg.nickname, text: recallText, at: now })
     }
     if (backgroundOnly) { rememberIncomingMedia(); logChat(msg.chatId, msg.nickname, msg.text, msg.userId); return }
 
@@ -154,6 +169,20 @@ export function createOnMessageHandler(d) {
       if (groupEntry) groupEntry.voicePromise = voicePromise
     }
 
+    let expandedText = msg.text
+    let forwardsDone = false
+    const ensureForwardsExpanded = async () => {
+      if (forwardsDone || !msg.forwards?.length) return expandedText
+      forwardsDone = true
+      expandedText = await expandForwards(msg, msg.text)
+      return expandedText
+    }
+
+    if (msg.kind === 'private' && msg.forwards?.length) {
+      await ensureForwardsExpanded()
+      if (isDisposed()) return
+    }
+
     let addressed = false
     /** @param {string} [text] */
     const perceive = (text) => {
@@ -161,9 +190,10 @@ export function createOnMessageHandler(d) {
         if (typeof mind?.perceive === 'function') mind.perceive(text === undefined ? msg : { ...msg, text, addressed })
       } catch (error) { log.debug('心智感知失败：', error instanceof Error ? error.message : String(error)) }
     }
-    if (!msg.records.length) perceive()
-    else if (!voicePromise) perceive([msg.text, '[发来一条语音]'].filter(Boolean).join(' '))
-    else voicePromise.then((t) => { if (!isDisposed()) perceive([msg.text, t || '[发来一条语音，没听清]'].filter(Boolean).join(' ')) })
+    const baseMemoryText = forwardsDone ? expandedText.slice(0, MAX_MEMORY_FORWARD_CHARS) : msg.text
+    if (!msg.records.length) perceive(forwardsDone ? baseMemoryText : undefined)
+    else if (!voicePromise) perceive([baseMemoryText, '[发来一条语音]'].filter(Boolean).join(' '))
+    else voicePromise.then((t) => { if (!isDisposed()) perceive([baseMemoryText, t || '[发来一条语音，没听清]'].filter(Boolean).join(' ')) })
     rememberIncomingMedia()
 
     if (fromOwner && /^\s*[/／]/.test(msg.text) && await gate.handleOwnerCommand(msg, ownerRevision)) return
@@ -181,9 +211,9 @@ export function createOnMessageHandler(d) {
 
     let text = msg.text
     if (msg.forwards?.length) {
-      text = await expandForwards(msg, text)
+      text = await ensureForwardsExpanded()
       if (isDisposed()) return
-      if (groupEntry) { groupEntry.text = text; groupEntry.observedText = text; groupEntry.forwardExpanded = true }
+      if (groupEntry) { groupEntry.text = text; groupEntry.observedText = text.slice(0, MAX_MEMORY_FORWARD_CHARS); groupEntry.forwardExpanded = true }
     }
     const voiceText = voicePromise ? await voicePromise : msg.records.length ? '[发来一条语音]' : ''
     if (isDisposed()) return
@@ -213,7 +243,8 @@ export function createOnMessageHandler(d) {
     if (msg.kind === 'private') lastPrivateAt.set(msg.userId, now)
     onActivity?.({ kind: 'in', chatId: msg.chatId, userId: msg.userId, nickname: msg.nickname, text, direct: msg.kind === 'private' || msg.mentioned || mode === 'must', owner: isOwner(cfg, msg.userId, msg.chatId) })
 
-    const observedText = [msg.text, voiceText].filter(Boolean).join(' ')
+    const baseObserved = forwardsDone ? expandedText.slice(0, MAX_MEMORY_FORWARD_CHARS) : msg.text
+    const observedText = [baseObserved, voiceText].filter(Boolean).join(' ')
     enqueue({ chatId: msg.chatId, kind: msg.kind, userId: msg.userId, groupId: msg.groupId, nickname: msg.nickname }, content, msg.userId, wantsVoice(msg.text), mode, { stickerPick, observedText, replyId: msg.replyId, messageId: msg.messageId })
   }
 }

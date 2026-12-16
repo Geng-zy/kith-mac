@@ -24,9 +24,10 @@
  *   sameNameNote: (entries: CtxGroupRow[]) => string,
  *   senderLabel: (chatId: string, uid: unknown) => string,
  *   pending: Map<string, { chat: { chatId: string }, images: Array<Record<string, unknown>> }>,
+ *   expandForward?: (chatId: string, forwards: unknown[], text: string) => Promise<{ text: string, images: unknown[], stickers: unknown[] }>,
  * }} deps
  */
-export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf, groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, indentBody, inlineLabel, log, pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending }) {
+export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, animatedNote, canSeeFor, engagedHint, groupBuf, groupEngagedRun, groupKey, groupName, groupRefs, imagesOf, indentBody, inlineLabel, log, pickAutoReply, quoteImages, quoteInline, quoteWho, quotedInfo, sameNameNote, senderLabel, pending, expandForward }) {
   /** @param {{ chatId: string, messageId?: string, stickers: unknown[], images: unknown[] }} msg @param {CtxGroupRow | null} [entry] */
   async function addGroupImages(msg, entry = null) {
     const p = pending.get(msg.chatId)
@@ -42,6 +43,58 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
   // 群聊这一段里群友发的图：只带最近 5 分钟内、最多 2 张（#181）。触发回复那条的图走 pending.images，这里跳过。
   const GROUP_IMAGE_WINDOW_MS = 5 * 60_000
   const GROUP_IMAGE_MAX = 2
+  const MAX_GROUP_FORWARD_EXPAND = 5
+  const GROUP_FORWARD_CONCURRENCY = 2
+  const MAX_GROUP_OBSERVED_FORWARD_CHARS = 1500
+
+  /** 群聊里未 @ 机器人时留下的合并转发：在拼上下文前懒展开并缓存，限制条数与并发防滥用。
+   * @param {string} chatId
+   * @param {CtxGroupRow[]} entries
+   */
+  async function expandGroupForwards(chatId, entries) {
+    if (typeof expandForward !== 'function') return
+    const allUnexpanded = entries.filter((x) => !x.forwardExpanded && Array.isArray(x.forwards) && x.forwards.length > 0)
+    if (!allUnexpanded.length) return
+    const candidates = allUnexpanded.slice(-MAX_GROUP_FORWARD_EXPAND)
+    for (const skipped of allUnexpanded.slice(0, -MAX_GROUP_FORWARD_EXPAND)) skipped.forwardExpanded = true
+    let idx = 0
+    const worker = async () => {
+      while (idx < candidates.length) {
+        const entry = candidates[idx++]
+        if (!entry || entry.forwardExpanded) continue
+        if (entry.forwardPromise) {
+          await entry.forwardPromise
+          continue
+        }
+        entry.forwardPromise = (async () => {
+          try {
+            const res = await expandForward(chatId, entry.forwards || [], entry.text || '')
+            if (res && typeof res.text === 'string') {
+              entry.text = res.text
+              entry.observedText = res.text.slice(0, MAX_GROUP_OBSERVED_FORWARD_CHARS)
+            }
+            if (Array.isArray(res?.images) && res.images.length) {
+              const room = Math.max(0, 4 - (entry.images?.length || 0))
+              if (room > 0) entry.images = [...(entry.images || []), ...res.images.slice(0, room)]
+            }
+            if (Array.isArray(res?.stickers) && res.stickers.length) {
+              const room = Math.max(0, 4 - (entry.stickers?.length || 0))
+              if (room > 0) entry.stickers = [...(entry.stickers || []), ...res.stickers.slice(0, room)]
+            }
+            entry.forwardExpanded = true
+          } catch (error) {
+            log.debug('群聊合并转发懒展开失败：', error instanceof Error ? error.message : String(error))
+            entry.forwardExpanded = true
+          } finally {
+            entry.forwardPromise = null
+          }
+        })()
+        await entry.forwardPromise
+      }
+    }
+    const workers = Array.from({ length: Math.min(GROUP_FORWARD_CONCURRENCY, candidates.length) }, () => worker())
+    await Promise.all(workers)
+  }
 
   /** @param {string} chatId @param {CtxGroupRow[]} fresh @param {number} room */
   async function freshGroupImages(chatId, fresh, room) {
@@ -96,12 +149,46 @@ export function createGroupContext({ IMAGE_SOURCE_PREFIX, MAX_MESSAGE_IMAGES, an
     // 这一段里还没转完的群语音：等它一下，免得交给她时那条还是空的（#197）
     const pendingVoices = fresh.filter((x) => x.voicePromise && !x.voiceText).map((x) => x.voicePromise)
     if (pendingVoices.length) await Promise.all(pendingVoices)
+    // 群聊里之前未 @ 到的合并转发：在拼上下文前懒展开并缓存，避免追问时只看到 [合并转发]
+    await expandGroupForwards(chat.chatId, [...older, ...fresh])
     for (const x of buf) x.fed = true
-    // 引用内容只在这一段真要交给她时才取（缓存在 quoteCache 里，取失败也会记一笔）
-    const need = fresh.filter((x) => x.replyId && !('quote' in x))
+    // 引用内容只在这一段真要交给她时才取（缓存在 quoteCache 里，取失败时兜底回查 groupBuf）
+    // 同时覆盖 older 与 fresh 中未解析的旧引用，并对同一 replyId 去重限流。
+    const need = [...older, ...fresh].filter((x) => x.replyId && x.quote === undefined)
     if (need.length) {
-      const infos = await Promise.all(need.map((x) => quotedInfo(x.replyId, chat)))
-      need.forEach((x, i) => { x.quote = infos[i] })
+      /** @type {Map<string, CtxGroupRow>} */
+      const bufByMid = new Map()
+      for (const row of buf) if (row.mid && row.mid !== '0') bufByMid.set(String(row.mid), row)
+      const uniqueIds = [...new Set(need.map((x) => String(x.replyId)))].slice(-10)
+      /** @type {Map<string, CtxGroupRow['quote']>} */
+      const resolved = new Map()
+      await Promise.all(uniqueIds.map(async (rid) => {
+        let info = await quotedInfo(rid, chat)
+        if (!info?.ok) {
+          const local = bufByMid.get(rid)
+          if (local) {
+            if (!local.forwardExpanded && Array.isArray(local.forwards) && local.forwards.length) {
+              await expandGroupForwards(chat.chatId, [local])
+            }
+            info = {
+              ok: true,
+              isBot: Boolean(local.self),
+              uid: local.uid,
+              who: local.nick,
+              text: String(local.text || '').trim().slice(0, local.forwardExpanded ? 800 : 600),
+              images: local.images || [],
+              stickers: local.stickers || [],
+              records: (local.records || []).length,
+              time: local.t,
+            }
+          }
+        }
+        resolved.set(rid, info)
+      }))
+      for (const x of need) {
+        const rid = String(x.replyId)
+        if (resolved.has(rid)) x.quote = resolved.get(rid)
+      }
     }
     /** @param {CtxGroupRow} x */
     const line = (x) => {

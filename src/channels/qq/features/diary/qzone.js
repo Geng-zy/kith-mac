@@ -196,14 +196,33 @@ export function createQzone({ getConfig, onebot: rawOnebot, hub, log, onDiary, p
         // 并以「没有新 id / 没有新页」作为停止条件，不假设网关一定按请求页大小给。
         const PAGE = 30
         for (let pages = 0; pages < 200; pages++) {
-          const rawPage = await onebot.call('get_qzone_msg_list', { pos, num: PAGE }, { timeoutMs: 12000 })
-          const page = rawPage && typeof rawPage === 'object' ? /** @type {{ msglist?: Array<{ tid?: string | number }>, total?: number }} */ (rawPage) : null
-          if (!Array.isArray(page?.msglist) || !Number.isInteger(page.total) || /** @type {number} */ (page.total) < 0) throw new Error('空间列表格式不完整')
-          const pageTotal = /** @type {number} */ (page.total)
+          /** @type {unknown} */
+          let rawPage
+          try {
+            rawPage = await onebot.call('get_qzone_msg_list', { pos, num: PAGE }, { timeoutMs: 12000 })
+          } catch (error) {
+            const msg = errMessage(error)
+            if (/"code"\s*:\s*0\b/i.test(msg) && /"msglist"\s*:\s*null\b/i.test(msg)) {
+              rawPage = { code: 0, msglist: [], total: 0 }
+            } else if (/(?:sub)?code\s*[=:]\s*-3000\b/i.test(msg) || /登录态已过期/.test(msg)) {
+              throw new Error('QQ 空间登录态已过期（code=-3000），请检查 QQ 登录状态或稍后重试', { cause: error })
+            } else {
+              throw error
+            }
+          }
+          const page = rawPage && typeof rawPage === 'object' ? /** @type {{ code?: number, subcode?: number, msglist?: Array<{ tid?: string | number }> | null, total?: number }} */ (rawPage) : null
+          if (page && (Number(page.code) === -3000 || Number(page.subcode) === -3000)) {
+            throw new Error('QQ 空间登录态已过期（code=-3000），请检查 QQ 登录状态或稍后重试')
+          }
+          const isEmptyNull = Boolean(page && page.msglist === null && (page.code === undefined || Number(page.code) === 0))
+          const msglist = isEmptyNull ? [] : page?.msglist
+          const rawTotal = isEmptyNull && (page?.total === undefined || page?.total === null) ? 0 : page?.total
+          if (!Array.isArray(msglist) || !Number.isInteger(rawTotal) || /** @type {number} */ (rawTotal) < 0) throw new Error('空间列表格式不完整')
+          const pageTotal = /** @type {number} */ (rawTotal)
           if (total !== null && total !== pageTotal) throw new Error('空间列表正在变化，请稍后刷新')
           total = pageTotal
           let added = 0
-          for (const item of page.msglist) {
+          for (const item of msglist) {
             if (!item?.tid) throw new Error('空间列表缺少说说 ID')
             const tid = String(item.tid)
             if (!ids.has(tid)) { ids.add(tid); added++ }
@@ -212,8 +231,8 @@ export function createQzone({ getConfig, onebot: rawOnebot, hub, log, onDiary, p
           if (ids.size >= total) { complete = true; break }
           if (!remaining.size) break
           // 空页 / 网关反复返回同一页：没有新内容就停，读不完整也不判删除
-          if (!page.msglist.length || added === 0) break
-          pos += page.msglist.length
+          if (!msglist.length || added === 0) break
+          pos += msglist.length
         }
         const s = state()
         const checkedAt = Date.now()

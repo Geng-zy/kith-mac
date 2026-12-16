@@ -109,7 +109,15 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
 
   const { faces, textSegments } = createFaceCodec({ call: callGw, log })
 
-  const quoteApi = createQuoteApi({ call: callGw, targetOf: qqTarget, parse: (e) => channel.parse(e), fetchHistory, log, isLegacyDirectRecord })
+  const quoteApi = createQuoteApi({
+    call: callGw,
+    targetOf: qqTarget,
+    parse: (e) => channel.parse(e),
+    fetchHistory,
+    log,
+    isLegacyDirectRecord,
+    readForward: (fid, opts) => channel.forward(fid, opts),
+  })
   const outboundReady = () => !requireGate().auth.wrongAccount && (requireGate().state() !== 'connected' || requireGate().auth.loginOk)
   const outbound = createOutboundApi({ call: callGw, targetOf: qqTarget, box, isDefiniteFailure, isReady: outboundReady })
   const actions = createActionsApi({ call: callGw, targetOf: qqTarget })
@@ -157,9 +165,9 @@ export function createQqChannel({ getConfig, log, client = null, outbox = null, 
     ...actions,
     history: fetchHistory,
     quote: quoteApi.quote,
-    /** 展开一条合并转发：{ lines, images, stickers }。 @param {string} id */
+    /** 展开一条合并转发：{ lines, images, stickers }。 @param {unknown} id @param {{ maxDepth?: number }} [opts] */
     // 合并转发展开：一层纯装配，原 features/forward.js 只有 8 行纯透传（删除测试不过），内联在这里。
-    forward: (id) => readForward({ call: callGw }, id, { selfId: channel.selfId(), faceName: (n) => faces.nameOf(n), log }),
+    forward: (id, opts) => readForward({ call: callGw }, id, { selfId: channel.selfId(), faceName: (n) => faces.nameOf(n), log, ...opts }),
     outbox: box,
     flushOutbox,
     /** 宿主注入：补发前等当前聊天的多气泡发送结束。 @param {((chatId: string) => Promise<void> | void) | null} fn */

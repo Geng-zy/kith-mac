@@ -12,7 +12,7 @@ import { decideGroupReply, engagedHint, pickAutoReply, policyFor, sameNameNote, 
 import { CODE_INSTRUCTION, DIRECT_REPLY_INSTRUCTION, MARKER_INSTRUCTION, extractReply, guardReply } from './output-guard.js'
 import { checkAllowed, isOwner, levelFor, presetFor } from './access.js'
 import { askModel, defaultModel, modelContextWindow, pickReasoningEffort } from '../core/llm.js'
-import { forwardBody } from '../channels/qq/forward.js'
+import { forwardBody, forwardRefKey, replaceForwardPlaceholder } from '../channels/forward-format.js'
 import { redact } from '../core/redact.js'
 import { resolveChatModel } from './chat-model.js'
 import { cleanContent, cleanText } from '../core/text.js'
@@ -239,7 +239,7 @@ export function createHub(options) {
     logChat, maybeReact, memoryScore, mood, normChat, onActivity, onCommand, ownerAuthorizationRevision, parseChat, pending: runtime.pending,
     policyFor, privateSources: runtime.privateSources, quoteImages: media.quoteImages, quoteInline,
     quotedInfo: /** @type {Parameters<typeof createOnMessageHandler>[0]['quotedInfo']} */ (media.quotedInfo),
-    random, recentFiles: runtime.recentFiles,
+    random, recallCache: runtime.recallCache, recentFiles: runtime.recentFiles,
     recentMedia: runtime.recentMedia, repliedToBot: media.repliedToBot,
     sendSegments: /** @type {Parameters<typeof createOnMessageHandler>[0]['sendSegments']} */ (/** @type {unknown} */ (delivery.sendSegments)),
     senderLabel: media.senderLabel,
@@ -251,6 +251,7 @@ export function createHub(options) {
     getConfig, channels: channelsTyped, logChat, noticesFor: runtime.noticesFor, sentIds: runtime.sentIds, isDisposed: runtime.isDisposed,
     hooks, titleFilter, channelOf: channelOfNotify, lastPoker: runtime.lastPoker, pokeAt: runtime.pokeAt, log,
     onMessage: (msg) => onMessage(/** @type {Parameters<typeof onMessage>[0]} */ (msg)),
+    recallCache: runtime.recallCache,
   })
   const resolveSessionAgent = async (/** @type {import('./agent-resolve.js').ResolveChat} */ chat) => {
     const res = await agentFor(chat)
@@ -284,12 +285,34 @@ export function createHub(options) {
     groupRefs: runtime.groupRefs, imagesOf: media.imagesOf, indentBody,
     inlineLabel, log, pickAutoReply, quoteImages: media.quoteImages, quoteInline, quoteWho, quotedInfo: media.quotedInfo, sameNameNote,
     senderLabel: media.senderLabel, pending: runtime.pending,
+    expandForward: async (chatId, forwards, text) => {
+      const ch = /** @type {{ forward?: (id: unknown, opts?: { maxDepth?: number }) => Promise<{ lines: string[], images: unknown[], stickers: unknown[] }> } | null | undefined} */ (runtime.channelOf(chatId))
+      if (!ch?.forward) return { text, images: [], stickers: [] }
+      let out = String(text || '')
+      /** @type {unknown[]} */
+      const images = []
+      /** @type {unknown[]} */
+      const stickers = []
+      const seen = new Set()
+      for (const ref of (forwards || []).slice(0, 3)) {
+        const fk = forwardRefKey(ref)
+        if (fk) {
+          if (seen.has(fk)) continue
+          seen.add(fk)
+        }
+        const r = await ch.forward(ref, { maxDepth: 2 })
+        images.push(...r.images)
+        stickers.push(...r.stickers)
+        out = replaceForwardPlaceholder(out, r)
+      }
+      return { text: out, images, stickers }
+    },
   })
   attentionRanking = createAttentionRanking({
     ownerIn, getMind, attentionQueue: runtime.attentionQueue, busy: runtime.busy, pending: runtime.pending,
     flush: (/** @type {string} */ id) => { flush(id).catch(() => {}) }, isBusy, isDisposed: runtime.isDisposed,
   })
-  const { enqueue, flush } = createAttentionQueue({
+  const { enqueue, flush, onTyping } = createAttentionQueue({
     MAX_MESSAGE_IMAGES, RANK, askModel, attentionBlocked: (c, p) => attentionRanking?.blocked(c, p) ?? false,
     attentionPriority: (c, p) => attentionRanking?.priority(c, p) ?? 0,
     attentionQueue: runtime.attentionQueue, attentionRetryTimers: runtime.attentionRetryTimers, bump: runtime.bump, busy: runtime.busy,
@@ -410,7 +433,7 @@ export function createHub(options) {
     turnRunning: (/** @type {string} */ chatId) => runtime.running.has(String(chatId)),
     foregroundBusy: () => [...runtime.busy.keys(), ...runtime.running.keys()].some((chatId) => !chatId.startsWith('system:') && (isBusy(chatId) || runtime.running.has(chatId))),
     titleFilter, runSystemTurn, runSubagentTurn, subagentFor: subagentDelegation.subagentFor, turnSendersAllOwner,
-    onNotice, turnHasOwner, turnSenders, resetChat, discardRejectedInputs,
+    onNotice, onTyping, turnHasOwner, turnSenders, resetChat, discardRejectedInputs,
     joinTopic: (/** @type {string} */ gid) => runtime.groupEngaged.set(topicKey(gid), Date.now() + runtime.ENGAGE_MS),
     leaveTopic: (/** @type {string} */ gid) => runtime.groupEngaged.delete(topicKey(gid)),
     chatOfSession, isOwnedSession, canSeeImages: media.canSeeFor, resetSessions, ensureDebugSession,

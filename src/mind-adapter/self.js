@@ -17,9 +17,11 @@
  *     resetMisses?: (at?: number) => boolean,
  *   },
  *   now: () => number,
+ *   askWithModel?: ((req: { scene: string, system: string, text: string, maxTokens: number, reasoningEffort?: string, model?: { provider: string, model: string } }) => Promise<string | { text?: string, tokens?: number }>) | null,
+ *   effortFor?: (scene: string) => string | undefined,
  * }} deps
  */
-export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
+export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now, askWithModel = null, effortFor }) {
   /** @param {{ what: string, content: unknown, why?: string, trait?: string, dir?: number }} a @param {string} [by] */
   async function changeSelf(a, by = 'self') {
     const r = mind.self.change(a, { by })
@@ -45,11 +47,18 @@ export function createSelf({ mind, mem, opts, log, ownerOf, outreach, now }) {
     return { ok: true, message: r.message }
   }
 
-  async function inferTraits({ force = false } = {}) {
+  /** @param {{ force?: boolean, model?: { provider: string, model: string } }} [arg] */
+  async function inferTraits({ force = false, model } = {}) {
     const st = mind.personality.state()
     if (!opts.ask || (!force && (st.inferred || st.confirmed))) return null
     const card = mind.personaCard()
     if (!card.trim()) return null
+    if (model?.provider && model?.model && typeof askWithModel === 'function') {
+      return mind.personality.infer(card, async (scene, system, text, maxTokens) => {
+        const res = await askWithModel({ scene, system, text, maxTokens, reasoningEffort: effortFor?.(scene), model })
+        return typeof res === 'string' ? res : String(res?.text || '')
+      })
+    }
     return mind.personality.infer(card, (scene, system, text, maxTokens) => mem.ask(scene, system, text, maxTokens))
   }
 

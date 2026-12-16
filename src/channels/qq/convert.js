@@ -2,16 +2,21 @@
 // 结构对齐 AstrBot 的 aiocqhttp convert_message：只做转换，不触发业务。
 // inbound.js 已删除，convert.js 是唯一转换入口。
 
+import { cardText, extractMultiMsgResid, xmlCardText } from './cards.js'
+
+export { cardText, extractMultiMsgResid, xmlCardText }
 
 /**
- * @typedef {{ type?: string, data?: Record<string, unknown> & { raw?: { faceText?: unknown }, text?: unknown, id?: unknown, qq?: unknown, name?: unknown, summary?: unknown, sub_type?: unknown, subType?: unknown, emoji_id?: unknown, emojiId?: unknown, resultId?: unknown, size?: unknown, file_size?: unknown, file_id?: unknown, url?: unknown, file_hash?: unknown, busid?: unknown, file?: unknown, title?: unknown, data?: unknown, res_id?: unknown, forward_id?: unknown } }} QqSeg
+ * @typedef {{ type?: string, data?: Record<string, unknown> & { raw?: { faceText?: unknown }, text?: unknown, id?: unknown, qq?: unknown, name?: unknown, summary?: unknown, sub_type?: unknown, subType?: unknown, emoji_id?: unknown, emojiId?: unknown, resultId?: unknown, size?: unknown, file_size?: unknown, file_id?: unknown, url?: unknown, file_hash?: unknown, busid?: unknown, file?: unknown, title?: unknown, data?: unknown, res_id?: unknown, resid?: unknown, forward_id?: unknown, content?: unknown, messages?: unknown, message?: unknown, raw_message?: unknown, sender?: unknown, nickname?: unknown, user_id?: unknown, uin?: unknown } }} QqSeg
+ * @typedef {string | { id?: string, nodes: unknown[] }} ForwardRef
  * @typedef {{ message?: unknown, message_type?: string, sub_type?: string, self_id?: unknown, user_id?: unknown, group_id?: unknown, message_id?: unknown, time?: unknown, sender?: { user_id?: unknown, group_id?: unknown, card?: unknown, nickname?: unknown, role?: unknown } }} RawQqEvent
  */
 
-/** 消息段数组（兼容字符串 CQ 码：只取纯文字）。 @param {{ message?: unknown } | null | undefined} event @returns {QqSeg[]} */
+/** 消息段数组（兼容字符串 CQ 码与单个消息段对象）。 @param {{ message?: unknown } | null | undefined} event @returns {QqSeg[]} */
 export function segmentsOf(event) {
   const m = event && event.message
   if (Array.isArray(m)) return m.filter((s) => s && typeof s === 'object')
+  if (m && typeof m === 'object' && 'type' in m) return [/** @type {QqSeg} */ (m)]
   if (typeof m === 'string') return [{ type: 'text', data: { text: m.replace(/\[CQ:[^\]]*\]/g, '') } }]
   return []
 }
@@ -62,8 +67,10 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
   const stickers = []
   /** @type {QqSeg[]} */
   const records = []
-  /** @type {string[]} */
-  const forwards = [] // 合并转发的 id
+  /** @type {ForwardRef[]} */
+  const forwards = [] // 合并转发的 id 或内联节点包
+  /** @type {QqSeg[]} */
+  const inlineNodes = []
   /** @type {Array<{ name: string, size: number, id: string, url: string, hash: string, busid: number }>} */
   const files = []
   const segs = segmentsOf(event)
@@ -114,26 +121,52 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
       case 'flash_file':
         texts.push(d.title ? `[闪传文件：${String(d.title)}]` : '[闪传文件]')
         break
-      case 'json':
+      case 'json': {
+        const resid = extractMultiMsgResid(d.data)
+        if (resid && !forwards.includes(resid)) forwards.push(resid)
         texts.push(cardText(d.data))
         break
+      }
       case 'xml':
-        texts.push('[卡片消息]')
+        texts.push(xmlCardText(d.data))
         break
       case 'poke':
         texts.push('[戳一戳]')
         break
       case 'forward': {
-        // 合并转发：先放个占位，收到后再去拉里面的聊天记录展开
-        const id = String(d.id ?? d.res_id ?? d.forward_id ?? '')
-        if (id) forwards.push(id)
+        // 合并转发：兼容网关附带内联节点数组或仅给 id / res_id / resid / forward_id
+        const id = String(d.id ?? d.res_id ?? d.resid ?? d.forward_id ?? '').trim()
+        const inline = Array.isArray(d.content) && d.content.length
+          ? d.content
+          : Array.isArray(d.messages) && d.messages.length
+            ? d.messages
+            : null
+        if (inline) forwards.push(id ? { id, nodes: inline } : { nodes: inline })
+        else if (id && !forwards.includes(id)) forwards.push(id)
         texts.push('[合并转发]')
+        break
+      }
+      case 'node': {
+        // 部分网关直接下发 node 段（带内联 content/message/sender 或仅带消息 id）
+        const hasInline = d.content !== undefined || d.messages !== undefined || d.message !== undefined
+          || d.raw_message !== undefined || d.sender !== undefined || d.nickname !== undefined || d.name !== undefined
+        if (hasInline) {
+          if (!inlineNodes.length) texts.push('[合并转发]')
+          inlineNodes.push(seg)
+        } else {
+          const id = String(d.id ?? d.res_id ?? d.resid ?? '').trim()
+          if (id && !forwards.includes(id)) {
+            forwards.push(id)
+            texts.push('[合并转发]')
+          }
+        }
         break
       }
       default:
         break
     }
   }
+  if (inlineNodes.length) forwards.push({ nodes: inlineNodes })
   const text = texts.join('').replace(/\s+\n/g, '\n').trim()
   const wakeText = atAllIndexes.size ? texts.filter((_t, i) => !atAllIndexes.has(i)).join('').replace(/\s+\n/g, '\n').trim() : text
   return {
@@ -162,31 +195,6 @@ export function convertMessageEvent(event, selfId, { faceName } = {}) {
     segments: segs,
     raw: event,
   }
-}
-
-/** QQ 链接分享卡片里认出标题和链接；认不出就是「[卡片消息]」。 @param {unknown} raw */
-export function cardText(raw) {
-  try {
-    const j = typeof raw === 'string' ? JSON.parse(raw) : raw
-    const obj = j && typeof j === 'object' ? /** @type {Record<string, unknown>} */ (j) : {}
-    const meta = (obj.meta && typeof obj.meta === 'object' ? /** @type {Record<string, Record<string, unknown>>} */ (obj.meta) : {})
-    if (obj.app === 'com.tencent.map' && meta.Location) {
-      const parts = [meta.Location.title, meta.Location.address].filter((x) => typeof x === 'string' && x.trim()).map((x) => String(x).trim())
-      return `[位置${parts.length ? '：' + parts.join(' ') : ''}]`
-    }
-    if (obj.app === 'com.tencent.contact.lua' && meta.contact) {
-      const id = meta.contact.id
-      return `[联系人${id !== undefined && id !== null && String(id).trim() ? '：' + String(id).trim() : ''}]`
-    }
-    const m = meta.detail_1 || meta.news || meta.music || Object.values(meta)[0] || {}
-    const title = String(m.desc || m.title || obj.prompt || '').trim()
-    const url = String(m.qqdocurl || m.jumpUrl || m.url || '').trim()
-    const from = String(m.title && m.desc ? m.title : m.tag || '').trim()
-    if (!title && !url) return '[卡片消息]'
-    return `[分享卡片${from ? '（' + from + '）' : ''}：${title}${url ? ' ' + url : ''}]`
-  } catch { 
-    return '[卡片消息]'
-   }
 }
 
 /** 兼容旧调用方。 */

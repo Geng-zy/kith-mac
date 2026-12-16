@@ -102,6 +102,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   const rMarker = isObj(chat.replyMarker) ? chat.replyMarker.enabled : chat.replyMarker
   chat.replyMarker = bool(rMarker, false)
   chat.turnTimeoutMinutes = num(chat.turnTimeoutMinutes, 30, 0, 180)
+  chat.recallReaction = chat.recallReaction === 'ignore' ? 'ignore' : 'tactful'
   chat.clicheFilters = (Array.isArray(chat.clicheFilters) ? chat.clicheFilters : String(chat.clicheFilters || '').split(/[\n,，;；]+/))
     .map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
   const rawCompaction = isObj(chat.compaction) ? chat.compaction : {}

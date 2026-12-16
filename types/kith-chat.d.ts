@@ -32,6 +32,7 @@ export type HubConfig = {
     seedHistory?: boolean
     seedHistoryCount?: number
     turnTimeoutMinutes?: unknown
+    recallReaction?: 'tactful' | 'ignore'
     secretary?: { enabled?: boolean; provider?: string; model?: string; maxRecent?: number; groups?: Record<string, Record<string, unknown>> }
   }
   titleFilter?: { enabled?: boolean; title?: string; groups?: unknown[] }
@@ -82,7 +83,9 @@ export interface GroupContextEntry {
   stickers: unknown[]
   voicePromise?: Promise<string> | null
   voiceText?: string
+  forwards?: unknown[]
   forwardExpanded?: boolean
+  forwardPromise?: Promise<void> | null
   mediaPending?: boolean
   self?: boolean
 }
@@ -93,7 +96,7 @@ export interface OnMessageDeps {
   animatedNote: (imgs: unknown[]) => string
   bump: (k: 'errors' | 'received' | 'sent' | 'stickers' | 'voice') => void
   canSeeFor: (msg: InboundMessage) => Promise<boolean | undefined>
-  channelOf: (chatId: string) => { forward: (id: unknown) => Promise<{ lines: string[], images: unknown[], stickers: unknown[] }> }
+  channelOf: (chatId: string) => { forward: (id: unknown, opts?: { maxDepth?: number }) => Promise<{ lines: string[], images: unknown[], stickers: unknown[] }> }
   checkAllowed: (cfg: Record<string, unknown>, msg: InboundMessage) => { allowed: boolean, reason?: string }
   decideGroupReply: (opts: { now: number, hour: number, [k: string]: unknown }) => { reply?: boolean, mode?: string, reason?: string }
   dislikes?: (uid: string, chatId: string) => boolean
@@ -133,6 +136,7 @@ export interface OnMessageDeps {
   quoteInline: (quoted: { ok?: boolean, isBot?: boolean, who?: unknown, uid?: unknown, text?: unknown, images: unknown[], stickers: unknown[], records?: unknown, time?: unknown } | null | undefined) => string
   quotedInfo: (replyId: unknown, msg: InboundMessage) => Promise<{ ok?: boolean, images: unknown[], stickers: unknown[] } | null>
   random: () => number
+  recallCache?: { remember: (chatId: string, messageId: string, entry: { userId?: unknown, nickname?: unknown, text?: unknown, at?: number }) => void } | null
   recentFiles: Map<string, unknown[]>
   recentMedia: { remember: (chatId: string, items: Array<Record<string, unknown>>) => void }
   repliedToBot: (replyId: unknown, msg: InboundMessage) => Promise<boolean>

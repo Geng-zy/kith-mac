@@ -5,7 +5,7 @@ import { noticeText } from '../src/channels/qq/notices.js'
 const n = (e) => noticeText({ post_type: 'notice', group_id: 9, ...e }, { botQQ: '1', name: (q) => `U${q}`, ownMessage: (id) => id === 7 })
 
 test('常见群事件翻成一句话', () => {
-  assert.deepEqual(n({ notice_type: 'group_recall', user_id: 2, operator_id: 2 }), { chatId: 'group:9', text: 'U2撤回了一条消息' })
+  assert.deepEqual(n({ notice_type: 'group_recall', user_id: 2, operator_id: 2 }), { chatId: 'group:9', text: 'U2撤回了一条消息', kind: 'recall', messageId: '', operatorId: '2', userId: '2', groupId: '9' })
   assert.equal(n({ notice_type: 'group_recall', user_id: 2, operator_id: 3 }).text, 'U3撤回了U2的一条消息')
   assert.equal(n({ notice_type: 'group_ban', sub_type: 'ban', user_id: 1, operator_id: 3, duration: 600 }).text, 'U3禁言了你 10 分钟')
   assert.equal(n({ notice_type: 'group_ban', sub_type: 'lift_ban', user_id: 2, operator_id: 3 }).text, 'U3解除了U2的禁言')
@@ -16,7 +16,7 @@ test('常见群事件翻成一句话', () => {
 })
 
 test('私聊事件落到对方的聊天', () => {
-  assert.deepEqual(n({ notice_type: 'friend_recall', user_id: 2 }), { chatId: 'private:2', text: '对方撤回了一条消息' })
+  assert.deepEqual(n({ notice_type: 'friend_recall', user_id: 2 }), { chatId: 'private:2', text: '对方撤回了一条消息', kind: 'recall', messageId: '', operatorId: '2', userId: '2', groupId: '' })
 })
 
 test('不用告诉她的不翻', () => {

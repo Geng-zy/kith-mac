@@ -39,9 +39,9 @@ export function createMind(d) {
       trashDir: d.trashDir,
       // 心智核心的后台用途（记经历、睡觉整理、做梦）都用 DeepSeek，思考深度按用途定
       // 带回真实用量（输入 + 输出 token），每天的后台预算按它记，拿不到时心智核心按字数估
-      ask: async (/** @type {{ scene?: string, system: string, text: string, maxTokens?: number, reasoningEffort?: string }} */ { scene, system, text, maxTokens, reasoningEffort }) => {
+      ask: async (/** @type {{ scene?: string, system: string, text: string, maxTokens?: number, reasoningEffort?: string, model?: { provider: string, model: string } }} */ { scene, system, text, maxTokens, reasoningEffort, model }) => {
         let tokens = 0
-        const out = await d.askModel(d.ctx, { system, text, maxTokens, reasoningEffort, temperature: 0.4, cfg: d.getConfig(), module: 'mind:' + (scene || 'think'), onUsage: (/** @type {unknown} */ u) => { const r = u && typeof u === 'object' ? /** @type {{ inputTokens?: unknown, outputTokens?: unknown }} */ (u) : null; tokens += (Number(r?.inputTokens) || 0) + (Number(r?.outputTokens) || 0) } })
+        const out = await d.askModel(d.ctx, { system, text, maxTokens, reasoningEffort, ...(model ? { model } : {}), temperature: 0.4, cfg: d.getConfig(), module: 'mind:' + (scene || 'think'), onUsage: (/** @type {unknown} */ u) => { const r = u && typeof u === 'object' ? /** @type {{ inputTokens?: unknown, outputTokens?: unknown }} */ (u) : null; tokens += (Number(r?.inputTokens) || 0) + (Number(r?.outputTokens) || 0) } })
         return tokens ? { text: out, tokens } : out
       },
       embedKey: () => d.getConfig().mind?.embedKey || '',

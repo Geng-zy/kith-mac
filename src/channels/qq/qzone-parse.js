@@ -331,9 +331,15 @@ export function isAuthFailure(data, status = 200) {
  */
 export function checkResponse(data, what) {
   if (typeof data?.code === 'number' && data.code !== 0) {
+    if (data.code === -3000) {
+      throw new Error(`QQ 空间登录态已过期（code=-3000，${what}），请检查 QQ 登录状态或稍后重试`)
+    }
     throw new Error(`qzone ${what} failed: code=${data.code} ${data.message || data.msg || ''}`.trim())
   }
   if (typeof data?.subcode === 'number' && data.subcode !== 0) {
+    if (data.subcode === -3000) {
+      throw new Error(`QQ 空间登录态已过期（code=-3000，${what}），请检查 QQ 登录状态或稍后重试`)
+    }
     throw new Error(`qzone ${what} failed: subcode=${data.subcode} ${data.message || data.msg || ''}`.trim())
   }
 }
@@ -425,6 +431,9 @@ export function mapDetail(data) {
  * @param {JsonRecord} data
  */
 export function mapMsgList(data) {
+  if (data.msglist === null && Number(data.code ?? 0) === 0) {
+    return { total: Number(data.total ?? 0), msglist: [] }
+  }
   const list = Array.isArray(data.msglist) ? data.msglist : null
   if (!list) throw new Error('QZone 说说列表结构异常')
   return {
