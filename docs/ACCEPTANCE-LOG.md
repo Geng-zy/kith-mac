@@ -12,6 +12,23 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v3.0.0 · Milestone 2 深度拟人化与自主生活（M2-A1 / M2-A2 / M2-B1 / M2-B2 / M2-C1 / M2-C2 / M2-D 整期验收）
+
+- **变更范围**：
+  - **M2-A1（`c8a0ac95`）**：`mind.sqlite` 升级至 Schema v5，新增 `life_threads`、`shared_lore`、`inner_journal`、`visual_memories` 四张表及事务/迁移/快照兼容；
+  - **M2-A2（`6e6b6acd`）**：实现三层关系隐私可见性隔离、同步 `shared_lore` 并修复 4 项关系同步问题；
+  - **M2-B1（`bdce7801`）**：解锁联想召回、细节保留与基于 `life_threads` 的主动近况跟进；
+  - **M2-B2（`b3e65d6c`）**：打通内心念头、梦境与生活日志，升级主动找人具象由头与未回退避；
+  - **M2-C1（`004ac870`）**：新增周末作息漂移、午间小憩、活跃聊天延迟入睡与分时段拟人饮食；
+  - **M2-C2（`1070e1f0`）**：新增零远程费用本地 MLX 自主逛 B 站（`motivation.autonomousBili`、7 天 `bvid` 去重、启发式兜底与 SSRF 防护）、自主画画/翻唱接入 `mind.journal` 与创意防重复、接通 `motivation.proactiveSocial`（默认关、零私密泄露）熟人/群聊轻破冰；
+  - **M2-D**：
+    - Task 0：修复 `own-song` 已直发管理员后 24h 内被 `reach_owner` 重复推荐的边界（`meta.ownerSent` 标记）；
+    - Task 1：扩展 `GET /mind/inner` 返回 `journal`、`threads`、`socialOutreach`，新增 `POST /mind/thread/resolve`；在 `MindInner.tsx` 新增「生活日志」与「持续关心的近况」卡片，在 `navData.tsx` 补齐 M2 全局搜索关键词；
+    - Task 2：新增 `mind.resetMemory()`（先自动生成兜底快照再事务清空 12 张运行态/经历表、重建 FTS、清理运行态 `kv` 与适配器内存缓存，完整保留设置与人格卡）、`POST /backup/mind-reset` 与 `Backup.tsx` 行内二次确认「全新开养」卡片。
+- **门禁与测试**：`build:client`、`typecheck`（0 error / 0 any / 0 @ts-*）、`oxlint`（0 error / 0 warning）、`arch:check`（0 violation）、`check`、`inventory`（待审 0）、`ui-shot.mjs`（`overview,mind,backup,mindsettings,people,extensions` 四视口实拍与 WCAG AA `>= 4.5:1` 达标）、`caffeinate -dimsu npm test`（全量 fast 单测 + 全量 110 项 E2E）100% 通过。
+
+---
+
 ## v2.3.0 · Milestone 1 活人感全面升级（M1-A / M1-B / M1-C / M1-D 整期验收）
 
 - **变更范围**：

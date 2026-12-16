@@ -108,19 +108,40 @@ export function registerMindLiveRoutes({ route, readBody, getMind, getConfig, sh
   mroute('/mind/inner', (mind) => {
     const m = mind.mind
     const f = m.feeling()
+    const socialRaw = /** @type {{ day?: string, count?: number, lastAt?: number, lastChatId?: string } | null} */ (m._store.get('outreach.social', null))
+    const todayKey = typeof m.today === 'function' ? m.today() : ''
     return {
       ok: true,
       diary: m.inner.diary(80),
+      journal: m.journal?.recent?.({ limit: 30 }) || [],
+      threads: (m.threads?.list?.({ status: 'open', limit: 20 }) || []).map((th) => ({
+        ...th,
+        personName: th.personId ? (m.isOwner(th.personId) ? '管理员' : m.person(th.personId)?.name || shortRef(th.personId)) : '',
+      })),
       timezone: m.identity().timezone,
       boredom: m.inner.boredom(),
       motivation: m.motivation.state(f.body),
       motives: m.motivation.motives({ body: f.body, mood: f.mood, boredom: m.inner.boredom() }),
       actThreshold: m.setting('motivation.actThreshold'),
       outreach: m._store.get('outreach', { pending: null, log: [] }),
+      socialOutreach: {
+        enabled: m.setting('motivation.proactiveSocial') === true,
+        todayCount: socialRaw && socialRaw.day === todayKey ? Math.max(0, Number(socialRaw.count) || 0) : 0,
+        dailyCap: 1,
+        lastAt: Math.max(0, Number(socialRaw?.lastAt) || 0),
+      },
       grants: m._store.get('grants', { requests: [], granted: {} }),
       local: { ...mind.local.status(), install: localInstaller.status() },
       usage: m.budget.spent(),
     }
+  })
+
+  mroute('/mind/thread/resolve', async (mind, req) => {
+    const b = await readBody(req)
+    const id = String(b.id || '').trim()
+    if (!id) return { ok: false, message: '缺少生活线索编号' }
+    const resolved = mind.mind.threads?.resolve?.(id, { status: 'done' })
+    return resolved ? { ok: true, thread: resolved, message: '已标记为完结' } : { ok: false, message: '没找到这条生活线索' }
   })
 }
 
@@ -145,8 +166,14 @@ export function registerMindLiveRoutes({ route, readBody, getMind, getConfig, sh
  *           person: (target: string) => { name?: string } | null | undefined,
  *           emotion: { history: (n: number) => unknown },
  *           nowText: () => unknown,
+ *           today?: () => string,
  *           body: { sleepNow: () => boolean },
  *           inner: { diary: (n: number) => unknown, boredom: () => number },
+ *           journal?: { recent: (opts?: { kind?: string, visibility?: string, since?: number, limit?: number }) => unknown[] },
+ *           threads?: {
+ *             list: (opts?: { personId?: string, status?: string, scope?: string, window?: string, limit?: number }) => Array<import('../../types/kith-mind.d.ts').MindLifeThread>,
+ *             resolve: (id: string, opts?: { status?: string, detail?: string | null, now?: number }) => import('../../types/kith-mind.d.ts').MindLifeThread | null,
+ *           },
  *           motivation: { state: (body?: import('../mind/body/index.js').BodyView) => unknown, motives: (opts: { body?: import('../mind/body/index.js').BodyView, mood?: { v: number, label?: string }, boredom?: number }) => unknown },
  *         },
  *         feed: (food: string, ownerQQ: string, note: string) => unknown,

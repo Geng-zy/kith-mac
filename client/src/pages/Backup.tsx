@@ -54,6 +54,7 @@ interface BackupApiResult {
   version?: string
   sessions?: number
   busy?: boolean
+  snapshot?: string
 }
 
 function RemoteBackup({ toast }: { toast: ToastFn }) {
@@ -211,6 +212,8 @@ export function Backup({ toast }: { toast: ToastFn }) {
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [pendingRemote, setPendingRemote] = useState('')
   const [confirmCancelSessions, setConfirmCancelSessions] = useState(false)
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetSnapshot, setResetSnapshot] = useState('')
 
   const load = async (signal?: AbortSignal) => {
     try {
@@ -256,6 +259,19 @@ export function Backup({ toast }: { toast: ToastFn }) {
   const deferredHint = () => (s?.deferredSessions?.remaining ? `\n\n注意：现在还有 ${s.deferredSessions.remaining} 个会话等待工作区「${s.deferredSessions.target || ''}」，导入新备份会替换这个等待任务。` : '')
   const retrySessions = async () => { setBusy(true); try { after(await call('/backup/sessions/retry')) } finally { setBusy(false) } }
   const cancelSessions = async () => { setConfirmCancelSessions(false); setBusy(true); try { after(await call('/backup/sessions/cancel')) } finally { setBusy(false) } }
+  const resetMind = async () => {
+    setResetBusy(true)
+    try {
+      const r = await call('/backup/mind-reset', { confirm: true })
+      if (r.ok) {
+        const snap = r.snapshot || ''
+        setResetSnapshot(snap)
+        toast(snap ? `已全新开养，旧数据已自动备份至 ${snap}` : (r.message || '已清空心智记忆'), 'ok')
+      } else {
+        toast(r.message || '重置心智记忆失败', 'err')
+      }
+    } finally { setResetBusy(false) }
+  }
   const size = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB')
   const verify = async (name: string) => {
     setChecks((old) => ({ ...old, [name]: { busy: true } }))
@@ -369,6 +385,32 @@ export function Backup({ toast }: { toast: ToastFn }) {
               )}
           </div>,
         ]}
+      </Card>
+      <Card section="backup-mind-reset" title="全新开养（重置心智记忆）" desc="会清空历史记忆、人物关系、情绪与生活日志，保留你的人格卡、平台连接、聊天配置与参数设置，并在清空前自动生成一份本地快照供随时反悔恢复。">
+        <div className="ab-note warn ab-mb-3">
+          重置会立刻清空当前心智库中的经历、人物关系、生活线索与内心日志，但不会改动人格卡、平台账号与各项设置；重置前会自动在 <code>mind/snapshots/</code> 下保存一份完整的 SQLite 快照。
+        </div>
+        <div className="ab-flex ab-wrap ab-gap-2">
+          {resetBusy ? (
+            <Btn small={true} kind="danger" disabled={true}>正在快照并重置…</Btn>
+          ) : (
+            <ConfirmInline
+              question="确认清空心智记忆并重新开始？"
+              hint="将自动先生成一份本地快照；人格卡、平台连接、聊天配置与所有参数设置均会完整保留。"
+              confirmLabel="确认清空并全新开养"
+              triggerKind="danger"
+              onConfirm={() => { void resetMind() }}
+            >
+              清空记忆，全新开养
+            </ConfirmInline>
+          )}
+        </div>
+        {resetSnapshot ? (
+          <div className="ab-note accent ab-mt-3" role="status">
+            {'已完成重置并全新开养。重置前的数据已自动保存为本地快照：'}
+            <code>{resetSnapshot}</code>
+          </div>
+        ) : null}
       </Card>
       <Card fold="backup-exclusions" title="备份范围" desc="这些要在新电脑上重新弄一下。">
         <div className="ab-small ab-muted">DSH 自己的设置和模型密钥、QQ 网关 SnowLuma 的登录、QQ 工作区以外的 DSH 会话；外部模块的浏览器登录要重新扫码；日志和缓存不备份；翻唱环境和外部桌面模块的 Electron 要重新安装；数据目录以外的路径（比如 ffmpeg、本地图片文件夹）在新电脑上要重新填。</div>

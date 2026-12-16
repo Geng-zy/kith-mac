@@ -6,10 +6,10 @@
 
 **Full-featured multi-platform AI companion plugin for Apple Silicon macOS and DeepSeek Harness (`desktop` / `web` / `headless`).**
 
-8 on-demand chat platforms · Shared SQLite v4 + FTS5 mind · Doubao v3 / Fish / Edge TTS · Bilibili · Video understanding & generation · Local MLX / MFLUX · Node 24 zero runtime dependencies
+8 on-demand chat platforms · Shared SQLite v5 + FTS5 mind · Autonomous life & proactive care · Doubao v3 / Fish / Edge TTS · Bilibili · Video understanding & generation · Local MLX / MFLUX · Node 24 zero runtime dependencies
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-1949%20passing-0f766e?style=flat-square)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-2045%20passing-0f766e?style=flat-square)](#development--testing)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
 [![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#development--testing)
@@ -39,7 +39,7 @@ DeepSeek Harness (desktop / web / headless)
           │     ├── WeChat ClawBot (iLink QR auth · 0o600 credential isolation)
           │     └── Generic Bridge (outbound WS / HMAC Webhook)
           └── Shared Mind, Media & Modules
-                ├── Mind Core (SQLite Schema v4 · FTS5 · SAVEPOINT · vector buckets · cross-platform binding)
+                ├── Mind Core (SQLite Schema v5 · FTS5 · SAVEPOINT · life journal/threads/lore · cross-platform binding)
                 ├── 9 Built-in Modules (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
                 └── 24/7 Hardening (atomic/durable writes · log disk caps · SSRF/CSRF · Webhook replay window)
 ```
@@ -64,11 +64,11 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 
 - Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform canonical tool names (`draw_image`, `song_cover`, `generate_video`, `group_admin`, with legacy `qq_*` aliases supported in the module simulator), and graceful degradation across platforms.
 
-### 2. Long-Term Mind (SQLite Schema v4) & Cross-Platform Identity
-- **SQLite Schema v4 & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; adds `perception_who_at`, `perception_at`, `versions_kind_id`, and partial expression indexes (`episodes_intention_due`, `episodes_intention_open`, `episodes_pending_followup`); supports nested `SAVEPOINT` with LIFO `onRollback` vector cache restoration and `TRUNCATE`/`PASSIVE` WAL checkpoints.
-- **Hybrid Search & Retention**: Queries of `>= 3` code points route through `episodes_fts` (FTS5); `rows(ids)` uses a single cached `json_each(?)` statement to eliminate N+1 reads; supports remote or bundled offline Chinese embeddings + rerank, and configurable 180-day `perception` pruning.
-- **Body, Mood, 19-Trait Personality & Relationship Graph**: Simulated energy/hunger/sleep cycles, decaying multi-emotion state, reversible personality evolution with shadow mode, interactive relationship constellation graph, night consolidation & dreaming.
-- **Proactive Outreach, Reminders & Compaction**: `set_reminder` / `close_reminder` tools with owner/private allowlist isolation; configurable long-session auto-compaction thresholds (`Sessions → Chat Model`).
+### 2. Long-Term Mind (SQLite Schema v5), Autonomous Life & Cross-Platform Identity
+- **SQLite Schema v5 & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; adds `life_threads`, `shared_lore`, `inner_journal`, and `visual_memories` tables alongside partial expression indexes, nested `SAVEPOINT` with LIFO `onRollback` vector cache restoration, and `TRUNCATE`/`PASSIVE` WAL checkpoints; supports safe **"Fresh Start" (`mind.resetMemory`)** in **System → Backup & Restore** with automatic pre-reset SQLite snapshots while preserving persona, connections, and settings.
+- **Hybrid Search & Associative Recall**: Queries of `>= 3` code points route through `episodes_fts` (FTS5) with associative recall and detail retention; `rows(ids)` uses a single cached `json_each(?)` statement; supports remote or bundled offline Chinese embeddings + rerank, and configurable 180-day `perception` pruning.
+- **Humanized Circadian Rhythm, Emotions, Personality & 3-Tier Privacy**: Weekend sleep shift, afternoon naps, active-chat `stayUp`, and time-aware meals; 12 decaying/blended emotions with sleep softening; 19-trait reversible personality evolution, interactive relationship constellation graph, and strict 3-tier relation/memory privacy isolation.
+- **Off-Screen Autonomous Life & Proactive Care**: Zero-remote-cost local MLX (or deterministic fallback) autonomous Bilibili browsing (`motivation.autonomousBili`), shareable autonomous paintings/covers with anti-repetition, panel-managed **Life Journal** & **Open Life Threads**, concrete outreach with backoff, `set_reminder` / `close_reminder`, and opt-in `motivation.proactiveSocial` sharing (default off, zero private leaks).
 - **Cross-Platform Identity Binding**: 10-minute high-entropy binding codes (single-use, brute-force lock, takeover guard) and transactional `unlinkPerson` in `Mind → Relationships` to carry shared memories cleanly across platforms while keeping private chats isolated.
 
 ### 3. Bilibili Module & Multi-Backend Video
@@ -104,7 +104,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > Upgrade tip: If you previously installed via this URL, append `--force` when upgrading via `dsh-kith-latest.tgz` (to bypass `pnpm` URL caching), or click **One-Click Update** in Kith **System → About**.
 
 ### Option B: Offline `.tgz` Release Install
-1. Download `dsh-kith-2.1.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
+1. Download `dsh-kith-3.0.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
 2. Create a backup from **System → Backup & Restore** before upgrading.
 3. Quit DeepSeek Harness Desktop (`⌘ + Q`) and install offline using the DSH CLI (zero runtime `dependencies` required):
    ```bash

@@ -226,8 +226,43 @@ export interface MindLocalInstallPollResponse {
   }
 }
 
+export interface MindInnerJournalEntry {
+  id: string
+  at: number
+  kind: string
+  text: string
+  visibility: string
+  sharedAt?: number | null
+  sourceRef?: string | null
+  meta?: Record<string, unknown> | null
+}
+
+export interface MindInnerLifeThread {
+  id: string
+  personId: string
+  personName?: string
+  topic: string
+  detail?: string | null
+  status: string
+  scope: string
+  window: string
+  createdAt: number
+  updatedAt: number
+  nextCheckAt?: number | null
+  lastAskedAt?: number | null
+}
+
+export interface MindSocialOutreachSummary {
+  enabled: boolean
+  todayCount: number
+  dailyCap: number
+  lastAt?: number
+}
+
 export interface MindInnerResponse {
   diary?: MindInnerDiaryItem[]
+  journal?: MindInnerJournalEntry[]
+  threads?: MindInnerLifeThread[]
   timezone?: string
   boredom?: number
   motivation?: {
@@ -245,6 +280,7 @@ export interface MindInnerResponse {
     count?: number
     log?: MindInnerOutreachLog[]
   }
+  socialOutreach?: MindSocialOutreachSummary
   grants?: {
     requests?: MindGrantRequest[]
     granted?: Record<string, unknown>

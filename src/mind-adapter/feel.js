@@ -126,5 +126,9 @@ export function createFeel({ mind, mem, now, debug, syncOwner, windowOf, parseCh
   }
 
 
-  return { feed, feel, rules, confirmReplyFeed, latestFoodOffer, fedSince }
+  function clearRuntime() {
+    lastFeed = null
+  }
+
+  return { feed, feel, rules, confirmReplyFeed, latestFoodOffer, fedSince, clearRuntime }
 }

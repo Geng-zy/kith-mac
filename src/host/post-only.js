@@ -18,6 +18,7 @@ export const POST_ONLY = new Set([
   '/backup/cancel',
   '/backup/sessions/retry',
   '/backup/sessions/cancel',
+  '/backup/mind-reset',
   // 调试与人格
   '/debug/say',
   '/persona/polish',
@@ -45,4 +46,5 @@ export const POST_ONLY = new Set([
   '/update/check',
   '/update/apply',
   '/mind/local/test',
+  '/mind/thread/resolve',
 ])

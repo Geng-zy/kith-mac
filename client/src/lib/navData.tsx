@@ -25,11 +25,11 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'overview', label: '概览', search: '首页 状态 接收能力 转发 视频 用量 费用' },
   ] },
   { id: 'mind', label: '心智与人格', icon: 'mind', pages: [
-    { id: 'mind', label: '状态与日记', search: '她现在 心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体 念头与行动 内心 日记 欲望 动力 犯懒 主动找 权限 申请' },
+    { id: 'mind', label: '状态与日记', search: '她现在 心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体 念头与行动 内心 日记 生活日志 生活线索 持续关心 欲望 动力 犯懒 主动找 权限 申请' },
     { id: 'memory', label: '记忆与知识', search: '记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 知识库 资料 笔记 Markdown scope 文件' },
     { id: 'people', label: '关系', search: '人物 亲近 信任 喜欢 亲密 激情 承诺 老梗 群 关系星图 惦记 跨平台' },
     { id: 'selfmind', label: '人格与自我', search: '人格卡 人设 头像 名字 小名 称呼 性格 特质 本来的样子 习惯 版本 退回 自我故事 价值观 爱好 影子模式' },
-    { id: 'mindsettings', label: '心智参数', search: '参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 思考深度' },
+    { id: 'mindsettings', label: '心智参数', search: '参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 思考深度 周末 午睡 小憩 作息 主动关心 生活线索 每日上限 破冰 熟人 B站 自主' },
   ] },
   { id: 'platforms', label: '平台', icon: 'puzzle', pages: [
     { id: 'platforms', label: '平台总览', search: 'QQ Telegram 飞书 QQ 官方 Bot 钉钉 企业微信 微信 ClawBot Bridge 多平台 添加 适配器 状态 能力' },
@@ -47,7 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI' },
     { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
-    { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee' },
+    { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
     { id: 'about', label: '关于', search: '版本 更新 镜像 仓库 手册 许可 鸣谢 开源 检查新版本 升级 重启' },
   ] },
@@ -125,9 +125,11 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
   mind: [
     ['mind-feelings', '此刻的感受', '当前情绪 心情 感受 她现在'],
     ['mind-journal', '内心日记', '念头记录 深想记录 念头与行动'],
+    ['mind-life-journal', '生活日志', 'B站 饮食 梦境 画画 翻唱 念头 生活日志'],
+    ['mind-threads', '持续关心的近况', '生活线索 主动关心 进展 跟进'],
     ['mind-wants', '她想要的', '愿望 基本需要 帮她放下'],
     ['mind-actions', '能做的事', '待行动 动力 主动行为'],
-    ['mind-outreach', '主动找你', '主动联系 搭话 勿扰'],
+    ['mind-outreach', '主动找你', '主动联系 搭话 勿扰 熟人 破冰'],
     ['mind-grants', '权限申请', '批准 收回 授权'],
   ],
   memory: [
@@ -163,7 +165,11 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['local-interface', '本地接口', '脚本 模板 GPT-SoVITS SD ComfyUI 本地服务'],
   ],
   extensions: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
-  backup: [['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'], ['backup-restore', '从备份恢复', '导入 换电脑 还原']],
+  backup: [
+    ['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'],
+    ['backup-restore', '从备份恢复', '导入 换电脑 还原'],
+    ['backup-mind-reset', '全新开养', '重置心智 清空记忆 重新开始 快照'],
+  ],
 }
 
 export function sectionSubTabFor(pageId: string, section: string): string | undefined {

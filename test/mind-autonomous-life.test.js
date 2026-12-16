@@ -550,7 +550,7 @@ test('Task 2.3：reach_owner 为 bili / art / song 未分享日志生成自然�
   a.perceive({ chatId: 'private:1', kind: 'private', userId: '1', text: '真好看', messageId: 'm2' })
   clock += H
 
-  // song 日志
+  // song 日志（非 ownerSent）仍可作为 reach_owner 由头
   const jSong = a.mind.journal.add({
     kind: 'song',
     text: '自己翻唱了一首《起风了》',
@@ -562,6 +562,22 @@ test('Task 2.3：reach_owner 为 bili / art / song 未分享日志生成自然�
   assert.match(sent.at(-1).note, /翻唱完一首歌/)
   assert.match(sent.at(-1).note, /起风了/)
   assert.ok(a.mind.journal.recent({ kind: 'song' }).find((e) => e.id === jSong.id)?.sharedAt != null)
+
+  // Task 0 回归：own-song 已直发给管理员的翻唱（meta.ownerSent: true）在生活日志中可见，但 reach_owner 不得 24h 内重复推送
+  clock += 2 * H
+  a.perceive({ chatId: 'private:1', kind: 'private', userId: '1', text: '很好听', messageId: 'm3' })
+  clock += H
+  const jSongDirect = a.mind.journal.add({
+    kind: 'song',
+    text: '自己翻唱了一首《小幸运》',
+    visibility: 'shareable',
+    sourceRef: '小幸运',
+    meta: { title: '小幸运', ownerSent: true },
+    at: clock - 2 * 60_000,
+  })
+  assert.equal((await a.runAction('reach_owner')).ok, true)
+  assert.doesNotMatch(sent.at(-1).note, /小幸运/, '已直发给管理员的 own-song 不得被 reach_owner 重复推送')
+  assert.ok(a.mind.journal.recent({ kind: 'song' }).some((e) => e.id === jSongDirect.id), '仍需保留在生活日志中供面板查看')
 })
 
 // =========================================================================

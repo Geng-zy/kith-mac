@@ -272,5 +272,11 @@ export function createBody({ mind, mem, opts, local, log, now: nowFn, isClosed, 
   /** @param {string} chatId @param {{ event?: unknown, owner: boolean, at: number }} item */
   function noteMissed(chatId, item) { missed.set(chatId, item) }
 
-  return { bodyTick, handleBodyEvent, noteMissed }
+  function clearRuntime() {
+    bodyFeelAt.clear()
+    missed.clear()
+    lastAutonomousFood = ''
+  }
+
+  return { bodyTick, handleBodyEvent, noteMissed, clearRuntime }
 }

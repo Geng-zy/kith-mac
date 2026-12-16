@@ -512,7 +512,7 @@ export function ListArea({ value, onChange, placeholder, numbers }: {
   )
 }
 
-export function ConfirmInline({ question, hint, confirmLabel = '继续', onConfirm, onCancel, children, tone = 'danger' }: {
+export function ConfirmInline({ question, hint, confirmLabel = '继续', onConfirm, onCancel, children, tone = 'danger', triggerKind }: {
   question: string
   hint?: string
   confirmLabel?: string
@@ -520,6 +520,7 @@ export function ConfirmInline({ question, hint, confirmLabel = '继续', onConfi
   onCancel?: () => void
   children?: React.ReactNode
   tone?: 'danger' | 'primary'
+  triggerKind?: 'primary' | 'danger' | 'ghost' | 'outline'
 }) {
   const [open, setOpen] = useState(false)
   const yesRef = useRef<HTMLSpanElement | null>(null)
@@ -533,7 +534,7 @@ export function ConfirmInline({ question, hint, confirmLabel = '继续', onConfi
   if (!open) {
     return (
       <span className="ab-confirm">
-        <Btn small={true} kind={tone === 'danger' ? 'ghost' : 'primary'} onClick={() => setOpen(true)}>{children}</Btn>
+        <Btn small={true} kind={triggerKind ?? (tone === 'danger' ? 'ghost' : 'primary')} onClick={() => setOpen(true)}>{children}</Btn>
       </span>
     )
   }

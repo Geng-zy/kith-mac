@@ -77,13 +77,14 @@ export function remoteView(r = {}) {
  *   version: string,
  *   workspaceDirOf: (cfg: import('../../types/kith-core.d.ts').ConfigObject) => string,
  *   captureMind: () => unknown,
+ *   getMind?: () => { resetMemory?: (opts?: { preservePersona?: boolean, preserveSettings?: boolean }) => { ok: boolean, snapshot?: string, snapshotName?: string } } | null | undefined,
  *   backup?: BackupRouteGroup,
  *   remote?: RemoteRouteGroup,
  * }} deps
  */
 export function registerBackupRoutes({
   route, backupAction, readBody, readRaw, query, dataDir, openFolder, log,
-  getConfig, setConfig, mergeFromPanel, version, workspaceDirOf, captureMind,
+  getConfig, setConfig, mergeFromPanel, version, workspaceDirOf, captureMind, getMind,
   backup,
   remote,
 }) {
@@ -157,6 +158,27 @@ export function registerBackupRoutes({
 
   route('/backup/sessions/cancel', backupAction(async () => {
     try { cancelPendingSessions?.(); return { ok: true, message: '取消了等待中的会话恢复' } } catch (error) { return { ok: false, message: errMsg(error) } }
+  }))
+
+  route('/backup/mind-reset', backupAction(async (req) => {
+    const body = await readBody(req)
+    if (body.confirm !== true) return { ok: false, message: '请先二次确认后再执行重置' }
+    const mind = getMind?.()
+    if (!mind || typeof mind.resetMemory !== 'function') return { ok: false, message: '心智核心未就绪，暂时无法重置' }
+    try {
+      const res = mind.resetMemory({ preservePersona: true, preserveSettings: true })
+      const snap = res.snapshotName || res.snapshot || ''
+      log.info(`已重置心智记忆（保留人格卡与设置），自动快照：${snap || '无'}`)
+      return {
+        ok: true,
+        snapshot: snap,
+        snapshotPath: res.snapshot || '',
+        message: snap ? `已清空心智记忆，旧数据已自动快照为 ${snap}` : '已清空心智记忆',
+      }
+    } catch (error) {
+      log.error('重置心智记忆失败：', errMsg(error))
+      return { ok: false, message: '重置心智记忆失败：' + errMsg(error) }
+    }
   }))
 
   // ---------- 云备份：定时器与推送任务在 host 的调度器里，这里只读状态、触发、取消 ----------

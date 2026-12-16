@@ -147,5 +147,11 @@ export function createInner({ mind, opts, now, log, isClosed, debug, local, chec
     return mind.budget.allow('action', estimate) ? true : cap === 0 ? '后台模型预算设为 0' : '今天的后台模型预算不足'
   }
 
-  return { noteChatActivity, canThink, innerTick, runAction, reserveActionModel, actionBudget, doing: () => doing, abort: () => doing?.controller?.abort() }
+  function clearRuntime() {
+    lastChatAt = 0
+    lastRelevantAt = 0
+    activityVersion++
+  }
+
+  return { noteChatActivity, canThink, innerTick, runAction, reserveActionModel, actionBudget, doing: () => doing, abort: () => doing?.controller?.abort(), clearRuntime }
 }

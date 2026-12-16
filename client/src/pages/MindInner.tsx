@@ -4,12 +4,37 @@ import { usePolling } from '../lib/usePolling'
 import { AB_CONFIRM } from '../lib/confirmBus'
 import { timeAgo, type ToastFn } from '../lib/format'
 import type {
-  ApiResponse, GoFn, MindInnerMotive, MindInnerResponse, MindLocalInstallPollResponse,
-  MindSettingsResponse, MindUsageSummary,
+  ApiResponse, GoFn, MindInnerJournalEntry, MindInnerLifeThread, MindInnerMotive, MindInnerResponse,
+  MindLocalInstallPollResponse, MindSettingsResponse, MindUsageSummary,
 } from '../types'
 import { Btn, Card, Meter, Row } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { notify } from '../components/FormKit'
+
+const JOURNAL_KIND_META: Record<string, { label: string; cls: string }> = {
+  bili: { label: 'B 站', cls: 'accent' },
+  meal: { label: '饮食', cls: 'dim' },
+  dream: { label: '梦境', cls: 'accent' },
+  art: { label: '画画', cls: 'accent' },
+  song: { label: '翻唱', cls: 'accent' },
+  thought: { label: '念头', cls: 'dim' },
+}
+
+const THREAD_SCOPE_LABEL: Record<string, string> = {
+  owner_private: '管理员私聊',
+  person_private: '好友私聊',
+  group: '群聊',
+}
+
+function journalKindBadge(kind: string): { label: string; cls: string } {
+  return JOURNAL_KIND_META[kind] || { label: kind || '日常', cls: 'dim' }
+}
+
+function journalStatusBadge(entry: MindInnerJournalEntry): { label: string; cls: string } {
+  if (entry.sharedAt) return { label: '已分享', cls: 'ok' }
+  if (entry.visibility === 'private') return { label: '私密', cls: 'dim' }
+  return { label: '可分享', cls: 'accent' }
+}
 
 export function MindLocalModel({ toast, usage, settings }: { toast: ToastFn; usage?: MindUsageSummary; settings?: MindSettingsResponse | null }) {
   const [status, setStatus] = useState<MindLocalInstallPollResponse | null>(null)
@@ -141,11 +166,26 @@ export function MindInner({ toast, go }: { toast: ToastFn; go?: GoFn }) {
   }
   const grants = d.grants || {}
   const outreach = d.outreach || {}
+  const socialOutreach = d.socialOutreach
   const pending = (grants.requests || []).filter((r) => r.status === 'pending')
   const grantedKeys = Object.keys(grants.granted || {})
   const diary = (d.diary || []).slice(0, 40)
+  const lifeJournal = (d.journal || []).slice(0, 30)
+  const threads: MindInnerLifeThread[] = (d.threads || []).slice(0, 20)
   const wants = m.wants || []
   const diaryTime = new Intl.DateTimeFormat('zh-CN', { timeZone: d.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const resolveThread = async (thread: MindInnerLifeThread) => {
+    const key = 'thread:' + thread.id
+    setBusy(key)
+    try {
+      const r = await post('/mind/thread/resolve', { id: thread.id })
+      notify(toast, r)
+      if (r.ok) {
+        setD((prev) => (prev ? { ...prev, threads: (prev.threads || []).filter((item) => item.id !== thread.id) } : prev))
+      }
+      void load()
+    } finally { setBusy('') }
+  }
 
   return (
     <Fragment>
@@ -165,6 +205,61 @@ export function MindInner({ toast, go }: { toast: ToastFn; go?: GoFn }) {
             ))}
           </div>
         ) : <Empty text="还没想过什么" />}
+      </Card>
+      <Card fold="mind-life-journal" title={'生活日志（最近 ' + lifeJournal.length + ' 条）'} collapseAtEnd={lifeJournal.length > 5} desc="记录她屏幕外的自主生活：逛 B 站、三餐饮食、记得的梦境、自主画画翻唱与新鲜念头。私密条目绝不跨会话外泄。">
+        {lifeJournal.length ? (
+          <div className="ab-list">
+            {lifeJournal.map((entry) => {
+              const kindMeta = journalKindBadge(entry.kind)
+              const statusMeta = journalStatusBadge(entry)
+              const ownerOnly = Boolean(entry.meta && entry.meta.ownerOnly)
+              return (
+                <div key={entry.id} className="ab-li">
+                  <div className="meta">
+                    <div>{diaryTime.format(entry.at) + ' · ' + timeAgo(entry.at)}</div>
+                    <div className="ab-flex ab-wrap ab-gap-1 ab-mt-1">
+                      <span className={'ab-badge ' + kindMeta.cls}>{kindMeta.label}</span>
+                      <span className={'ab-badge ' + statusMeta.cls}>{statusMeta.label}</span>
+                      {ownerOnly ? <span className="ab-badge warn">仅管理员</span> : null}
+                    </div>
+                  </div>
+                  <div className="body">{entry.text}</div>
+                </div>
+              )
+            })}
+          </div>
+        ) : <Empty text="还没有记录生活日志；她自主逛 B 站、吃饭、做梦或创作后会自动记在这里。" />}
+      </Card>
+      <Card fold="mind-threads" title={'持续关心的近况（' + threads.length + ' 项）'} collapseAtEnd={threads.length > 5} desc="她记在心里的持续近况（考试、项目、出差、追番、约定等），到时间后聊天有空档会自然顺口关心一句。已完结的事可以随时帮她放下。">
+        {threads.length ? (
+          <div className="ab-list">
+            {threads.map((th) => {
+              const scopeText = THREAD_SCOPE_LABEL[th.scope] || th.scope || '私聊'
+              const nextText = th.nextCheckAt ? '下次关心：' + diaryTime.format(th.nextCheckAt) : '更新于 ' + timeAgo(th.updatedAt)
+              const busyKey = 'thread:' + th.id
+              return (
+                <div key={th.id} className="ab-li">
+                  <div className="meta">
+                    <div>{(th.personName ? th.personName + ' · ' : '') + scopeText}</div>
+                    <div className="ab-mt-1">{nextText}</div>
+                  </div>
+                  <div className="body">
+                    <b>{th.topic}</b>
+                    {th.detail ? <div className="ab-muted ab-small ab-mt-1">{th.detail}</div> : null}
+                  </div>
+                  <Btn
+                    small={true}
+                    disabled={Boolean(busy)}
+                    title={'将「' + th.topic + '」标为已完结'}
+                    onClick={() => resolveThread(th)}
+                  >
+                    {busy === busyKey ? '处理中…' : '放下'}
+                  </Btn>
+                </div>
+              )
+            })}
+          </div>
+        ) : <Empty text="目前没有正在持续跟进的生活线索。" />}
       </Card>
       <Card fold="mind-wants" title={'她想要的（' + wants.length + ' 项）'} collapseAtEnd={wants.length > 5} desc="这些念头会影响她的动力。醒着、空闲时，她会从能做的事里选一件。">
         {wants.length ? (
@@ -216,6 +311,11 @@ export function MindInner({ toast, go }: { toast: ToastFn; go?: GoFn }) {
         ) : null}
       </Card>
       <Card fold="mind-outreach" title="主动找你" desc="想你了、有事想分享、答应你的事做好了、要申请权限时，她自己决定找不找你。你没回之前她不会追着发；一直没回她会有点失落。勿扰时段和每天上限在「设置 → 动机与行动」里设（默认不设，由她自己拿捏）。">
+        {socialOutreach ? (
+          <div className="ab-small ab-muted ab-mb-2">
+            {'熟人冷场破冰：' + (socialOutreach.enabled ? `已开启（今日 ${socialOutreach.todayCount} / ${socialOutreach.dailyCap} 次）` : '未开启（可在「心智参数 → 动机与行动」按需开启）')}
+          </div>
+        ) : null}
         {outreach.pending ? <p>{'刚找过你，还在等你回：' + (outreach.pending.reason || '')}</p> : null}
         {(outreach.log || []).length ? (
           <div className="ab-list">

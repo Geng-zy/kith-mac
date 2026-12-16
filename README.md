@@ -6,10 +6,10 @@
 
 **面向 Apple Silicon macOS 与 DeepSeek Harness（`desktop` / `web` / `headless`）的全功能多平台 AI 伙伴插件。**
 
-8 大通讯平台按需接入 · 跨平台统一心智（SQLite v4 + FTS5）· 豆包 / Fish / Edge 语音 · Bilibili · 视频理解/生成 · MLX / MFLUX · Node 24 零运行时依赖
+8 大通讯平台按需接入 · 跨平台统一心智（SQLite v5 + FTS5）· 自主生活与主动关心 · 豆包 / Fish / Edge 语音 · Bilibili · 视频理解/生成 · MLX / MFLUX · Node 24 零运行时依赖
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-1949%20passing-0f766e?style=flat-square)](#开发与测试)
+[![Tests](https://img.shields.io/badge/tests-2045%20passing-0f766e?style=flat-square)](#开发与测试)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
 [![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#开发与测试)
@@ -39,7 +39,7 @@ DeepSeek Harness (desktop / web / headless)
           │     ├── 微信 ClawBot (iLink QR 扫码 · 0o600 凭据隔离)
           │     └── 通用 Bridge (出站 WS / HMAC Webhook)
           └── Shared Mind, Media & Modules
-                ├── 心智核心 (SQLite Schema v4 · FTS5 · SAVEPOINT · 向量检索 · 跨平台身份绑定)
+                ├── 心智核心 (SQLite Schema v5 · FTS5 · SAVEPOINT · 生活日志/线索/共梗 · 跨平台身份绑定)
                 ├── 9 大内置模块 (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
                 └── 24/7 加固底座 (原子/durable 落盘 · 日志磁盘上限 · SSRF/CSRF · Webhook 防重放)
 ```
@@ -64,11 +64,11 @@ DeepSeek Harness (desktop / web / headless)
 
 - 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），并统一 `draw_image`、`song_cover`、`generate_video`、`group_admin` 等跨平台标准工具名（模块模拟测试器仍向后兼容 `qq_*` 别名），能力不足的平台自动优雅降级。
 
-### 2. 心智长期记忆（SQLite Schema v4）与跨平台身份绑定
-- **SQLite Schema v4 + 事务加固**：开启 `foreign_keys = ON`、`cache_size = -16000`、`temp_store = MEMORY`；新增 `perception_who_at`、`perception_at`、`versions_kind_id` 及部分表达式索引（`episodes_intention_due` / `episodes_intention_open` / `episodes_pending_followup`）；支持嵌套 `SAVEPOINT` 与向量缓存 LIFO 回滚恢复；快照与停机自动执行 `WAL TRUNCATE` 检查点。
-- **混合检索与精排**：3 字符以上自动路由至 `episodes_fts`（FTS5 全文索引）并与单语句 `json_each` 批量取回配合；支持远程兼容向量/精排或随包离线中文向量模型；内置 180 天 `perception` 可配留存裁剪。
-- **身体、情绪、性格与关系星图**：睡眠生物钟与虚拟投喂、情绪随半衰期消退、19 维性格演化（含影子模式与人格版本回退）、关系档案与力导向星图、夜间整理与做梦。
-- **主动搭话与显式提醒**：`set_reminder` / `close_reminder` 工具配合私聊白名单隔离与勿扰预算；长会话支持自动压缩与无缝换线（`会话 → 聊天模型` 长会话压缩阈值）。
+### 2. 心智长期记忆（SQLite Schema v5）、自主生活与跨平台身份绑定
+- **SQLite Schema v5 + 事务加固**：开启 `foreign_keys = ON`、`cache_size = -16000`、`temp_store = MEMORY`；新增 `life_threads`（持续关心的生活线索）、`shared_lore`（共同梗与默契）、`inner_journal`（生活日志）与 `visual_memories` 四张结构化生活表，配合部分表达式索引、嵌套 `SAVEPOINT`、向量缓存 LIFO 回滚恢复与快照/停机自动 `WAL TRUNCATE`；支持在「系统 → 备份与恢复」一键「全新开养」（先自动建兜底快照，仅清记忆与关系、完整保留人格卡与设置）。
+- **混合检索与联想召回**：3 字符以上自动路由至 `episodes_fts`（FTS5 全文索引）并与单语句 `json_each` 批量取回配合；支持联想召回与细节保留、远程兼容向量/精排或随包离线中文向量模型；内置 180 天 `perception` 可配留存裁剪。
+- **拟人节律、情绪、性格与三层公私分寸**：周末作息漂移、午间小憩、活跃聊天延迟入睡与分时段饮食；12 种情绪与复合情绪随半衰期软化；19 维性格演化（含影子模式与版本回退）、关系星图与三层隐私隔离（公开 / 圈内共享 / 私密专属）。
+- **屏幕外自主生活与主动关心**：空闲时由本地 MLX 小模型（或启发式兜底，零远程费用）自主逛 B 站、自主画画/翻唱并记入「生活日志」，支持面板一键管理「持续关心的近况」；内置 `set_reminder` / `close_reminder`、主动找人具象由头与退避节流、以及可选的熟人/群聊轻破冰（`motivation.proactiveSocial`，默认关，严格零私密泄露）。
 - **跨平台身份绑定**：支持「心智 → 关系」10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）或人工关联/事务级解绑，将 QQ 与其他平台同一联系人的记忆与关系合并延续，并保持私聊隐私隔离。
 
 ### 3. Bilibili 模块与多后端视频理解 / 生成
@@ -106,7 +106,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > 升级提示：若此前已通过该命令安装过，再次用 `dsh-kith-latest.tgz` 命令行升级时请加上 `--force`（避免命中 `pnpm` URL 缓存），或直接在 Kith 面板「系统 → 关于」点击一键更新。
 
 ### 方式二：下载 GitHub Release 离线 `.tgz` 安装
-1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-2.1.0.tgz`（或 `dsh-kith-latest.tgz`）。
+1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-3.0.0.tgz`（或 `dsh-kith-latest.tgz`）。
 2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/kith/`。
 3. 先 `⌘ + Q` 退出 DeepSeek Harness 桌面端，再使用 DSH CLI 离线安装（零外部运行依赖，离线直接完成）：
    ```bash

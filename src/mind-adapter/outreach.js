@@ -369,5 +369,10 @@ export function createOutreach({ mind, opts, ownerOf, ownerChat, parseChat, now,
     }
   }
 
-  return { SHARE_TTL, sharesOf, pendingShares, outreachState, canReachOwner, reachOwner, checkOutreach, resetMisses, noteContact, lastContact, socialOutreachState, canReachSocial, reachSocial }
+  function clearRuntime() {
+    lastOwnerAt = 0
+    clearAtomicPendingMarker(markerFile)
+  }
+
+  return { SHARE_TTL, sharesOf, pendingShares, outreachState, canReachOwner, reachOwner, checkOutreach, resetMisses, noteContact, lastContact, socialOutreachState, canReachSocial, reachSocial, clearRuntime }
 }

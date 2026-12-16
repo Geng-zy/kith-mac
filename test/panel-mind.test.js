@@ -245,9 +245,18 @@ test('内心：内心日记（标出深想和放空）、想要的、能做的�
       { at: Date.now() - 60000, thought: '他是不是不理我了', by: 'local', deep: { reason: '涉及管理员和你们的关系', thought: '他只是在忙' } },
       { at: Date.now() - 120000, thought: '好无聊', by: 'deepseek', repeated: true },
     ],
+    journal: [
+      { id: 'j1', at: Date.now() - 30000, kind: 'bili', text: '在 B 站刷到猫猫做饭视频', visibility: 'shareable', sharedAt: null },
+      { id: 'j2', at: Date.now() - 90000, kind: 'dream', text: '梦见和管理员去海边', visibility: 'shareable', sharedAt: Date.now() - 10000, meta: { ownerOnly: true } },
+      { id: 'j3', at: Date.now() - 150000, kind: 'thought', text: '有点自责', visibility: 'private', sharedAt: null },
+    ],
+    threads: [
+      { id: 'th1', personId: 'qq:1', personName: '管理员', topic: '周五架构评审', detail: '重构存储层方案', status: 'open', scope: 'owner_private', window: 'qq:private:1', createdAt: Date.now() - 3600000, updatedAt: Date.now() - 1800000, nextCheckAt: Date.now() + 3600000 },
+    ],
     motivation: { wants: [{ id: 'w1', text: '想找管理员说话', at: Date.now() }], needs: [{ id: 'companion', name: '陪伴和归属', deficit: 0.8, strength: 0.5 }], learned: { 'tophub:browse': { runs: 3, expect: 0.7 } }, log: [{ at: Date.now(), label: '读热榜', ok: true, summary: '看了 2 条热榜' }] },
     motives: [{ id: 'tophub:browse', label: '读热榜', motive: 0.62, available: true, why: '', wants: [] }, { id: 'diary:write', label: '写空间日记', motive: 0.1, available: false, why: '今天写够了', wants: [] }],
     outreach: { pending: { reason: '想他了' }, log: [{ at: Date.now(), reason: '想他了', kind: 'miss' }] },
+    socialOutreach: { enabled: true, todayCount: 1, dailyCap: 1 },
     grants: { requests: [{ n: 1, key: 'qqSignature', what: '自己改 QQ 签名', why: '想写点心情', at: Date.now(), status: 'pending' }], granted: { qqAvatar: { at: 1 } } },
     local: { configured: false, reason: '没设本地小模型（Python 和模型文件夹）', running: false, lastError: '' },
     usage: { tokens: 42000 },
@@ -256,7 +265,7 @@ test('内心：内心日记（标出深想和放空）、想要的、能做的�
   const tree = render(panel.MindInner, { toast() {} })
   const text = textOf(tree)
   const cards = findAll(tree, panel.Card)
-  for (const [fold, title] of [['mind-journal', '内心日记（最近 3 条）'], ['mind-wants', '她想要的（1 项）']]) {
+  for (const [fold, title] of [['mind-journal', '内心日记（最近 3 条）'], ['mind-life-journal', '生活日志（最近 3 条）'], ['mind-threads', '持续关心的近况（1 项）'], ['mind-wants', '她想要的（1 项）']]) {
     const card = cards.find((c) => c.props.fold === fold)
     assert.ok(card, title)
     const details = render(panel.Card, { ...card.props, children: card.children })
@@ -264,7 +273,7 @@ test('内心：内心日记（标出深想和放空）、想要的、能做的�
     assert.equal(details.props.open, undefined)
     assert.equal(textOf(findAll(details, 'summary')[0]), title)
   }
-  for (const s of ['好想他', '深想（涉及管理员和你们的关系）：他只是在忙', '在重复，放空了', '想找管理员说话', '动力 0.62', '满意度 70%', '今天写够了', '刚找过你，还在等你回：想他了', '自己改 QQ 签名', '因为：想写点心情', 'qqAvatar ✕']) assert.ok(text.includes(s), '缺：' + s)
+  for (const s of ['好想他', '深想（涉及管理员和你们的关系）：他只是在忙', '在重复，放空了', '在 B 站刷到猫猫做饭视频', 'B 站', '可分享', '已分享', '仅管理员', '私密', '周五架构评审', '重构存储层方案', '放下', '熟人冷场破冰：已开启（今日 1 / 1 次）', '想找管理员说话', '动力 0.62', '满意度 70%', '今天写够了', '刚找过你，还在等你回：想他了', '自己改 QQ 签名', '因为：想写点心情', 'qqAvatar ✕']) assert.ok(text.includes(s), '缺：' + s)
   assert.ok(findAll(tree, panel.Meter).some((m) => m.props.label === '陪伴和归属'))
   assert.equal(findAll(tree, panel.MindLocalModel).length, 0, '内心页不再重复渲染本地小模型卡片，改为跳转链接')
   assert.match(text, /安全与本地运行 → 本地小模型/)
@@ -463,7 +472,13 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
 
   // mind Hub
   assert.deepEqual(idsOf('mind', 'now'), ['mind-feelings'])
-  assert.deepEqual(idsOf('mind', 'inner'), ['mind-journal', 'mind-wants', 'mind-actions', 'mind-outreach', 'mind-grants'])
+  assert.deepEqual(idsOf('mind', 'inner'), ['mind-journal', 'mind-life-journal', 'mind-threads', 'mind-wants', 'mind-actions', 'mind-outreach', 'mind-grants'])
+
+  // mindsettings 全局搜索包含 M2 新增关键词
+  const mindSettingsNav = panel.TABS.find((t) => t.id === 'mindsettings')
+  for (const kw of ['周末', '午睡', '小憩', '作息', '主动关心', '生活线索', '每日上限', '破冰', '熟人', 'B站', '自主']) {
+    assert.ok((mindSettingsNav?.search || '').includes(kw), 'mindsettings 搜索缺少关键词：' + kw)
+  }
 
   // memory Hub
   assert.deepEqual(idsOf('memory', 'memory'), ['memory-entries', 'memory-privacy', 'memory-vectors', 'memory-chat-log', 'memory-dreams'])

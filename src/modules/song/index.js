@@ -99,7 +99,7 @@ export default {
         }, delivery: { isCurrent: () => !closed && !signal?.aborted && api.mind?.creativeTarget?.('song', { continuing: true }) === chatId } })
         if (res?.ok && !('simulated' in res && res.simulated)) {
           const songTitle = String(('title' in res && res.title) || title).trim()
-          api.mind?.journal?.add({ kind: 'song', text: `自己翻唱了一首《${songTitle}》`, visibility: 'shareable', sourceRef: songTitle, meta: { title: songTitle } })
+          api.mind?.journal?.add({ kind: 'song', text: `自己翻唱了一首《${songTitle}》`, visibility: 'shareable', sourceRef: songTitle, meta: { title: songTitle, ownerSent: true } })
         }
         return res
       },

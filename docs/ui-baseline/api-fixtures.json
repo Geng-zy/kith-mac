@@ -2490,6 +2490,66 @@
           "tokens": 10688
         }
       }
+    },
+    "journal": [
+      {
+        "id": "j-101",
+        "at": 1795853000000,
+        "kind": "bili",
+        "text": "刚在 B 站刷到一只会自己开猫粮桶的小胖猫，尾巴翘得老高。",
+        "visibility": "shareable",
+        "sharedAt": 0,
+        "sourceRef": "BV1xx411c7mD",
+        "meta": {
+          "bvid": "BV1xx411c7mD",
+          "title": "小猫自己开粮桶全过程",
+          "url": "https://www.bilibili.com/video/BV1xx411c7mD"
+        }
+      },
+      {
+        "id": "j-102",
+        "at": 1795848000000,
+        "kind": "art",
+        "text": "午后顺手画了盘刚出炉的苹果派，配了两道冒热气的线。",
+        "visibility": "shareable",
+        "sharedAt": 1795848600000,
+        "sourceRef": "painting-20261128.png",
+        "meta": {
+          "title": "热气腾腾的苹果派"
+        }
+      },
+      {
+        "id": "j-103",
+        "at": 1795842000000,
+        "kind": "meal",
+        "text": "中午给自己煮了一碗热汤面加溏心蛋，暖和多了。",
+        "visibility": "shareable",
+        "sharedAt": 0,
+        "sourceRef": "",
+        "meta": {}
+      }
+    ],
+    "threads": [
+      {
+        "id": "th-21",
+        "personId": "qq:257859927",
+        "personName": "老板",
+        "topic": "下周项目演示准备",
+        "detail": "提到下周三要上台演示，之前一直熬夜改稿，记得顺口问问进展和休息得怎么样。",
+        "status": "open",
+        "scope": "owner_private",
+        "window": "qq:private:257859927",
+        "nextCheckAt": 1795920000000,
+        "updatedAt": 1795851000000,
+        "createdAt": 1795780000000,
+        "mentions": 2
+      }
+    ],
+    "socialOutreach": {
+      "enabled": false,
+      "todayCount": 0,
+      "dailyCap": 1,
+      "lastAt": 0
     }
   },
   "/mind/self": {

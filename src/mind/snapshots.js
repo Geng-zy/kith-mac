@@ -18,7 +18,10 @@ export function createSnapshots({ store, opts, now }) {
     const dir = join(opts.dir || '', 'snapshots')
     mkdirSync(dir, { recursive: true })
     const stamp = new Date(now()).toISOString().replace(/[:.]/g, '-')
-    const target = join(dir, `mind-${stamp}.sqlite`)
+    let target = join(dir, `mind-${stamp}.sqlite`)
+    for (let seq = 1; existsSync(target); seq++) {
+      target = join(dir, `mind-${stamp}-${seq}.sqlite`)
+    }
     store.snapshot(target)
     const files = readdirSync(dir).filter((f) => /^mind-.*\.sqlite$/.test(f)).sort()
     const old = files.slice(0, Math.max(0, files.length - keep))

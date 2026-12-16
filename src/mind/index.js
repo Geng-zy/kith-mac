@@ -3,8 +3,8 @@
 // 第一阶段（骨架）：数据库、设置、身份（名字、小名、年龄生日、时区、专一）、人格卡版本、
 // 感知记录（收到和发出的每条消息）、认识的人、版本管理、删除记录、快照备份。
 
-import { join } from 'node:path'
-import { statSync, existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { statSync, existsSync, rmSync } from 'node:fs'
 import { openRecoverableStore, GENERATED_COLUMNS } from './store.js'
 import { resolveSettings, paramOf, clampParam } from './params.js'
 import { dayKey, describeNow, validTimeZone } from './clock.js'
@@ -422,6 +422,75 @@ export function createMind(opts) {
   }, 24 * 3600_000)
   pruneTimer.unref?.()
 
+  /**
+   * 全新开养：重置全部心智记忆、关系与运行态数据，保留人格卡与参数设置；重置前自动生成兜底快照。
+   * @param {{ preservePersona?: boolean, preserveSettings?: boolean, trashDir?: string }} [arg]
+   * @returns {{ ok: true, snapshot: string, snapshotName: string }}
+   */
+  function resetMemory({ preservePersona = true, preserveSettings = true, trashDir } = {}) {
+    const keepSnapshots = Math.max(2, Number(setting('memory.snapshotKeep')) || 10)
+    const snapshotPath = opts.memoryDb ? '' : snapshot({ keep: keepSnapshots, trashDir })
+    store.tx(() => {
+      for (const sql of [
+        'DELETE FROM perception',
+        'DELETE FROM episodes',
+        "INSERT INTO episodes_fts(episodes_fts) VALUES ('rebuild')",
+        'DELETE FROM links',
+        'DELETE FROM people',
+        'DELETE FROM vectors',
+        'DELETE FROM deletions',
+        'DELETE FROM jobs',
+        'DELETE FROM usage',
+        'DELETE FROM life_threads',
+        'DELETE FROM shared_lore',
+        'DELETE FROM inner_journal',
+        'DELETE FROM visual_memories',
+      ]) store.prep(sql).run()
+      if (!preservePersona) {
+        store.prep('DELETE FROM versions').run()
+      } else {
+        // 清理依赖旧经历/漂移特质的衍生版本（traits / habits / 基于记忆生成的自我故事），保留人格卡与手动自我设定版本
+        store.prep("DELETE FROM versions WHERE kind IN ('traits', 'habits')").run()
+        store.prep("DELETE FROM versions WHERE kind = 'self' AND json_extract(json, '$.what') = 'story' AND (by = 'sleep' OR coalesce(json_array_length(json, '$.sources'), 0) > 0 OR coalesce(json_array_length(json, '$.beforeSources'), 0) > 0)").run()
+      }
+
+      const kvRows = store.prep('SELECT key FROM kv').all()
+      for (const row of kvRows) {
+        const key = String(row.key || '')
+        const keepSettings = preserveSettings && (key === 'settings' || key.startsWith('settings.') || key === 'identity.ageSetAt')
+        const keepPersona = preservePersona && (key === 'self' || key === 'self.persona' || key === 'self.publicPersona' || key === 'self.profile')
+        if (!keepSettings && !keepPersona) store.del(key)
+      }
+      if (preservePersona) {
+        const prof = store.get('self.profile', /** @type {Record<string, unknown> | null} */ (null))
+        const story = prof && typeof prof.story === 'object' && prof.story ? /** @type {{ from?: unknown[] }} */ (prof.story) : null
+        if (prof && story && Array.isArray(story.from) && story.from.length) {
+          store.set('self.profile', {
+            ...prof,
+            story: { text: '', summary: '', chapters: [], at: 0, shareable: false, from: [] },
+          })
+        }
+      }
+      const curOwner = getOwnerId()
+      if (curOwner) store.set('identity.privateOwners', [curOwner])
+      memory.touchAudience()
+    })
+    // 事务提交后再同步清理内存态缓存（向量索引与私聊所有者集合），避免回滚时内存与 SQLite 失步
+    memory.vectors.reset()
+    identityMap.privateOwners.clear()
+    const curOwnerAfter = getOwnerId()
+    if (curOwnerAfter) identityMap.privateOwners.add(curOwnerAfter)
+    store.checkpoint?.('TRUNCATE')
+    if (deletionLog && existsSync(deletionLog)) {
+      try { rmSync(deletionLog, { force: true }) } catch {}
+    }
+    return {
+      ok: true,
+      snapshot: snapshotPath,
+      snapshotName: snapshotPath ? basename(snapshotPath) : '',
+    }
+  }
+
   return {
     // 设置
     settings, setting, updateSettings, resetSetting, savedSettings,
@@ -438,8 +507,8 @@ export function createMind(opts) {
     perceive, noteAddressed, lastOwnerMessageAt, said, history, prunePerception, conversation,
     // 导入
     importBatch, imported, importDone, vectorOf, episode,
-    // 删除、备份
-    recordDeletion, deletions, snapshot, exportTo, backupBytes,
+    // 删除、备份、重置
+    recordDeletion, deletions, snapshot, exportTo, backupBytes, resetMemory,
     // 记忆、睡觉、预算
     memory, sleep: sleeper.sleep, sleeper, budget,
     // 身体、情绪

@@ -184,7 +184,7 @@ export function registerAllRoutes(d) {
   registerBackupRoutes({
     route, backupAction, readBody: readBodyU, readRaw: readRawU, query: queryU, dataDir: d.dataDir, openFolder, log,
     getConfig, setConfig, mergeFromPanel: d.mergeFromPanel, version: d.version,
-    workspaceDirOf: d.workspaceDirOf, captureMind,
+    workspaceDirOf: d.workspaceDirOf, captureMind, getMind,
     backup: {
       getJob: d.getBackupJob, setJob: d.setBackupJob, listBackups: d.listBackups,
       pendingRestore: d.pendingRestore, pendingSessions: d.pendingSessions, pendingModules: d.pendingModules,

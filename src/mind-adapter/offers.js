@@ -55,8 +55,9 @@ export function registerOffers({ mind, now, canReachOwner, actionBudget, reachOw
       if (specificWant) return reachOwner(specificWant)
 
       const at = now()
-      // 2) 最新一条未分享的梦境 / B 站 / 自主创作 / 生活日志 / 有趣念头（24 小时新鲜度窗口，发送成功后标记已分享）
-      const journalEntry = mind.journal?.unshared({ since: at - 24 * 3600_000, limit: 1 })?.[0] || null
+      // 2) 最新一条未分享的梦境 / B 站 / 自主创作 / 生活日志 / 有趣念头（24 小时新鲜度窗口；跳过已直发给管理员的条目，发送成功后标记已分享）
+      const journalEntry = mind.journal?.unshared({ since: at - 24 * 3600_000, limit: 10 })
+        ?.find((entry) => !entry.meta?.ownerSent) || null
       if (journalEntry) {
         const reason = formatJournalShareReason(journalEntry, 'owner')
         if (reason) {

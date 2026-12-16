@@ -346,7 +346,22 @@ export function createMindAdapter(opts) {
   })
   const { start, close } = lifecycle
 
-  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, start, close,
+  /** 全新开养：终止在途后台动作、建兜底快照、清空数据库运行态与适配层内存缓存，保留人格卡与设置。
+   * @param {{ preservePersona?: boolean, preserveSettings?: boolean }} [arg]
+   */
+  function resetMemory({ preservePersona = true, preserveSettings = true } = {}) {
+    inner.abort()
+    const result = mind.resetMemory({ preservePersona, preserveSettings, trashDir })
+    turnContext?.clearWorking()
+    speakersOf.clear()
+    body.clearRuntime()
+    outreach.clearRuntime()
+    inner.clearRuntime()
+    feelings.clearRuntime()
+    return result
+  }
+
+  return { mind, perceive, noteAddressed, recentUserMessages, said, shouldRotate, carryOver, canSeedHistory, encodeChat, contextFor, beforeTurn, endTurn, invalidateMemory, checkOutgoingPrivacy, tools, moduleApi, encodeTick, bodyTick, innerTick, attention, runAction, reserveActionModel, reachOwner, canReachSocial, reachSocial, requestPermission, decide, revoke, granted, checkApproval, local, gate, mustReplyOwner, wakeUp, noteTurn, feed, feel, confirmReplyFeed, rules, effects, embeddingStatus, replayDeletionsAfterRestore, syncPersona, dailySnapshot, backupFiles, resetMemory, start, close,
     /** @param {Parameters<typeof mind.selfPrompt>[0]} [options] */
     selfPrompt: (options) => mind.selfPrompt(options),
     /** @param {string} chatId */
