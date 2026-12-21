@@ -245,3 +245,67 @@ export interface RuntimeMigrateResult {
   brokenVenvs: string[]
   errors: string[]
 }
+
+export interface RuntimeVenvInventoryItem {
+  id: RuntimeVenvId
+  label: string
+  description: string
+  path: string
+  exists: boolean
+  healthy: boolean
+  busy: boolean
+  busyReason: string
+  bytes: number
+  packages: readonly string[]
+  isolationNote: string
+  repairRoute: string
+}
+
+export interface RuntimeModelInventoryItem {
+  id: string
+  label: string
+  path: string
+  exists: boolean
+  bytes: number
+  userOwned: boolean
+}
+
+export interface RuntimeCacheInventoryItem {
+  id: string
+  label: string
+  description: string
+  path: string
+  exists: boolean
+  bytes: number
+}
+
+export interface RuntimeOverview {
+  scannedAt: number
+  totalBytes: number
+  sharedBase: {
+    runtimeRoot: string
+    legacyPending: boolean
+    uv: { installed: boolean; version: string; path: string; bytes: number }
+    python: { installed: boolean; version: string; path: string; bytes: number }
+    ffmpeg: { ready: boolean; source: string; path: string; bytes: number; repairRoute: string }
+    rubberband: { ready: boolean; source: string; path: string; bytes: number; version: string }
+  }
+  venvs: RuntimeVenvInventoryItem[]
+  models: RuntimeModelInventoryItem[]
+  caches: RuntimeCacheInventoryItem[]
+}
+
+export interface RuntimeCacheClearResult {
+  ok: boolean
+  message: string
+  cleared: Array<{ id: string; path: string; freedBytes: number }>
+  freedBytes: number
+}
+
+export interface RuntimeUninstallResult {
+  ok: boolean
+  message: string
+  id?: RuntimeVenvId
+  removedPath?: string
+  freedBytes?: number
+}

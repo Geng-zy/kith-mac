@@ -14,6 +14,8 @@ import { registerBackupRoutes } from '../features/backup-routes.js'
 import { registerHostRoutes } from '../features/host-routes.js'
 import { registerMiscRoutes } from '../features/misc-routes.js'
 import { registerModuleRoutes } from '../features/module-routes.js'
+import { createRuntimeInventory } from '../features/runtime-inventory.js'
+import { registerRuntimeRoutes } from '../features/runtime-routes.js'
 import { createLocalInstaller } from '../mind-adapter/install.js'
 
 /**
@@ -24,7 +26,8 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  *   & Parameters<typeof registerBackupRoutes>[0]['route']
  *   & Parameters<typeof registerMiscRoutes>[0]['route']
  *   & Parameters<typeof registerHostRoutes>[0]['route']
- *   & Parameters<typeof registerModuleRoutes>[0]['route']} AllRouteFn
+ *   & Parameters<typeof registerModuleRoutes>[0]['route']
+ *   & Parameters<typeof registerRuntimeRoutes>[0]['route']} AllRouteFn
  * @typedef {import('../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {ReturnType<typeof import('./http.js').createHttpKit>} HttpKit
  * @typedef {Parameters<typeof registerKnowledgeRoutes>[0]['knowledge']} KnowledgeDep
@@ -41,7 +44,7 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['onebot']} d.onebot QQ 网关
  * @param {SubRouteDeps['qq']} d.qq QQ 平台对象
  * @param {SubRouteDeps['channels']} d.channels 渠道管理器
- * @param {SubRouteDeps['mods']} d.mods 模块内核
+ * @param {SubRouteDeps['mods'] & { use?: (id: string) => unknown }} d.mods 模块内核
  * @param {SubRouteDeps['bridge']} d.bridge 宿主联动
  * @param {SubRouteDeps['local']} d.local 本地接口
  * @param {KnowledgeDep} d.knowledge 知识库
@@ -143,6 +146,12 @@ export function registerAllRoutes(d) {
     if (r.method !== 'POST' || r.headers?.['x-kith-backup'] !== '1') return { ok: false, message: '请从面板发起操作' }
     return run(req)
   }
+  /** @param {(req: unknown) => Promise<unknown> | unknown} run @returns {(req: unknown) => Promise<unknown>} */
+  const runtimeAction = (run) => async (req) => {
+    const r = /** @type {import('./http.js').HttpReq} */ (req)
+    if (r.method !== 'POST' || r.headers?.['x-kith-runtime'] !== '1') return { ok: false, message: '请从面板发起操作' }
+    return run(req)
+  }
 
   const localInstaller = createLocalInstaller({
     trashDir: d.trashDir,
@@ -219,5 +228,30 @@ export function registerAllRoutes(d) {
     send: sendU, openFolder, root: d.root, apiVersion: d.apiVersion,
   })
 
-
+  // ---------- 运行环境盘点与安全治理 ----------
+  const runtimeInventory = createRuntimeInventory({
+    dataDirPath: d.dataDir(),
+    getConfig,
+    log: logger.child('runtime'),
+    probes: {
+      getMindLocalStatus: () => {
+        const st = getMind()?.local?.status?.()
+        return st ? { running: Boolean(st.running), starting: Boolean(st.starting) } : null
+      },
+      getMindInstallStatus: () => localInstaller.status(),
+      getImageLocalStatus: () => {
+        const mod = /** @type {{ localStatus?: () => { running?: boolean, pending?: number } | null } | null} */ (mods.use?.('imagegen') ?? null)
+        return mod?.localStatus?.() ?? null
+      },
+      getSongStatus: () => {
+        const mod = /** @type {{ status?: () => { install?: { running?: boolean }, current?: unknown, queue?: unknown[], profileJob?: { running?: boolean } | null } | null } | null} */ (mods.use?.('song') ?? null)
+        return mod?.status?.() ?? null
+      },
+      getEdgeInstallStatus: () => {
+        const mod = /** @type {{ edgeInstallStatus?: () => { installing?: boolean } | null } | null} */ (mods.use?.('voice') ?? null)
+        return mod?.edgeInstallStatus?.() ?? null
+      },
+    },
+  })
+  registerRuntimeRoutes({ route, runtimeAction, readBody: readBodyU, query: queryU, runtimeInventory })
 }

@@ -47,4 +47,7 @@ export const POST_ONLY = new Set([
   '/update/apply',
   '/mind/local/test',
   '/mind/thread/resolve',
+  // 运行环境安全治理（缓存清理 / 卸载受管 venv）
+  '/runtime/cache/clear',
+  '/runtime/env/uninstall',
 ])

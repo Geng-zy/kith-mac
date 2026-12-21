@@ -20,7 +20,7 @@ import { terminateChild } from '../core/python.js'
 /** 兜底用的系统语音叫什么（写日志 / 提示用）。 */
 const SYSTEM_VOICE = ' macOS 自带语音'
 
-export { PYENV_DIR, edgeInstalled } from './edge.js'
+export { PYENV_DIR, edgeInstallStatus, edgeInstalled } from './edge.js'
 
 /**
  * @typedef {{

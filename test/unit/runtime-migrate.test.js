@@ -190,16 +190,16 @@ test('新旧并存合并、旧软链清理、仅剩未改写 venv 自愈及损�
 
   const r1 = migrateLegacyRuntime({ homeDir: fakeHome })
   assert.equal(r1.migratedPython, true)
-  assert.equal(r1.migratedUv, true)
+  assert.equal(r1.migratedUv, false, '仅删除冗余旧 uv 副本时不误报 migratedUv=true')
   assert.equal(lstatSync(legacyPy, { throwIfNoEntry: false }), undefined)
   assert.equal(readFileSync(existingPy, 'utf8'), 'new', '已有目标文件不被旧副本覆盖')
   assert.equal(readFileSync(join(targetPy, 'cpython-3.12.9', 'bin', 'python3.12'), 'utf8'), 'extra-from-old', '目标缺项应合并迁入')
   assert.equal(readFileSync(join(runtimeRoot, 'bin', 'uv'), 'utf8'), 'new-uv')
 
-  // 2) legacy/python 本身是历史软链指向 runtime/python -> 仅删除该旧软链，不动目标内容
+  // 2) legacy/python 本身是历史软链指向 runtime/python -> 仅删除该旧软链，不动目标内容且不误报 migratedPython=true
   symlinkSync(targetPy, legacyPy)
   const r2 = migrateLegacyRuntime({ homeDir: fakeHome })
-  assert.equal(r2.migratedPython, true)
+  assert.equal(r2.migratedPython, false, '仅清理指向目标的旧软链时不误报 migratedPython=true')
   assert.equal(lstatSync(legacyPy, { throwIfNoEntry: false }), undefined)
   assert.equal(existsSync(existingPy), true)
 
@@ -406,4 +406,83 @@ test('EXDEV 合并符号链接子项保真、显式 legacyRoot/runtimeRoot/venvD
   // 第三次再传相同 extraVenvDirs=[venvB] -> 已记录在 seenVenvs，直接返回缓存结果
   const r3 = ensureRuntimeMigrated({ legacyRoot, runtimeRoot, extraVenvDirs: [venvB] })
   assert.equal(r3, r1)
+})
+
+test('Task 0 回归：无旧底座但 runtime/python 已存在时首次 ensureRuntimeMigrated 自愈恢复的旧 venv', (t) => {
+  isolatePyRootEnv(t)
+  const fakeHome = mkdtempSync(join(tmpdir(), 'kith-mig-restore-'))
+  t.after(() => rmSync(fakeHome, { recursive: true, force: true }))
+
+  const legacyPy = join(fakeHome, 'Kith', 'mind', 'python')
+  const targetPy = join(fakeHome, 'Kith', 'runtime', 'python')
+  const realPy = join(targetPy, 'cpython-3.13.18', 'bin', 'python3.13')
+  touch(realPy, '#!/bin/sh\n')
+  chmodSync(realPy, 0o755)
+
+  // 模拟备份恢复：旧 mind/python 与 mind/bin/uv 均不存在，但 mind/env 与自定义 venv 仍指旧路径
+  const restoredMind = join(fakeHome, 'Kith', 'mind', 'env')
+  const restoredExtra = join(fakeHome, 'CustomRvc', 'env')
+  for (const v of [restoredMind, restoredExtra]) {
+    mkdirSync(join(v, 'bin'), { recursive: true })
+    writeFileSync(join(v, 'pyvenv.cfg'), `home = ${join(legacyPy, 'cpython-3.13.18', 'bin')}\n`, 'utf8')
+    symlinkSync(join(legacyPy, 'cpython-3.13.18', 'bin', 'python3.13'), join(v, 'bin', 'python'))
+  }
+
+  const r1 = ensureRuntimeMigrated({ homeDir: fakeHome, extraVenvDirs: [restoredExtra] })
+  assert.equal(r1.migratedPython, false)
+  assert.ok(r1.rewrittenVenvs.includes(restoredMind), '默认 venv 应在首次扫描时自愈')
+  assert.ok(r1.rewrittenVenvs.includes(restoredExtra), 'extraVenvDirs 应在首次扫描时自愈')
+  assert.equal(readlinkSync(join(restoredMind, 'bin', 'python')), realPy)
+  assert.equal(readlinkSync(join(restoredExtra, 'bin', 'python')), realPy)
+  assert.equal(ensureRuntimeMigrated({ homeDir: fakeHome }), r1, '自愈完成后正常缓存')
+})
+
+test('Task 0 回归：mergeMissingChildren 目录撞目标非目录文件时保源记错，migrateUvBin 悬空软链不误报', (t) => {
+  isolatePyRootEnv(t)
+  const fakeHome = mkdtempSync(join(tmpdir(), 'kith-mig-conflict-'))
+  t.after(() => rmSync(fakeHome, { recursive: true, force: true }))
+
+  const legacyRoot = join(fakeHome, 'Kith', 'mind')
+  const runtimeRoot = join(fakeHome, 'Kith', 'runtime')
+  const legacyPy = join(legacyRoot, 'python')
+  const targetPy = join(runtimeRoot, 'python')
+
+  // 源中 cpython-3.13.18 是目录，目标同名处却是常规文件 -> 冲突必须保源记错
+  touch(join(legacyPy, 'cpython-3.13.18', 'bin', 'python3.13'), 'keep-source')
+  touch(join(targetPy, 'cpython-3.13.18'), 'blocking-file')
+
+  // 旧 mind/bin/uv 是悬空坏软链 -> 仅清理，绝不误报 migratedUv=true
+  mkdirSync(join(legacyRoot, 'bin'), { recursive: true })
+  symlinkSync(join(fakeHome, 'nonexistent-uv'), join(legacyRoot, 'bin', 'uv'))
+
+  const res = migrateLegacyRuntime({ homeDir: fakeHome })
+  assert.equal(res.migratedPython, false)
+  assert.equal(res.migratedUv, false, '仅清理悬空坏软链不得误报 migratedUv=true')
+  assert.ok(res.errors.some((e) => /冲突|非目录/.test(e)), `应记录类型冲突错误：${res.errors.join('; ')}`)
+  assert.equal(existsSync(join(legacyPy, 'cpython-3.13.18', 'bin', 'python3.13')), true, '发生冲突时绝不误删源目录')
+  assert.equal(lstatSync(join(legacyRoot, 'bin', 'uv'), { throwIfNoEntry: false }), undefined, '悬空旧 uv 软链应被清理')
+})
+
+test('M3 回归：mergeMissingChildren 源文件撞目标目录保源记错，且 targetPy 非目录时拒绝合并', (t) => {
+  isolatePyRootEnv(t)
+  const fakeHome = mkdtempSync(join(tmpdir(), 'kith-mig-m3-'))
+  t.after(() => rmSync(fakeHome, { recursive: true, force: true }))
+
+  // 场景 1：源文件与目标目录同名冲突 -> 必须保留源文件并记错
+  const legacyPy1 = join(fakeHome, 's1', 'mind', 'python')
+  const targetPy1 = join(fakeHome, 's1', 'runtime', 'python')
+  touch(join(legacyPy1, 'conflict-item'), 'source-file')
+  mkdirSync(join(targetPy1, 'conflict-item'), { recursive: true })
+  const r1 = migrateLegacyRuntime({ homeDir: fakeHome, legacyRoot: join(fakeHome, 's1', 'mind'), runtimeRoot: join(fakeHome, 's1', 'runtime'), venvDirs: [] })
+  assert.ok(r1.errors.some((e) => /源非目录而目标为目录/.test(e)), `应记录源非目录冲突：${r1.errors.join('; ')}`)
+  assert.equal(existsSync(join(legacyPy1, 'conflict-item')), true, '不得误删冲突源文件')
+
+  // 场景 2：targetPy 是常规文件而非目录 -> 必须拒绝合并且不动 legacyPy
+  const legacyPy2 = join(fakeHome, 's2', 'mind', 'python')
+  const targetPy2 = join(fakeHome, 's2', 'runtime', 'python')
+  touch(join(legacyPy2, 'cpython-3.13.18', 'bin', 'python3.13'), 'keep-me')
+  touch(targetPy2, 'not-a-dir')
+  const r2 = migrateLegacyRuntime({ homeDir: fakeHome, legacyRoot: join(fakeHome, 's2', 'mind'), runtimeRoot: join(fakeHome, 's2', 'runtime'), venvDirs: [] })
+  assert.ok(r2.errors.some((e) => /已存在且非目录/.test(e)), `应记录 targetPy 非目录错误：${r2.errors.join('; ')}`)
+  assert.equal(existsSync(join(legacyPy2, 'cpython-3.13.18', 'bin', 'python3.13')), true, '不得误删 legacyPy')
 })

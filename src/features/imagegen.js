@@ -326,7 +326,9 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
     return c.provider === 'custom' ? Boolean(c.custom && c.custom.url) : Boolean(withPreset(c).baseUrl && withPreset(c).model)
   }
 
-  return { generate, lastError, clearLastError, enabled, localReady, codexAuth: auth, dispose: () => auth.dispose?.() }
+  const localStatus = () => localImage?.status() ?? null
+
+  return { generate, lastError, clearLastError, enabled, localReady, localStatus, codexAuth: auth, dispose: () => auth.dispose?.() }
 }
 
 /**

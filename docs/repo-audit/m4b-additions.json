@@ -1,0 +1,23 @@
+[
+  {
+    "path": "src/features/runtime-fs.js",
+    "area": "features",
+    "owner": "features-runtime",
+    "verdict": "keep",
+    "evidence": "270 行，零运行时依赖（仅依赖 node:fs、node:fs/promises、node:path，符合 features-service 分层）；提供非阻塞并发限流（默认 8）且绝不跟随软链的目录体积统计（measurePathBytes）、规范化路径去重汇总（sumUniquePathBytes）、macOS APFS 大小写不敏感安全的强路径校验（realpathSync.native、拒绝系统根/主目录/个人文件夹与软链逃逸）、venv 目录形态守卫（looksLikeVenvDir）、带删除前二次校验防 TOCTOU 的缓存清空/venv 卸载原语，以及 Rubber Band/托管 Python/venv 健康探针；被 src/features/runtime-inventory.js 调用，由 test/unit/runtime-inventory.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/features/runtime-inventory.js",
+    "area": "features",
+    "owner": "features-runtime",
+    "verdict": "keep",
+    "evidence": "295 行，零运行时依赖（仅依赖 node:os、node:path、src/core/runtime-manifest.js、src/core/tools-managed.js、src/core/store.js 与同层 ./runtime-fs.js，遵守 features-service 分层，通过探针注入获取心智/生图/翻唱/语音状态）；提供统一运行环境盘点（30s TTL 缓存 + 并发单飞去重 + epoch 防乱序写回 + refresh 重算）、白名单安全缓存清理（clearCache，带互斥锁与删除前二次复核）与强确认受控受管 venv 卸载（uninstallEnv，严守不删模型/mind.sqlite/外部 ~/.dsh/qwen-studio/其他 venv）；被 src/host/routes.js 装配并由 test/unit/runtime-inventory.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/features/runtime-routes.js",
+    "area": "features",
+    "owner": "features-runtime",
+    "verdict": "keep",
+    "evidence": "46 行，零运行时依赖（纯路由注册器，符合 features-routes 分层）；注册 GET /runtime/overview（支持 ?refresh=1）、POST /runtime/cache/clear 与 POST /runtime/env/uninstall 三条路由，写端点全部经 runtimeAction（x-kith-runtime: 1）与 src/host/post-only.js POST-only 守卫保护并严格校验参数类型（拒绝空字符串 target 静默升级为 all）；被 src/host/routes.js 挂载，由 test/unit/runtime-inventory.test.js、test/host-routes.test.js 与 test/panel-post-only.test.js 覆盖验证。"
+  }
+]

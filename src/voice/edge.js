@@ -45,6 +45,13 @@ export function edgeInstalled(opts = {}) {
   return resolveEdgePython(opts) !== null
 }
 
+let edgeInstalling = false
+
+/** 返回 edge-tts 进程内安装状态（供运行环境盘点与卸载守卫读取）。 */
+export function edgeInstallStatus() {
+  return { installing: edgeInstalling }
+}
+
 /**
  * 「安装语音组件」：若现有 Applio/.venv 已含 edge-tts 则直接复用；否则在轻量 ~/Kith/pyenv 安装固定版本 edge-tts。
  * @typedef {{ code: number | null, out: string, err: string }} EdgeRunResult
@@ -54,6 +61,7 @@ export function edgeInstalled(opts = {}) {
  */
 export async function installEdge(log, { root = '', pyenvDir = activePyenvDir(), run, uvImpl, cn: cnOpt } = {}) {
   if (!run) throw new Error('installEdge 缺少 run')
+  if (edgeInstalling) return { ok: false, message: '语音组件正在安装中，请稍候' }
   const exec = run
   const rvcRoot = root || defaultRvcRoot()
   const existing = resolveEdgePython({ pyenvDir, rvcRoot })
@@ -63,31 +71,36 @@ export async function installEdge(log, { root = '', pyenvDir = activePyenvDir(),
       message: existing.source === 'applio' ? '已复用翻唱环境中的 edge-tts，无需重复安装' : '语音组件已就绪',
     }
   }
-  const { EDGE_TTS_PACKAGE, PY_VERSION } = await import('../core/runtime-manifest.js')
-  const { sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv, CN_PYPI } = await import('../core/python.js')
-  let uv
+  edgeInstalling = true
   try {
-    uv = await (uvImpl || sharedUv)({ note: (/** @type {string} */ s) => log?.info?.(s.trim()), log })
-  } catch (error) {
-    return { ok: false, message: '准备安装工具 uv 失败：' + (error instanceof Error ? error.message : String(error)) }
+    const { EDGE_TTS_PACKAGE, PY_VERSION } = await import('../core/runtime-manifest.js')
+    const { sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv, CN_PYPI } = await import('../core/python.js')
+    let uv
+    try {
+      uv = await (uvImpl || sharedUv)({ note: (/** @type {string} */ s) => log?.info?.(s.trim()), log })
+    } catch (error) {
+      return { ok: false, message: '准备安装工具 uv 失败：' + (error instanceof Error ? error.message : String(error)) }
+    }
+    const cn = typeof cnOpt === 'boolean' ? cnOpt : await shouldUseCnMirror('auto')
+    const cache = sharedUvCacheDir()
+    const env = uvBaseEnv({ cache, cn })
+    const targetPy = join(pyenvDir, 'bin', 'python')
+    if (!existsSync(targetPy)) {
+      log?.info?.(`用 uv 准备 Python ${PY_VERSION}`)
+      const r = await exec(uv, ['venv', '-q', pyenvDir, '--python', PY_VERSION], { timeoutMs: 600000, env })
+      if (r.code !== 0) return { ok: false, message: '准备 Python 失败：' + r.err.slice(-300) }
+    }
+    log?.info?.(`正在安装 ${EDGE_TTS_PACKAGE} …`)
+    const pip = (/** @type {boolean} */ mirror) => exec(uv, ['pip', 'install', '-q', '--python', targetPy, EDGE_TTS_PACKAGE, ...(mirror ? ['--default-index', CN_PYPI] : [])], { timeoutMs: 300000, env })
+    let r = await pip(cn)
+    if (r.code !== 0 && !cn) r = await pip(true) // 官方源不行再试一次国内镜像
+    if (r.code !== 0) return { ok: false, message: '安装 edge-tts 失败：' + r.err.slice(-300) }
+    // 清理历史孤立缓存目录（旧版放 ~/Kith/rvc/uv-cache-voice）
+    if (rvcRoot) try { rmSync(join(rvcRoot, 'uv-cache-voice'), { recursive: true, force: true }) } catch {}
+    return { ok: true, message: '语音组件装好了' }
+  } finally {
+    edgeInstalling = false
   }
-  const cn = typeof cnOpt === 'boolean' ? cnOpt : await shouldUseCnMirror('auto')
-  const cache = sharedUvCacheDir()
-  const env = uvBaseEnv({ cache, cn })
-  const targetPy = join(pyenvDir, 'bin', 'python')
-  if (!existsSync(targetPy)) {
-    log?.info?.(`用 uv 准备 Python ${PY_VERSION}`)
-    const r = await exec(uv, ['venv', '-q', pyenvDir, '--python', PY_VERSION], { timeoutMs: 600000, env })
-    if (r.code !== 0) return { ok: false, message: '准备 Python 失败：' + r.err.slice(-300) }
-  }
-  log?.info?.(`正在安装 ${EDGE_TTS_PACKAGE} …`)
-  const pip = (/** @type {boolean} */ mirror) => exec(uv, ['pip', 'install', '-q', '--python', targetPy, EDGE_TTS_PACKAGE, ...(mirror ? ['--default-index', CN_PYPI] : [])], { timeoutMs: 300000, env })
-  let r = await pip(cn)
-  if (r.code !== 0 && !cn) r = await pip(true) // 官方源不行再试一次国内镜像
-  if (r.code !== 0) return { ok: false, message: '安装 edge-tts 失败：' + r.err.slice(-300) }
-  // 清理历史孤立缓存目录（旧版放 ~/Kith/rvc/uv-cache-voice）
-  if (rvcRoot) try { rmSync(join(rvcRoot, 'uv-cache-voice'), { recursive: true, force: true }) } catch {}
-  return { ok: true, message: '语音组件装好了' }
 }
 
 /**

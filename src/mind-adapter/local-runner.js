@@ -191,7 +191,7 @@ export function createLocalModel(o) {
 
   function status() {
     const c = check()
-    return { configured: c.ok, python: c.py || '', modelDir: c.dir || '', reason: c.ok ? '' : c.reason, running: Boolean(proc), lastError, calls, lastUse }
+    return { configured: c.ok, python: c.py || '', modelDir: c.dir || '', reason: c.ok ? '' : c.reason, running: Boolean(proc), starting: Boolean(starting), lastError, calls, lastUse }
   }
 
   return { chat, ensure, stop, idleCheck, status, check }

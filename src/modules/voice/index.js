@@ -3,7 +3,7 @@
 // 导出 speak(text) → { file, engine }：聊天中枢发语音时找它。替换这个模块就能换成任何你想要的念法。
 
 import { readFileSync } from 'node:fs'
-import { textToSpeech, edgeInstalled, installEdge, voiceConverters } from '../../voice/tts.js'
+import { textToSpeech, edgeInstallStatus, edgeInstalled, installEdge, voiceConverters } from '../../voice/tts.js'
 import { DOUBAO_PRESET_VOICES } from '../../voice/doubao.js'
 import { fishBalance } from '../../voice/fish.js'
 import { breezeBalance, breezeClaim, breezeSession, autoClaimOnce, breezeVoices } from '../../voice/breeze.js'
@@ -213,6 +213,6 @@ export default {
     // 每小时醒一次：只有「选了 Breeze + 云端 + 开了自动领取 + 填了账号」才真的去领，一天最多一次
     api.every(3600_000, () => autoClaimOnce(api.config(), { log: api.log }), '领 Breeze 额度')
 
-    return { speak, edgeInstalled: () => edgeInstalled({ rvcRoot: api.config().song?.root || '' }) }
+    return { speak, edgeInstalled: () => edgeInstalled({ rvcRoot: api.config().song?.root || '' }), edgeInstallStatus }
   },
 }
