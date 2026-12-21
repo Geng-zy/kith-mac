@@ -10,9 +10,10 @@ import { join, basename, dirname, resolve as resolvePath, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { readZip } from './zip.js'
+import { CN_PYPI, CN_PYTHON, PY_VERSION, UV_VERSION, UV_WHEELS } from './runtime-manifest.js'
 
-/** 共用的 Python 版本（2026-11-09 起翻唱、语音、本地小模型都在它上面实测过）。 */
-export const PY_VERSION = '3.13.18'
+export { CN_PYPI, CN_PYTHON, PY_VERSION, UV_VERSION }
+
 /** 共用 Python 和 uv 所在的目录（心智核心的目录）。测试可以用 KITH_PYTHON_ROOT 改。 */
 export const sharedRoot = () => process.env.KITH_PYTHON_ROOT || join(homedir(), 'Kith', 'mind')
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
@@ -101,10 +102,6 @@ export function sharedUv(o = {}) {
   return ensurePinnedUv(sharedUvDir(), o)
 }
 
-// 国内镜像：PyPI 用阿里云，Python 本体用 npmmirror
-export const CN_PYPI = 'https://mirrors.aliyun.com/pypi/simple'
-export const CN_PYTHON = 'https://registry.npmmirror.com/-/binary/python-build-standalone'
-
 /** 自动模式下判断要不要用国内镜像：官方源 4 秒内连不上或者很慢就用。 @param {string} mode @param {typeof fetch} [fetchImpl] */
 export async function shouldUseCnMirror(mode, fetchImpl = fetch) {
   if (mode === 'cn' || mode === 'tuna') return true
@@ -123,18 +120,12 @@ export async function shouldUseCnMirror(mode, fetchImpl = fetch) {
   return times.some((t) => t > 2500)
 }
 
-// uv 的下载源：PyPI 上的 uv 0.13.7 安装包（wheel 就是 zip，里面带 uv 程序），先走国内镜像。
-// Apple 芯片 / Intel 各一份，校验值取自 PyPI 官方。
-/** @type {Record<string, [string, string]>} */
-const UV_WHEELS = {
-  arm64: ['packages/40/a5/8756c38ace102fa13fd4e653e8bc40e1f65924f1c0a0d23350339dac97e5/uv-0.13.7-py3-none-macosx_11_0_arm64.whl', 'f91a229093163eefca89ea1b220a221d64c3beade05d03519a6584d1797a5a5f'],
-  x64: ['packages/3d/5b/e0379e7b172659420b1ec99a8e8229830aa85ea59684847c80b1c959a056/uv-0.13.7-py3-none-macosx_10_12_x86_64.whl', 'fd04bf01ba5f2829f4f94ca8f0c24a743f21e73d75045613ed6fc2fd66fc7bda'],
-}
+// uv 的下载源：来自 runtime-manifest.js 固定的 uv 0.13.7 官方 wheel（先走国内镜像，再退回官方源）。
 /** 这台 Mac 能用的 uv 下载源（按顺序试）；没有对应的安装包时返回空数组。 @param {string} [arch] */
 export function uvSources(arch = process.arch) {
-  const hit = UV_WHEELS[arch]
+  const hit = arch === 'arm64' || arch === 'x64' ? UV_WHEELS[arch] : null
   if (!hit) return []
-  const [wheel, sha256] = hit
+  const { wheel, sha256 } = hit
   return [{ url: `https://mirrors.aliyun.com/pypi/${wheel}`, sha256 }, { url: `https://files.pythonhosted.org/${wheel}`, sha256 }]
 }
 export const UV_SOURCES = uvSources()

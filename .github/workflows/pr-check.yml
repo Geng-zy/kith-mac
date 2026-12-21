@@ -48,7 +48,7 @@ jobs:
             exit 1
           fi
       - name: Install dev tooling
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Syntax check
         run: npm run check
       - name: Typecheck
@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install dev tooling
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install playwright-core and Chromium
         run: |
           # 预览服务要 React 18 UMD（不走 CDN，CI 里也要能离线复现）

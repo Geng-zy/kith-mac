@@ -3,7 +3,7 @@
 # 做法：在她舒服的音区（300~520 Hz）里，比较这首换声结果和她数据集的各频段能量，
 # 按差值做一条平滑的均衡曲线（只做 8 成，压最多 9 dB、补最多 3 dB），线性相位滤波，响度保持不变。
 # 这首歌她音区里的音不够 3 秒时，用 7 首测试歌的平均偏差。
-# 参照（她本人各频段的能量）放在音色档案的 tone 里（插件通过 AURABOT_VOICE_PROFILE 传档案路径）；
+# 参照（她本人各频段的能量）放在音色档案的 tone 里（插件通过 KITH_VOICE_PROFILE 传档案路径，兼容旧 AURABOT_VOICE_PROFILE）；
 # 没有档案或档案里没有 tone 就跳过，不校正。档案由 voice_profile.py 从这个音色的数据集生成。
 # 用法：python tone_match.py <换声后的 wav>（原地改写），最后一行打印 JSON 摘要。
 import json, os, sys
@@ -12,8 +12,8 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import firwin2, oaconvolve
 
-# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Aurabot/rvc/Applio
-APPLIO = os.environ.get('AURABOT_APPLIO') or os.path.expanduser('~/Aurabot/rvc/Applio')
+# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Kith/rvc/Applio
+APPLIO = (os.environ['KITH_APPLIO'] if 'KITH_APPLIO' in os.environ else os.environ.get('AURABOT_APPLIO')) or os.path.expanduser('~/Kith/rvc/Applio')
 sys.path.insert(0, APPLIO)
 
 EDGES = [250, 400] + [round(630 * 2 ** (k / 3)) for k in range(15)]   # 630 Hz 起每 1/3 倍频程一段，到 16 kHz
@@ -52,7 +52,7 @@ def band_profile(y, sr, model):
 
 def reference(model=None):
     """音色档案里的音色参照；没有就返回 None（不校正）。"""
-    path = os.environ.get('AURABOT_VOICE_PROFILE') or ''
+    path = os.environ['KITH_VOICE_PROFILE'] if 'KITH_VOICE_PROFILE' in os.environ else (os.environ.get('AURABOT_VOICE_PROFILE') or '')
     try:
         with open(path, encoding='utf-8') as fh:
             tone = json.load(fh).get('tone')

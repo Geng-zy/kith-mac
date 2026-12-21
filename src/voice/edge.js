@@ -63,8 +63,8 @@ export async function installEdge(log, { root = '', pyenvDir = activePyenvDir(),
       message: existing.source === 'applio' ? '已复用翻唱环境中的 edge-tts，无需重复安装' : '语音组件已就绪',
     }
   }
-  const { MAC_STACK } = await import('../song/stack.js')
-  const { sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv, CN_PYPI, PY_VERSION } = await import('../core/python.js')
+  const { EDGE_TTS_PACKAGE, PY_VERSION } = await import('../core/runtime-manifest.js')
+  const { sharedUv, sharedUvCacheDir, shouldUseCnMirror, uvBaseEnv, CN_PYPI } = await import('../core/python.js')
   let uv
   try {
     uv = await (uvImpl || sharedUv)({ note: (/** @type {string} */ s) => log?.info?.(s.trim()), log })
@@ -80,8 +80,8 @@ export async function installEdge(log, { root = '', pyenvDir = activePyenvDir(),
     const r = await exec(uv, ['venv', '-q', pyenvDir, '--python', PY_VERSION], { timeoutMs: 600000, env })
     if (r.code !== 0) return { ok: false, message: '准备 Python 失败：' + r.err.slice(-300) }
   }
-  log?.info?.(`正在安装 ${MAC_STACK.edgeTts} …`)
-  const pip = (/** @type {boolean} */ mirror) => exec(uv, ['pip', 'install', '-q', '--python', targetPy, MAC_STACK.edgeTts, ...(mirror ? ['--default-index', CN_PYPI] : [])], { timeoutMs: 300000, env })
+  log?.info?.(`正在安装 ${EDGE_TTS_PACKAGE} …`)
+  const pip = (/** @type {boolean} */ mirror) => exec(uv, ['pip', 'install', '-q', '--python', targetPy, EDGE_TTS_PACKAGE, ...(mirror ? ['--default-index', CN_PYPI] : [])], { timeoutMs: 300000, env })
   let r = await pip(cn)
   if (r.code !== 0 && !cn) r = await pip(true) // 官方源不行再试一次国内镜像
   if (r.code !== 0) return { ok: false, message: '安装 edge-tts 失败：' + r.err.slice(-300) }

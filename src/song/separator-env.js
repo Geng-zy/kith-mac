@@ -9,6 +9,7 @@ import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { readJson, writeJson } from '../core/store.js'
 import { findFfmpeg } from '../core/img.js'
+import { MANAGED_BINARIES } from '../core/runtime-manifest.js'
 import { fetchFileWithMirrors } from './fetch-file.js'
 import { MAC_STACK } from './stack.js'
 
@@ -166,8 +167,8 @@ export const EXTRA_SEPARATORS = {
  * Apple 芯片 / Intel 通用）。伴奏跟着定调变调用。和 ffmpeg 一样放进安装目录的 bin/。
  */
 export const RUBBERBAND_MAC = {
-  url: 'https://breakfastquay.com/files/releases/rubberband-4.0.0-gpl-executable-macos.tar.bz2',
-  sha256: '0dc91509a31a94c1144436cc20e6f1d165bdab39fe125f9be7d46139921b733f',
+  url: MANAGED_BINARIES.rubberband.url,
+  sha256: MANAGED_BINARIES.rubberband.sha256,
 }
 /** @type {Record<string, Array<[string, string[], string?]>>} */
 export const SEPARATOR_FILES = {

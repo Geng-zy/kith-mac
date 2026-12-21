@@ -11,8 +11,8 @@ import json, os, sys
 
 import numpy as np
 
-# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Aurabot/rvc/Applio
-APPLIO = os.environ.get('AURABOT_APPLIO') or os.path.expanduser('~/Aurabot/rvc/Applio')
+# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Kith/rvc/Applio
+APPLIO = (os.environ['KITH_APPLIO'] if 'KITH_APPLIO' in os.environ else os.environ.get('AURABOT_APPLIO')) or os.path.expanduser('~/Kith/rvc/Applio')
 sys.path.insert(0, APPLIO)
 
 FPS = 100

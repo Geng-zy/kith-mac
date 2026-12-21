@@ -11,6 +11,7 @@ import { randomInt } from 'node:crypto'
 // 注：mflux==0.22.0 强制要求 huggingface-hub<2.0,>=1.1.6，而心智小模型 local-requirements.txt 锁定 huggingface-hub==2.4.0，
 // 两者存在真实 PyPI 版本冲突故保持 venv 隔离，但共用 ~/Kith/cache/uv 与 ~/Kith/cache/hf 消除重复缓存。
 import { CN_PYPI, PY_VERSION, sharedHfHome, sharedUv, sharedUvCacheDir, shouldUseCnMirror, terminateChild, uvBaseEnv } from '../core/python.js'
+import { IMAGEGEN_BASE_PACKAGES, IMAGEGEN_MFLUX_VERSION, IMAGEGEN_MODELSCOPE_PACKAGE } from '../core/runtime-manifest.js'
 import { mimeOf } from '../core/image-info.js'
 import {
   LEGACY_QWEN_PRESET_ID,
@@ -28,10 +29,6 @@ import {
   validateLoraPaths,
 } from './local-image-presets.js'
 
-const MFLUX = '0.22.0'
-const PILLOW = '12.3.0'
-const MLX = '0.32.4'
-const TRUSTSTORE = '0.10.5'
 const COMPLETE_MARKER = '.kith-model.json'
 const MAX_OUTPUT_BYTES = 256 * 1024
 const MFLUX_BIN_MARKS = [
@@ -333,7 +330,7 @@ export function createLocalImage({
     const probe = async (python) => {
       if (!existsSync(python)) return false
       try {
-        const code = `${TRUSTSTORE_STRICT_PREAMBLE}from importlib.metadata import version; assert version('mflux') == '${MFLUX}'; ${resolved.spec.entry}`
+        const code = `${TRUSTSTORE_STRICT_PREAMBLE}from importlib.metadata import version; assert version('mflux') == '${IMAGEGEN_MFLUX_VERSION}'; ${resolved.spec.entry}`
         await runImpl(python, ['-c', code, '--help'], { env: offline, signal, timeout: 45_000 })
         invalidPython.delete(python)
         return true
@@ -380,7 +377,7 @@ export function createLocalImage({
         else {
           job.step = '安装 Python、MLX、MFLUX 与 truststore'
           await mkdir(root, { recursive: true })
-          await pipInstall(python, [`mflux==${MFLUX}`, `Pillow==${PILLOW}`, `mlx==${MLX}`, `truststore==${TRUSTSTORE}`])
+          await pipInstall(python, [...IMAGEGEN_BASE_PACKAGES])
           if (!(await probe(python))) throw new Error('MFLUX 安装完成，但无法运行，请查看日志。')
         }
       }
@@ -423,11 +420,11 @@ export function createLocalImage({
             job.step = '安装魔搭社区下载组件'
             if (python === legacyPython) {
               await mkdir(root, { recursive: true })
-              await pipInstall(managedPython, [`mflux==${MFLUX}`, `Pillow==${PILLOW}`, `mlx==${MLX}`, `truststore==${TRUSTSTORE}`, 'modelscope'])
+              await pipInstall(managedPython, [...IMAGEGEN_BASE_PACKAGES, IMAGEGEN_MODELSCOPE_PACKAGE])
               if (!(await probe(managedPython))) throw new Error('托管 Python 环境未能就绪，无法运行魔搭下载组件。')
               python = managedPython
             } else {
-              await pipInstall(python, ['modelscope'])
+              await pipInstall(python, [IMAGEGEN_MODELSCOPE_PACKAGE])
             }
           }
           job.step = `从魔搭社区下载 ${resolved.label} 权重`

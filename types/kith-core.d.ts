@@ -185,3 +185,36 @@ export interface DshPluginHost {
   logger?: Partial<Record<LogLevel, (...args: unknown[]) => void>>
   [k: string]: unknown
 }
+
+export type RuntimeVenvId = 'mind' | 'imagegen' | 'song-separator' | 'song-applio' | 'voice-edge'
+
+export interface UpstreamIsolationConflict {
+  readonly package: string
+  readonly envs: readonly RuntimeVenvId[]
+  readonly constraints: Readonly<Record<string, string>>
+  readonly reason: string
+}
+
+export interface RuntimeVenvSpec {
+  readonly id: RuntimeVenvId
+  readonly label: string
+  readonly description: string
+  readonly pythonVersion: string
+  readonly defaultPath: (home?: string) => string
+  readonly packages: readonly string[]
+  readonly optionalPackages: Readonly<Record<string, string>>
+  readonly alignedSharedPackages: readonly string[]
+  readonly requirementsFile?: string
+  readonly upstreamRepo?: string
+  readonly upstreamCommit?: string
+  readonly isolationReason: string
+}
+
+export interface SafeCacheDirSpec {
+  readonly id: string
+  readonly label: string
+  readonly description: string
+  readonly safeToClear: boolean
+  readonly envVar?: string
+  readonly defaultPath: (home?: string) => string
+}

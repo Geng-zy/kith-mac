@@ -49,7 +49,7 @@ test('install 注入 truststore 依赖并在 4 种 downloadSource 下拼装正�
         if (args[0] === 'venv') touch(join(root, 'env/bin/python'))
         if (args[0] === 'pip') {
           touch(join(root, 'env/bin/mflux-generate-z-image-turbo'))
-          if (args.includes('modelscope')) msInstalled = true
+          if (args.some((a) => /^modelscope==\d+\.\d+\.\d+$/.test(a))) msInstalled = true
         }
         if (args[0] === '-c' && args[1]?.includes('import modelscope') && !args[1]?.includes('snapshot_download')) {
           if (!msInstalled) throw new Error('No module named modelscope')
@@ -82,7 +82,7 @@ test('install 注入 truststore 依赖并在 4 种 downloadSource 下拼装正�
       assert.equal(dlCall.env?.HF_ENDPOINT, scenario.expectEndpoint)
     } else {
       assert.match(dlCall.args[1], /from modelscope\.hub\.snapshot_download import snapshot_download/)
-      assert.ok(calls.some((c) => c.cmd === 'test-uv' && c.args.includes('modelscope')))
+      assert.ok(calls.some((c) => c.cmd === 'test-uv' && c.args.some((a) => /^modelscope==\d+\.\d+\.\d+$/.test(a))), 'modelscope 必须精确 == 锁定版本')
       assert.ok(dlCall.args.includes('OsaurusAI/Z-Image-Turbo-mflux-4bit'))
       // 再次 install 应复用已下载好的魔搭模型，不重复下载
       const before = calls.length

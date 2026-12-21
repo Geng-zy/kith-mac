@@ -17,8 +17,8 @@ import json, os, sys
 
 import numpy as np
 
-# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Aurabot/rvc/Applio
-APPLIO = os.environ.get('AURABOT_APPLIO') or os.path.expanduser('~/Aurabot/rvc/Applio')
+# Applio 在哪：插件通过环境变量告诉脚本（翻唱环境里的 Applio 文件夹）；单独运行时默认插件的安装位置 ~/Kith/rvc/Applio
+APPLIO = (os.environ['KITH_APPLIO'] if 'KITH_APPLIO' in os.environ else os.environ.get('AURABOT_APPLIO')) or os.path.expanduser('~/Kith/rvc/Applio')
 sys.path.insert(0, APPLIO)
 
 FLOOR_P10 = 220.0   # 最低的 10% 不低于 220 Hz（她本人最低的 10% 约 234 Hz）
@@ -37,9 +37,9 @@ FOLD_FREE = 0.03          # 挪的不到 3% 不算代价（零星几个低音，
 
 
 def load_range():
-    """音色档案里的音域（插件通过 AURABOT_VOICE_PROFILE 传 JSON 文件路径）。
+    """音色档案里的音域（插件通过 KITH_VOICE_PROFILE 传 JSON 文件路径，兼容旧 AURABOT_VOICE_PROFILE）。
     插件里音色没有档案时根本不调用本脚本（不定调，见 pipeline.js）；只有手动单独运行又没给档案时，才用上面大肥鱼的数值。"""
-    path = os.environ.get('AURABOT_VOICE_PROFILE') or ''
+    path = os.environ['KITH_VOICE_PROFILE'] if 'KITH_VOICE_PROFILE' in os.environ else (os.environ.get('AURABOT_VOICE_PROFILE') or '')
     try:
         with open(path, encoding='utf-8') as fh:
             return json.load(fh).get('range') or {}
@@ -56,7 +56,8 @@ FOLD_LOW_MAX = float(_R.get('foldLowMax', FOLD_LOW_MAX))
 FOLD_HIGH = float(_R.get('foldHigh', FOLD_HIGH))
 FOLD_HIGH_MIN = float(_R.get('foldHighMin', FOLD_HIGH_MIN))
 # 伴奏没法变调（找不到 rubberband）时，插件传 0：整首不挪，只挪八度
-if os.environ.get('AURABOT_KEY_SHIFT') == '0':
+_key_shift = os.environ['KITH_KEY_SHIFT'] if 'KITH_KEY_SHIFT' in os.environ else os.environ.get('AURABOT_KEY_SHIFT')
+if _key_shift == '0':
     DOWN_MAX = UP_MAX = 0
 
 

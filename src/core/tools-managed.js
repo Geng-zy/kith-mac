@@ -10,12 +10,13 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { assertPublicUrl, fetchGuarded, readResponseBytes, withTimeoutSignal } from './net.js'
+import { MANAGED_BINARIES } from './runtime-manifest.js'
 
 const execFileAsync = promisify(execFile)
 
 export const MANAGED_FFMPEG_DIR_NAME = 'bin'
-export const DEFAULT_APPLE_SILICON_FFMPEG_URL = 'https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/snapshot/ffmpeg.zip'
-export const DEFAULT_APPLE_SILICON_FFMPEG_SHA256_URL = 'https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/snapshot/ffmpeg.zip.sha256'
+export const DEFAULT_APPLE_SILICON_FFMPEG_URL = MANAGED_BINARIES.ffmpeg.downloadUrl
+export const DEFAULT_APPLE_SILICON_FFMPEG_SHA256_URL = MANAGED_BINARIES.ffmpeg.checksumUrl
 const MAX_FFMPEG_ARCHIVE_BYTES = 200 * 1024 * 1024
 
 /** @param {unknown} error */
