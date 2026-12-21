@@ -28,6 +28,7 @@ import { splitSpeakable } from './tags.js'
  *   parseReply: (text: unknown, opts?: Parameters<typeof import('./reply.js').parseReply>[1]) => { silent: boolean, items: DeliverItem[] },
  *   pause: (ms: number, signal?: AbortSignal) => Promise<void>,
  *   polishChatProse: (text: string, userText?: string, custom?: string | string[]) => string,
+ *   humanizeItems?: (items: DeliverItem[], opts?: { chatId?: string, userText?: string, usedTools?: boolean }) => Promise<DeliverItem[]>,
  *   sendImage: (chatId: string, src: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   sendSticker: (chatId: string, query: unknown, replyId?: unknown, userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
  *   sendText: (chatId: string, text: string, replyId?: unknown, missed?: string[], userId?: unknown, opts?: Record<string, unknown>) => Promise<unknown>,
@@ -43,9 +44,9 @@ import { splitSpeakable } from './tags.js'
  *   random?: () => number,
  * }} deps
  */
-export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments, cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks, isDisposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse, sendImage, sendSticker, sendText, sendVoice, silenceTurn, stickers, turnSendLocks, deliverCancels, workspaceDirOf, getMind, recordReply, pokeBack, random }) {
+export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbleDelay, capOutboundText, chatInfo, cleanOutboundSegments, cleanOutboundText, cleaningFor, dataDir, failStore, getConfig, groupKey, groupRefs, guardReply, hooks, humanizeItems, isDisposed, localImageBlocked, log, mood, outputScope, parseReply, pause, polishChatProse, sendImage, sendSticker, sendText, sendVoice, silenceTurn, stickers, turnSendLocks, deliverCancels, workspaceDirOf, getMind, recordReply, pokeBack, random }) {
   const rand = typeof random === 'function' ? random : () => Math.random()
-  /** @param {string} chatId @param {string} text @param {{ isCurrent?: () => boolean, userText?: string, own?: boolean, interim?: boolean, wantVoice?: boolean, autoReply?: { mid?: string, direct?: boolean, uid?: string, mention?: boolean } | null, replyId?: string | number, feed?: unknown, confirmDelivery?: boolean, simulate?: boolean }} [opts] */
+  /** @param {string} chatId @param {string} text @param {{ isCurrent?: () => boolean, userText?: string, own?: boolean, interim?: boolean, usedTools?: boolean, wantVoice?: boolean, autoReply?: { mid?: string, direct?: boolean, uid?: string, mention?: boolean } | null, replyId?: string | number, feed?: unknown, confirmDelivery?: boolean, simulate?: boolean }} [opts] */
   return async function deliverTurn(chatId, text, opts = {}) {
     const mind = getMind()
     const scope = outputScope.getStore()
@@ -71,10 +72,17 @@ export function createDeliverTurn({ audienceRevision, blockSessionPrivacy, bubbl
     const r = parseReply(text, cleaningFor(chatId))
     if (r.silent) return silenceTurn(chatId)
     let items = r.items
-    if (opts.own) items = items.map((item) => {
-      if (item.code || !['text', 'voice'].includes(item.kind)) return item
-      return { ...item, value: polishChatProse(item.value, opts.userText, cfg.chat?.clicheFilters || []) }
-    })
+    if (opts.own) {
+      if (humanizeItems) {
+        items = await humanizeItems(items, { chatId, userText: opts.userText || '', usedTools: Boolean(opts.usedTools) })
+        if (!current()) return
+      } else {
+        items = items.map((item) => {
+          if (item.code || !['text', 'voice'].includes(item.kind)) return item
+          return { ...item, value: polishChatProse(item.value, opts.userText, cfg.chat?.clicheFilters || []) }
+        })
+      }
+    }
     // 分条发出的中间段（chat.everyStep）：只发她当时说的原话，不做语音转换、不补表情、不按概率改形态，
     // 免得一段闲聊被拆成语音条和表情乱入。标签、markdown 图片照旧解析。
     const interim = Boolean(opts.interim) || items.some((item) => item.code)

@@ -263,7 +263,7 @@ export const DEFAULTS = {
   // everyStep：一轮里她分几段说就发几条（默认关 = 只发最后一段）
   // rescueFromThinking：整轮一段正文都没写时，从思考里捞出她自己定稿的那段（默认关，捞不到就不发）
   // turnTimeoutMinutes：一轮跑超过这么多分钟就强制放开（模型 / 工具卡死时私聊会一直不理人）；0 = 不兜底
-  chat: { seedHistory: true, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, recallReaction: 'tactful', clicheFilters: [], compaction: { triggerRatio: 0.55, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
+  chat: { seedHistory: true, seedHistoryCount: 20, everyStep: false, rescueFromThinking: false, thinkingGuard: true, replyMarker: false, shareRecentWithModules: false, turnTimeoutMinutes: 30, recallReaction: 'tactful', clicheFilters: [], humanize: { mode: 'smart', modelSource: 'auto-flash', customModel: { provider: '', model: '' }, effort: 'low', timeoutMs: 7000 }, compaction: { triggerRatio: 0.55, keepRatio: 0.05 }, secretary: { enabled: false, provider: '', model: '', maxRecent: 20, groups: {} } },
   // 聊天流水 chatlog/ 留多久（记忆本身在心智核心里）
   memory: { keepChatlogDays: 7 },
   song: {

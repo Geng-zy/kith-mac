@@ -57,6 +57,7 @@ import { currentPromptSources } from '../security/leak-guard.js'
  * @param {(chatId: string) => { kind: string, id: string, platform: string }} deps.chatInfo
  * @param {(chatId: string) => string} deps.groupKey
  * @param {(chatId: string, key?: string) => void} deps.blockSessionPrivacy
+ * @param {Parameters<typeof createDeliverTurn>[0]['humanizeItems']} [deps.humanizeItems]
  */
 export function createHubDelivery({
   runtime,
@@ -77,6 +78,7 @@ export function createHubDelivery({
   chatInfo,
   groupKey,
   blockSessionPrivacy,
+  humanizeItems,
 }) {
   const fileRelay = createFileRelay({ host: () => String(/** @type {DynamicRecord | undefined} */ (getConfig().files)?.relayHost || ''), log })
   /** @param {unknown} chatId */
@@ -239,6 +241,7 @@ export function createHubDelivery({
     groupRefs: runtime.groupRefs,
     guardReply,
     hooks,
+    humanizeItems,
     isDisposed: runtime.isDisposed,
     localImageBlocked,
     log,

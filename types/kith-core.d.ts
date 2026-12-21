@@ -54,6 +54,18 @@ export interface ModelSpec {
   model: string
 }
 
+export type HumanizeMode = 'smart' | 'always' | 'rules-only' | 'off'
+export type HumanizeModelSource = 'auto-flash' | 'custom' | 'local'
+export type HumanizeEffort = 'none' | 'low' | 'medium'
+
+export interface ChatHumanizeConfig {
+  mode: HumanizeMode
+  modelSource: HumanizeModelSource
+  customModel: ModelSpec
+  effort: HumanizeEffort
+  timeoutMs: number
+}
+
 export interface ChatModelRule {
   chatId: string
   provider: string

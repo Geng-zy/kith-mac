@@ -54,6 +54,8 @@ import { chatInfo, createHubRuntime, groupKey, sessionKey, topicKey } from './hu
 import { createHubMedia } from './hub-media.js'
 import { createVisualMemoryRecorder } from './visual-memory.js'
 import { createHubDelivery } from './hub-delivery.js'
+import { createHumanizer } from './humanize.js'
+import { readPersona } from '../persona/personas.js'
 import { createPushToSession } from './hub-push.js'
 import { createOwnerIntake } from './owner-intake.js'
 
@@ -75,7 +77,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
  * @typedef {import('./mount.js').MountedAgent & { id?: string, model?: { current?: () => { provider?: unknown, model?: unknown, reasoningEffort?: unknown } | null | undefined, select?: (sel: import('./model-target.js').TargetSel) => void }, session: { append: (t: string, d: unknown) => void }, steer?: (msg: unknown) => Promise<void>, followup: (msg: unknown) => Promise<void>, cancel?: (opts: { kind: string }) => Promise<void>, whenIdle?: () => Promise<void> }} HubAgent
  * @typedef {import('../core/llm.js').DshLlmCtx & { agents: { get: (id: string) => HubAgent | null | undefined }, get: (k: string) => Record<string, unknown> | undefined, [k: string]: unknown }} HubDsh
  * @typedef {Parameters<typeof import('./send-segments.js').createSendSegments>[0]['hooks'] & Parameters<typeof import('./deliver-turn.js').createDeliverTurn>[0]['hooks'] & Parameters<typeof createNotifyEvents>[0]['hooks'] & Parameters<typeof createModelTarget>[0]['hooks'] & Parameters<typeof createMount>[0]['hooks'] & Parameters<typeof createPrivacyCleaning>[0]['hooks'] & Parameters<typeof createChatLog>[0]['hooks'] & Parameters<typeof createOnMessageHandler>[0]['hooks'] & { prompt?: unknown }} HubHooks
- * @typedef {{ ownerCall?: () => string, reactWish?: (o: { chatId: string, userId: string, text: string }) => { scale: number, pool?: string[], why?: string } | null | undefined, said?: (o: { chatId: string, message: unknown, note?: string, messageId?: unknown, kind?: string }) => void, confirmReplyFeed?: (chatId: string, feed: { food?: string, giver?: string, at?: number }) => void, checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean>, mustReplyOwner?: (chatId: string, uid: string) => boolean, endTurn?: (chatId: string) => void, attention?: () => { single?: boolean, ownerCuts?: boolean } | null | undefined, feel?: (chatId: string, text: string, opts: { senders: string[], deferFeed: (pending: unknown) => void }) => string, noteTurn?: (chatId: string, senders: string[]) => void, contextFor?: (args?: { chat?: { chatId: string, kind?: string, userId?: string }, userText?: unknown, publicOnly?: boolean }) => string, audienceRevision?: () => string, protectedText?: (chatId: string) => Iterable<string>, sharedText?: (chatId: string) => string[], restrictedShareText?: (chatId: string) => string[], encodeChat?: (chatId: string) => Promise<unknown>, shouldRotate?: (o: { lastInput: number, lastAt: number, contextWindow: number }) => string, carryOver?: (chatId: string, opts?: { current?: string, query?: string, limit?: number, maxChars?: number, batchMs?: number, allowLine?: (r: { text: string }) => boolean }) => string, canSeedHistory?: (chatId: string, id: string) => boolean, reserveActionModel?: (prompt: string) => Promise<((started: boolean, tokens?: number) => void) | null | undefined>, perceive?: (msg: { chatId: string, userId: string, kind?: string, mentioned?: boolean, addressed?: boolean, time?: unknown, nickname?: string, text?: unknown, images?: unknown[], stickers?: unknown[], messageId?: unknown, recovered?: boolean }) => void, shareIdsForChat?: (chatId: string) => string[], isPrivateHistoryWindow?: (chatId: string) => boolean, canReadShares?: (shares: string[], audience: string) => boolean, recentUserMessages?: (chat: DynamicRecord, t: string) => unknown[], visualCountToday?: () => number, recordVisual?: (arg: { chatId?: string, window?: string, userId?: string, who?: string, mediaKind: string, summary: string, tags: string[], messageId?: string, perceptionId?: number | null, at?: number }) => unknown }} HubMind
+ * @typedef {{ local?: { status?: () => { running?: boolean, starting?: boolean, configured?: boolean }, chat?: (messages: Array<{ role: string, content: string }>, opts?: { maxTokens?: number, temperature?: number, timeoutMs?: number }) => Promise<string | null> }, ownerCall?: () => string, reactWish?: (o: { chatId: string, userId: string, text: string }) => { scale: number, pool?: string[], why?: string } | null | undefined, said?: (o: { chatId: string, message: unknown, note?: string, messageId?: unknown, kind?: string }) => void, confirmReplyFeed?: (chatId: string, feed: { food?: string, giver?: string, at?: number }) => void, checkOutgoingPrivacy?: (chatId: string, text: string, userText?: string) => Promise<boolean>, mustReplyOwner?: (chatId: string, uid: string) => boolean, endTurn?: (chatId: string) => void, attention?: () => { single?: boolean, ownerCuts?: boolean } | null | undefined, feel?: (chatId: string, text: string, opts: { senders: string[], deferFeed: (pending: unknown) => void }) => string, noteTurn?: (chatId: string, senders: string[]) => void, contextFor?: (args?: { chat?: { chatId: string, kind?: string, userId?: string }, userText?: unknown, publicOnly?: boolean }) => string, audienceRevision?: () => string, protectedText?: (chatId: string) => Iterable<string>, sharedText?: (chatId: string) => string[], restrictedShareText?: (chatId: string) => string[], encodeChat?: (chatId: string) => Promise<unknown>, shouldRotate?: (o: { lastInput: number, lastAt: number, contextWindow: number }) => string, carryOver?: (chatId: string, opts?: { current?: string, query?: string, limit?: number, maxChars?: number, batchMs?: number, allowLine?: (r: { text: string }) => boolean }) => string, canSeedHistory?: (chatId: string, id: string) => boolean, reserveActionModel?: (prompt: string) => Promise<((started: boolean, tokens?: number) => void) | null | undefined>, perceive?: (msg: { chatId: string, userId: string, kind?: string, mentioned?: boolean, addressed?: boolean, time?: unknown, nickname?: string, text?: unknown, images?: unknown[], stickers?: unknown[], messageId?: unknown, recovered?: boolean }) => void, shareIdsForChat?: (chatId: string) => string[], isPrivateHistoryWindow?: (chatId: string) => boolean, canReadShares?: (shares: string[], audience: string) => boolean, recentUserMessages?: (chat: DynamicRecord, t: string) => unknown[], visualCountToday?: () => number, recordVisual?: (arg: { chatId?: string, window?: string, userId?: string, who?: string, mediaKind: string, summary: string, tags: string[], messageId?: string, perceptionId?: number | null, at?: number }) => unknown }} HubMind
  * @typedef {{
  *   dsh: HubDsh,
  *   getConfig: () => HubConfig,
@@ -157,10 +159,42 @@ export function createHub(options) {
     logChat(chatId, 'bot', text)
     runtime.saidElsewhere.set(chatId, [...(runtime.saidElsewhere.get(chatId) || []), { at: Date.now(), text: String(text).slice(0, 300) }].slice(-5))
   }
+  /** @type {{ id: string, at: number, cue: string }} */
+  let personaCueCache = { id: '', at: 0, cue: '' }
+  const humanizer = createHumanizer({
+    dsh,
+    getConfig,
+    getMind,
+    availableModels,
+    getChatModel: (chatId) => {
+      const sid = runtime.map().chats[chatId]?.sessionId
+      const active = sid ? runtime.sessionTarget.get(sessionKey(sid)) : null
+      if (active?.provider && active?.model) return active
+      const parsed = parseChat(chatId)
+      const sel = targetModel(parsed ? { kind: parsed.kind, userId: parsed.kind === 'private' ? parsed.id : undefined, groupId: parsed.kind === 'group' ? parsed.id : undefined } : null)
+      return sel ? { provider: sel.provider, model: sel.model } : null
+    },
+    getPersonaCue: () => {
+      const id = String(getConfig().persona?.current || 'dafeiyu')
+      const now = Date.now()
+      if (personaCueCache.id === id && now - personaCueCache.at < 30_000) return personaCueCache.cue
+      try {
+        const p = readPersona(id)
+        if (!p) return ''
+        const tags = (p.tags || []).slice(0, 4).join('、')
+        const head = String(p.body || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) || ''
+        const cue = [p.name, tags, head].filter(Boolean).join('；').slice(0, 50)
+        personaCueCache = { id, at: now, cue }
+        return cue
+      } catch { return '' }
+    },
+    log,
+  })
   const delivery = createHubDelivery({
     runtime, getConfig, getMind, hooks,
     stickers, tts, mood, onActivity, log,
     cleaningFor, audienceRevision, capOutboundText, workspaceDirOf, MAX_IMAGE_BYTES, logChat, chatInfo, groupKey, blockSessionPrivacy,
+    humanizeItems: humanizer.humanizeItems,
   })
   const media = createHubMedia({
     runtime, getConfig, getMind, isOwner, localApi, dsh, log, cleaningFor,
@@ -415,6 +449,7 @@ export function createHub(options) {
       media.historySeeding.reset()
       media.typingIndicator.stopAll()
       visualMemory.clearRuntime()
+      humanizer.clear()
       for (const rec of Array.from(runtime.mounts)) unmount(/** @type {import('./mount.js').MountRecord} */ (rec))
       toolScope.closeAll()
     },

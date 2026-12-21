@@ -34,9 +34,11 @@ export type HubConfig = {
     seedHistoryCount?: number
     turnTimeoutMinutes?: unknown
     recallReaction?: 'tactful' | 'ignore'
+    humanize?: Partial<import('./kith-core.d.ts').ChatHumanizeConfig>
     secretary?: { enabled?: boolean; provider?: string; model?: string; maxRecent?: number; groups?: Record<string, Record<string, unknown>> }
   }
   titleFilter?: { enabled?: boolean; title?: string; groups?: unknown[] }
+  persona?: { current?: string }
   chatModels?: unknown
 }
 

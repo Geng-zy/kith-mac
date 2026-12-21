@@ -92,7 +92,11 @@ export function createSessionEventHandler({
         markRunning(chatId, st)
       }
       if (dTurn != null && st.runToken !== undefined && running.get(chatId) === st.runToken) st.activeTurn ??= dTurn
-      if (event.type === 'turn/start' || (st.runToken !== undefined && dTurn != null && st.activeTurn != null && dTurn !== st.activeTurn)) return
+      if (event.type === 'turn/start') {
+        if (st.runToken === undefined || dTurn == null || st.activeTurn == null || dTurn === st.activeTurn) st.usedTools = false
+        return
+      }
+      if (st.runToken !== undefined && dTurn != null && st.activeTurn != null && dTurn !== st.activeTurn) return
     }
     if (event.type === 'user/message') {
       // 管理员在 DSH 会话窗口里直接打字（不是从 QQ 转进来的，#58）：只有管理员能操作 DSH，
@@ -105,6 +109,7 @@ export function createSessionEventHandler({
       // 记下这一轮最后调的工具：紧跟其后的那次模型调用是「处理工具结果」，算到工具所属模块名下
       const d = event.data || {}
       if (d.name) st.lastTool = { name: String(d.name), turn: d.turn }
+      st.usedTools = true
       st.retry = null
       return
     }
@@ -156,7 +161,8 @@ export function createSessionEventHandler({
           log.debug(`${chatId}：分条发出上一段（${prev.length} 字）`)
           const receipt = st.deliveryReceipt
           const userText = st.lastText || ''
-          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, isCurrent: () => turnCurrent(chatId, key, token) && !turnEpochs.get(chatId)?.interrupted, confirmDelivery: Boolean(receipt), feed })
+          const usedTools = Boolean(st.usedTools)
+          chainSend(chatId, () => deliver(chatId, prev, { own: true, interim: true, userText, usedTools, isCurrent: () => turnCurrent(chatId, key, token) && !turnEpochs.get(chatId)?.interrupted, confirmDelivery: Boolean(receipt), feed })
             .then((result) => { if (result?.delivered) receipt?.(true) }), '分条发送出错：')
         }
       }
@@ -222,6 +228,7 @@ export function createSessionEventHandler({
       }
       const sys = st.system
       const wantVoice = Boolean(st.wantVoice)
+      const usedTools = Boolean(st.usedTools)
       const autoReply = st.autoReply
       st.autoReply = null
       st.text = ''
@@ -233,6 +240,7 @@ export function createSessionEventHandler({
       st.directOwner = false
       st.system = null
       st.wantVoice = false
+      st.usedTools = false
       if (sys) {
         if (completed) sys.resolve(text)
         else sys.reject(new Error('这一轮没正常结束：' + (d.reason?.kind || '?')))
@@ -276,7 +284,7 @@ export function createSessionEventHandler({
       const captured = outputSources.get(chatId)
       const sources = captured && { ...captured, system: new Map(captured.system), memory: [...(captured.memory || [])] }
       const receipt = st.deliveryReceipt
-      const sendLast = () => deliver(chatId, text, { wantVoice, autoReply, userText, own: true, isCurrent, sources, confirmDelivery: Boolean(receipt), feed })
+      const sendLast = () => deliver(chatId, text, { wantVoice, autoReply, userText, usedTools, own: true, isCurrent, sources, confirmDelivery: Boolean(receipt), feed })
         .then((result) => {
           if (!receipt) return
           if (result?.delivered) receipt(true, { status: 'delivered' })

@@ -20,6 +20,29 @@ import { normalizeMemberFilter } from './member-filter.js'
  */
 
 /**
+ * 归一化 chat.humanize 配置（单一真相源，供 config-normalize 与 chat/humanize 共用）。
+ * @param {unknown} raw
+ * @returns {import('../../types/kith-core.d.ts').ChatHumanizeConfig}
+ */
+export function normalizeHumanizeConfig(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? /** @type {Record<string, unknown>} */ (raw) : {}
+  const cm = r.customModel && typeof r.customModel === 'object' && !Array.isArray(r.customModel)
+    ? /** @type {Record<string, unknown>} */ (r.customModel)
+    : {}
+  const rawTimeout = r.timeoutMs === '' ? 7000 : Number(r.timeoutMs)
+  return {
+    mode: /** @type {import('../../types/kith-core.d.ts').HumanizeMode} */ (['smart', 'always', 'rules-only', 'off'].includes(String(r.mode)) ? String(r.mode) : 'smart'),
+    modelSource: /** @type {import('../../types/kith-core.d.ts').HumanizeModelSource} */ (['auto-flash', 'custom', 'local'].includes(String(r.modelSource)) ? String(r.modelSource) : 'auto-flash'),
+    customModel: {
+      provider: String(cm.provider || '').trim().slice(0, 80),
+      model: String(cm.model || '').trim().slice(0, 120),
+    },
+    effort: /** @type {import('../../types/kith-core.d.ts').HumanizeEffort} */ (['none', 'low', 'medium'].includes(String(r.effort)) ? String(r.effort) : 'low'),
+    timeoutMs: Number.isFinite(rawTimeout) ? Math.min(15000, Math.max(2000, Math.round(rawTimeout))) : 7000,
+  }
+}
+
+/**
  * 归一化群聊策略、触发过滤与合并发送规则。
  * @param {Record<string, unknown>} c
  * @param {NormalizePrimitives} p
@@ -105,6 +128,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   chat.recallReaction = chat.recallReaction === 'ignore' ? 'ignore' : 'tactful'
   chat.clicheFilters = (Array.isArray(chat.clicheFilters) ? chat.clicheFilters : String(chat.clicheFilters || '').split(/[\n,，;；]+/))
     .map((s) => String(s).trim()).filter(Boolean).slice(0, 100)
+  chat.humanize = normalizeHumanizeConfig(chat.humanize)
   const rawCompaction = isObj(chat.compaction) ? chat.compaction : {}
   const triggerRatio = Math.round(num(rawCompaction.triggerRatio, 0.55, 0.1, 0.9) * 1000) / 1000
   const rawKeepRatio = Math.round(num(rawCompaction.keepRatio, 0.05, 0.01, 0.5) * 1000) / 1000

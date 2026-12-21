@@ -1,0 +1,16 @@
+[
+  {
+    "path": "src/chat/humanize-rules.js",
+    "area": "chat",
+    "owner": "chat-humanize",
+    "verdict": "keep",
+    "evidence": "236 行，零运行时依赖（仅依赖同层 ./reply-style.js，符合 chat 分层）；实现去人机味第 1 层 0ms 规则清洗（scrubObviousAiArtifacts：剥离客服尾壳、网文括号/星号舞台动作与无意义列表编号，保留中文概数与「首先…其次」结构，严格跳过代码与逐字复述并标记 emptiedByScrub）与第 2 层 0ms 精准打分器（detectAiSmell：打破短句盲区覆盖 4 大特征族并防日常词误报 + 自定义 clicheFilters + usedTools 后长汇报 + 语音书面化 + createAntiRepeatTracker 有界 6 轮防复读）；被 src/chat/humanize.js 调用，由 test/unit/humanize.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/chat/humanize.js",
+    "area": "chat",
+    "owner": "chat-humanize",
+    "verdict": "keep",
+    "evidence": "217 行，零运行时依赖（仅依赖 ../core/llm.js、../core/config-normalize-chat.js、./reply-style.js 与同层 ./humanize-rules.js，符合 chat 分层）；实现三层省 Token 去人机味漏斗与第 3 层单次极精瘦判定/自然口语补写引擎（createHumanizer、resolveHumanizeTarget 优先匹配当前聊天 provider 的 DeepSeek Flash / custom / local 就绪且非 starting 零远程、parseHumanizeJson 严格解析、AbortSignal.timeout + Promise.race 防超时阻塞与绝不静默吞消息 fail-open 兜底）；由 src/chat/hub.js 装配并经 src/chat/hub-delivery.js 注入 src/chat/deliver-turn.js，由 test/unit/humanize.test.js 覆盖验证。"
+  }
+]
