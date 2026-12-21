@@ -634,7 +634,7 @@
     "area": "client",
     "owner": "client-types",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 前端领域类型：定义扩展模块描述、市场条目、模拟调用与本地脚本状态类型，通过 tsconfig.client.json 严格检查。"
+    "evidence": "Phase 1-C1 前端领域类型：定义扩展模块描述、市场条目与模拟调用类型，通过 tsconfig.client.json 严格检查。"
   },
   {
     "path": "client/src/types/panel.ts",

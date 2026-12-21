@@ -123,7 +123,7 @@ export async function transcodeAudio({
       sourceFormat,
       targetFormat: safeTarget,
       fallbackReason: 'missing-ffmpeg',
-      message: '未检测到可用 FFmpeg，语音已降级为文件或文本提示（可在「系统 → 本地接口」一键托管安装 FFmpeg）',
+      message: '未检测到可用 FFmpeg，语音已降级为文件或文本提示（可在「系统 → 安全与本地运行 → FFmpeg」一键托管安装 FFmpeg）',
     }
   }
 

@@ -161,7 +161,6 @@ export function Overview({ st, toast, go, connection, displayName = '大肥鱼',
     : image.provider === 'codex' ? image.codex?.model
     : image.provider === 'custom' ? '自定义接口' : image.model
   const imageLabel = !modOn(st, 'imagegen') ? '模块已停用'
-    : cfg.local?.image && image.provider !== 'local' ? '优先使用本地接口'
     : !image.enabled ? '未启用'
     : imageModel ? (image.provider === 'codex' ? 'Codex · ' : '') + imageModel : '尚未选择模型'
   const chatModel = cfg.model.model || '跟随 DSH 默认'

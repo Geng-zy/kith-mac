@@ -1,4 +1,4 @@
-// 内置模块：生图。她能画图发到聊天里（OpenAI 兼容的生图服务，或「本地接口」里接的 SD WebUI / ComfyUI）。
+// 内置模块：生图。她能画图发到聊天里（OpenAI 兼容、ComfyUI、Codex 或内置 MLX/MFLUX 本地部署）。
 
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -31,9 +31,9 @@ export default {
   files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js', 'features/local-image-presets.js'],
   /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
-    const { hub, local } = api.core
+    const { hub } = api.core
     const localImage = createLocalImage({ log: api.log, getConfig: api.config, mirror: () => String(api.config().song?.pypiMirror || 'auto') })
-    const gen = createImageGen({ getConfig: api.config, log: api.log, local, localImage })
+    const gen = createImageGen({ getConfig: api.config, log: api.log, localImage })
     const auth = gen.codexAuth
     const lifetime = new AbortController()
     api.onDispose?.(() => { lifetime.abort(); localImage.dispose(); gen.dispose() })

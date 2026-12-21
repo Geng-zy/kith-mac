@@ -138,7 +138,7 @@ export function rulesText(kind, cfg, { off = new Set(), extra = [], ownerCall = 
   /** @param {unknown} ownerOnly */
   const who = (ownerOnly) => (ownerOnly ? `只给${owner}` : '')
   const g = cfg.imageGen || {}
-  if (!off.has('imagegen') && ((g.enabled && g.baseUrl && g.model) || cfg.local?.image)) common.push('- 你会画画：在已开放生图的会话里用 draw_image 画图，可用 image 参考最近图片或自己画作；问进度用 kith_task_status。')
+  if (!off.has('imagegen') && g.enabled && ((g.baseUrl && g.model) || g.provider === 'local')) common.push('- 你会画画：在已开放生图的会话里用 draw_image 画图，可用 image 参考最近图片或自己画作；问进度用 kith_task_status。')
   const s = cfg.song || {}
   if (!off.has('song') && s.enabled) common.push(`- 你会唱歌：${who(s.ownerOnly)}唱，点歌时用 song_cover 翻唱，做好会自动发语音条。`)
   for (const line of extra) if (line) common.push(String(line).startsWith('-') ? String(line) : '- ' + line)

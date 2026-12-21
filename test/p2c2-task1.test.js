@@ -346,11 +346,4 @@ test('hub-runtime / noticeRelay dispose 与 BoundedMap/Set 上限 + moveToTrashS
   } finally {
     chmodSync(roTrash, 0o755)
   }
-
-  // song-convert.mjs：finish() 不得提前清除 killTimer，确保 SIGTERM 无响应时 SIGKILL 宽限升级生效
-  const songConvertSrc = readFileSync(new URL('../src/local/templates/song-convert.mjs', import.meta.url), 'utf8')
-  const finishMatch = songConvertSrc.match(/const finish = \(err\) => \{[\s\S]*?\n    \}/)
-  assert.ok(finishMatch, 'song-convert.mjs 应定义 finish')
-  assert.doesNotMatch(finishMatch[0], /clearTimeout|clearKillTimer/, 'finish() 不得在中止后立刻取消 SIGKILL 定时器')
-  assert.match(songConvertSrc, /child\.on\('exit'[\s\S]*clearKillTimer\(\)/)
 })

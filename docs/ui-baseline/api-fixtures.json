@@ -9027,7 +9027,7 @@
       {
         "id": "video",
         "name": "生视频",
-        "description": "用本地脚本生成视频并发到聊天（qq_generate_video）",
+        "description": "多后端视频生成（MiniMax / 自定义 HTTP），支持生成前确认与 4 帧质量自检",
         "version": "1.0.0",
         "builtin": true,
         "builtinVersion": "1.0.0",
@@ -9364,82 +9364,6 @@
       }
     ],
     "prompt": "帮我写/改 AuraBot（大肥鱼 QQ 插件）的外部模块。模块目录：/Users/aurabot/.dsh/plugins-data/aurabot/modules\n当前插件版本：1.7.1；扩展接口：v1\n\n开始前请完整读：\n- /Users/aurabot/.dsh/plugins-data/aurabot/modules/API.md\n- /Users/aurabot/.dsh/plugins-data/aurabot/modules/aurabot.d.ts\n\n要求：\n1. 只改 /Users/aurabot/.dsh/plugins-data/aurabot/modules（也就是 modules/）里的文件；不要改插件本身的源码、API.md 或 aurabot.d.ts。\n2. 入口用 index.mjs，id 必须和目录名一致；模块只用 api.* 公开接口，不要 import 插件 src/ 内部路径，也不要依赖 globalThis.aurabot。\n3. 先判断这个功能该用哪种入口：\n   - 用户发消息触发 → api.on('message') 或 api.command\n   - 模型需要主动调用 → api.tool，description 必须写清「什么时候用、用来做什么」\n   - 需要影响模型判断 → api.rule / api.context\n   - 她自己在合适的时候去做 → api.mind.offer，不要用 api.every 替她决定\n4. 工具结果要如实返回。没有真的执行成功，不要写「已经完成」；失败时说明卡在哪。\n5. 需要联网、读写文件、启动程序、动态执行代码或使用插件内部接口时，在 module.json 的 capabilities 里声明，并在代码里限制范围和错误处理。模块和插件在同一进程运行，能力声明不是沙箱。\n6. 不要把账号、Cookie、API key、聊天原文或记忆原文写进代码、日志或返回值。不要替她改人格。\n7. 写完后保存；到面板「扩展 → 模块管理」看有没有加载错误，用模拟测试跑一遍；真实 QQ 私聊/群聊再试。不要只写代码不验证。\n\n我的需求：\n【这里写你想让她多会什么、改成什么样】\n\n请直接修改代码并告诉我改了哪些文件、怎么测试；不要只给示例片段。\n"
-  },
-  "/local/status": {
-    "ok": true,
-    "dir": "/Users/aurabot/.dsh/plugins-data/aurabot/local",
-    "list": [
-      {
-        "slot": "tts",
-        "title": "语音合成",
-        "file": "tts.mjs",
-        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/tts.mjs",
-        "exists": false,
-        "enabled": false,
-        "active": false,
-        "hash": "",
-        "approved": false,
-        "firstUse": false,
-        "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/tts.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音合成：\n【这里写你用的是什么、地址、模型和关键参数，例如：GPT-SoVITS（http://127.0.0.1:9880，参考音频在 D:/voices/ref.wav）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
-      },
-      {
-        "slot": "image",
-        "title": "生图",
-        "file": "image.mjs",
-        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/image.mjs",
-        "exists": false,
-        "enabled": false,
-        "active": false,
-        "hash": "",
-        "approved": false,
-        "firstUse": false,
-        "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/image.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生图：\n【这里写你用的是什么、地址、模型和关键参数，例如：SD WebUI（http://127.0.0.1:7860）或 ComfyUI（http://127.0.0.1:8188）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
-      },
-      {
-        "slot": "song",
-        "title": "翻唱换声",
-        "file": "song-convert.mjs",
-        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/song-convert.mjs",
-        "exists": false,
-        "enabled": false,
-        "active": false,
-        "hash": "",
-        "approved": false,
-        "firstUse": false,
-        "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/song-convert.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的翻唱换声：\n【这里写你用的是什么、地址、模型和关键参数，例如：我自己训练的 so-vits-svc 模型（项目在 D:/so-vits-svc，模型 logs/44k/G_10000.pth）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
-      },
-      {
-        "slot": "asr",
-        "title": "语音识别",
-        "file": "asr.mjs",
-        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/asr.mjs",
-        "exists": false,
-        "enabled": false,
-        "active": false,
-        "hash": "",
-        "approved": false,
-        "firstUse": false,
-        "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/asr.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的语音识别：\n【这里写你用的是什么、地址、模型和关键参数，例如：FunASR / faster-whisper 的本地服务（http://127.0.0.1:8000）】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
-      },
-      {
-        "slot": "video",
-        "title": "生视频",
-        "file": "video.mjs",
-        "path": "/Users/aurabot/.dsh/plugins-data/aurabot/local/video.mjs",
-        "exists": false,
-        "enabled": false,
-        "active": false,
-        "hash": "",
-        "approved": false,
-        "firstUse": false,
-        "last": null,
-        "prompt": "帮我修改 Aurabot（大肥鱼 QQ 插件）的本地接口脚本：/Users/aurabot/.dsh/plugins-data/aurabot/local/video.mjs\n先读同一个文件夹里的「README-本地接口.md」了解参数和返回值的约定，再把这个脚本改成调用我电脑上的生视频：\n【这里写你用的是什么、地址、模型和关键参数，例如：ComfyUI（http://127.0.0.1:8188）跑的视频工作流】\n只改这一个脚本，不要动插件本身的代码；改完告诉我怎么测试。"
-      }
-    ]
   },
   "/voice/asr-status": {
     "ok": false,
@@ -11494,7 +11418,7 @@
           "offPeakCost": 0.2376124800000001,
           "peakTokens": 14242,
           "freshCost": 0.034900000000000014,
-          "cachedCost": 3.072e-05,
+          "cachedCost": 0.00003072,
           "outputCost": 0.286956,
           "unpricedCalls": 0,
           "unpricedTokens": 0,
@@ -11557,7 +11481,7 @@
           "offPeakCost": 0.0161844,
           "peakTokens": 18254,
           "freshCost": 0.024172,
-          "cachedCost": 6.648000000000001e-05,
+          "cachedCost": 0.00006648000000000001,
           "outputCost": 0.06997199999999999,
           "unpricedCalls": 0,
           "unpricedTokens": 0,
@@ -11599,7 +11523,7 @@
           "offPeakCost": 0.021004800000000004,
           "peakTokens": 11338,
           "freshCost": 0.020066000000000004,
-          "cachedCost": 5.3760000000000014e-05,
+          "cachedCost": 0.000053760000000000014,
           "outputCost": 0.039884,
           "unpricedCalls": 0,
           "unpricedTokens": 0,
@@ -11620,7 +11544,7 @@
           "offPeakCost": 0.04622464,
           "peakTokens": 3421,
           "freshCost": 0.012996,
-          "cachedCost": 7.936e-05,
+          "cachedCost": 0.00007936,
           "outputCost": 0.046784,
           "unpricedCalls": 0,
           "unpricedTokens": 0,
@@ -12399,10 +12323,38 @@
   "/voice/doubao-voices": {
     "ok": true,
     "voices": [
-      { "id": "zh_female_vv_uranus_bigtts", "name": "Vivi 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "温和自然女声（通用推荐）" },
-      { "id": "zh_female_xiaohe_uranus_bigtts", "name": "小何 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "female", "desc": "清脆利落助手女声" },
-      { "id": "zh_male_m191_uranus_bigtts", "name": "云舟 2.0", "version": "2.0", "resourceId": "seed-tts-2.0", "gender": "male", "desc": "成熟稳重男声" },
-      { "id": "zh_female_tianmeiyuexuan_moon_bigtts", "name": "甜美悦萱 1.0", "version": "1.0", "resourceId": "seed-tts-1.0", "gender": "female", "desc": "甜美明亮 1.0 音色" }
+      {
+        "id": "zh_female_vv_uranus_bigtts",
+        "name": "Vivi 2.0",
+        "version": "2.0",
+        "resourceId": "seed-tts-2.0",
+        "gender": "female",
+        "desc": "温和自然女声（通用推荐）"
+      },
+      {
+        "id": "zh_female_xiaohe_uranus_bigtts",
+        "name": "小何 2.0",
+        "version": "2.0",
+        "resourceId": "seed-tts-2.0",
+        "gender": "female",
+        "desc": "清脆利落助手女声"
+      },
+      {
+        "id": "zh_male_m191_uranus_bigtts",
+        "name": "云舟 2.0",
+        "version": "2.0",
+        "resourceId": "seed-tts-2.0",
+        "gender": "male",
+        "desc": "成熟稳重男声"
+      },
+      {
+        "id": "zh_female_tianmeiyuexuan_moon_bigtts",
+        "name": "甜美悦萱 1.0",
+        "version": "1.0",
+        "resourceId": "seed-tts-1.0",
+        "gender": "female",
+        "desc": "甜美明亮 1.0 音色"
+      }
     ]
   },
   "/voice/fish-balance": {
@@ -12415,8 +12367,20 @@
       "available": 2,
       "cooling": 0,
       "items": [
-        { "mask": "fa_1***89ab", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" },
-        { "mask": "fa_2***cdef", "failures": 0, "cooling": false, "cooldownRemainingMs": 0, "lastError": "" }
+        {
+          "mask": "fa_1***89ab",
+          "failures": 0,
+          "cooling": false,
+          "cooldownRemainingMs": 0,
+          "lastError": ""
+        },
+        {
+          "mask": "fa_2***cdef",
+          "failures": 0,
+          "cooling": false,
+          "cooldownRemainingMs": 0,
+          "lastError": ""
+        }
       ]
     }
   },
@@ -12552,13 +12516,48 @@
     "downloadSource": "auto",
     "legacyFallback": false,
     "baseModels": [
-      { "id": "z-image-turbo", "label": "Z-Image-Turbo", "defaultSteps": 8, "supportsEdit": false },
-      { "id": "z-image", "label": "Z-Image Base", "defaultSteps": 25, "supportsEdit": false },
-      { "id": "flux2-klein", "label": "FLUX.2-klein", "defaultSteps": 4, "supportsEdit": false },
-      { "id": "flux1-schnell", "label": "FLUX.1-schnell", "defaultSteps": 4, "supportsEdit": false },
-      { "id": "flux1-dev", "label": "FLUX.1-dev", "defaultSteps": 20, "supportsEdit": false },
-      { "id": "qwen-image", "label": "Qwen-Image", "defaultSteps": 20, "supportsEdit": false },
-      { "id": "qwen-image-2.1", "label": "Qwen-Image 2.1（支持改画）", "defaultSteps": 20, "supportsEdit": true }
+      {
+        "id": "z-image-turbo",
+        "label": "Z-Image-Turbo",
+        "defaultSteps": 8,
+        "supportsEdit": false
+      },
+      {
+        "id": "z-image",
+        "label": "Z-Image Base",
+        "defaultSteps": 25,
+        "supportsEdit": false
+      },
+      {
+        "id": "flux2-klein",
+        "label": "FLUX.2-klein",
+        "defaultSteps": 4,
+        "supportsEdit": false
+      },
+      {
+        "id": "flux1-schnell",
+        "label": "FLUX.1-schnell",
+        "defaultSteps": 4,
+        "supportsEdit": false
+      },
+      {
+        "id": "flux1-dev",
+        "label": "FLUX.1-dev",
+        "defaultSteps": 20,
+        "supportsEdit": false
+      },
+      {
+        "id": "qwen-image",
+        "label": "Qwen-Image",
+        "defaultSteps": 20,
+        "supportsEdit": false
+      },
+      {
+        "id": "qwen-image-2.1",
+        "label": "Qwen-Image 2.1（支持改画）",
+        "defaultSteps": 20,
+        "supportsEdit": true
+      }
     ],
     "loraCount": 0,
     "loraValid": true
@@ -12608,7 +12607,16 @@
         "busy": false,
         "busyReason": "",
         "bytes": 1245708288,
-        "packages": ["mlx==0.32.4", "mlx-metal==0.32.4", "mlx-lm==0.31.2", "huggingface-hub==1.10.2", "numpy==2.4.4", "safetensors==0.7.0", "tokenizers==0.22.2", "tqdm==4.67.3"],
+        "packages": [
+          "mlx==0.32.4",
+          "mlx-metal==0.32.4",
+          "mlx-lm==0.31.2",
+          "huggingface-hub==1.10.2",
+          "numpy==2.4.4",
+          "safetensors==0.7.0",
+          "tokenizers==0.22.2",
+          "tqdm==4.67.3"
+        ],
         "isolationNote": "huggingface-hub 1.x 与 imagegen 存在上游版本冲突，公共包与其余环境对齐以触发 APFS 零拷贝共享。",
         "repairRoute": "/mind/local/install"
       },
@@ -12622,7 +12630,14 @@
         "busy": false,
         "busyReason": "",
         "bytes": 1824522240,
-        "packages": ["mflux==0.22.0", "modelscope==1.37.0", "mlx==0.32.4", "mlx-metal==0.32.4", "truststore==0.10.5", "numpy==2.4.4"],
+        "packages": [
+          "mflux==0.22.0",
+          "modelscope==1.37.0",
+          "mlx==0.32.4",
+          "mlx-metal==0.32.4",
+          "truststore==0.10.5",
+          "numpy==2.4.4"
+        ],
         "isolationNote": "mflux 固定依赖 huggingface-hub 0.36.x，需与 mind 独立隔离；MLX 与基础包对齐共享 uv 缓存。",
         "repairRoute": "/image/local/install"
       },
@@ -12636,7 +12651,12 @@
         "busy": false,
         "busyReason": "",
         "bytes": 2319282176,
-        "packages": ["audio-separator==0.44.0", "torch==2.11.0", "numpy==2.4.4", "tqdm==4.67.3"],
+        "packages": [
+          "audio-separator==0.44.0",
+          "torch==2.11.0",
+          "numpy==2.4.4",
+          "tqdm==4.67.3"
+        ],
         "isolationNote": "audio-separator 要求 PyTorch 2.11+，与 Applio RVC 的 PyTorch 2.7 存在上游冲突，因此独立隔离。",
         "repairRoute": "/song/install"
       },
@@ -12650,7 +12670,11 @@
         "busy": false,
         "busyReason": "",
         "bytes": 2841640960,
-        "packages": ["torch==2.7.1", "torchaudio==2.7.1", "faiss-cpu==1.10.0"],
+        "packages": [
+          "torch==2.7.1",
+          "torchaudio==2.7.1",
+          "faiss-cpu==1.10.0"
+        ],
         "isolationNote": "Applio 锁定特定 PyTorch 与音频 DSP 栈，与分离环境独立维护。",
         "repairRoute": "/song/install"
       },
@@ -12664,7 +12688,9 @@
         "busy": false,
         "busyReason": "",
         "bytes": 0,
-        "packages": ["edge-tts==7.3.1"],
+        "packages": [
+          "edge-tts==7.3.1"
+        ],
         "isolationNote": "轻量独立环境，仅含 edge-tts，零重型机器学习依赖。",
         "repairRoute": "/voice/install"
       }

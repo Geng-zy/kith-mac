@@ -218,11 +218,11 @@ export const DEFAULTS = {
     visibility: 'all', // all | friends | selected | self | excluded，和 QQ 空间自身的可见范围一致
     audienceQQs: '', // selected / excluded 时可见（或不可见）的好友 QQ 号，换行或逗号分隔
   },
-  // 本地接口：数据目录 local/ 里的脚本接管这几项（文件要在、开关要开）
-  local: { tts: false, image: false, song: false, asr: false, video: false, videoTimeoutMin: 20, ffmpegPath: '', hashes: {} },
-  // 多后端生视频（local / minimax / custom）+ 生成前确认门控 + 4 帧自检
+  // 托管与自定义 FFmpeg 路径（留空自动探测 ~/Kith/bin/ffmpeg 与系统 PATH）
+  local: { ffmpegPath: '' },
+  // 多后端生视频（minimax / custom）+ 生成前确认门控 + 4 帧自检
   video: {
-    provider: 'local',
+    provider: 'minimax',
     confirmBeforeGenerate: true,
     expandPrompt: false,
     selfCheck: true,

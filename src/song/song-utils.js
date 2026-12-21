@@ -32,7 +32,7 @@ export function clipWindow(durationSec, maxSec, start = 'auto') {
 /** 翻唱出错翻译成人话（给点歌的人看）。 @param {unknown} message */
 export function explainSongError(message) {
   const m = String(message || '')
-  if (/size mismatch|Error\(s\) in loading state_dict|unexpected key|Missing key|KeyError: '(weight|config|params)'/i.test(m)) return '这个音色模型和内置的 RVC 不兼容（可能是 so-vits-svc 之类训练的，或者不是完整的模型文件）。可以在面板「本地接口」里接你自己的推理'
+  if (/size mismatch|Error\(s\) in loading state_dict|unexpected key|Missing key|KeyError: '(weight|config|params)'/i.test(m)) return '这个音色模型和内置的 RVC 不兼容（可能是 so-vits-svc 之类训练的，或者不是完整的模型文件），请确认导入的是完整的 RVC 模型文件'
   if (/MPS backend out of memory|CUDA out of memory|OutOfMemoryError|not enough memory/i.test(m)) return '内存不够了（Apple 芯片的显卡和系统共用内存），关掉别的占内存的程序（别的 AI、大型软件）再试'
   if (/No module named|ModuleNotFoundError/i.test(m)) return '翻唱环境不完整，在面板「翻唱」页点「重新检查 / 修复安装」'
   if (/Permission denied|Errno 13|EACCES|EPERM|EBUSY/i.test(m)) {

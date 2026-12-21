@@ -234,10 +234,10 @@ export function VisualHub(props: TabPageProps) {
   const tabs: HubSubTab[] = useMemo(() => {
     const out: HubSubTab[] = []
     if (imageOn) out.push({ id: 'imagegen', label: '生图', render: () => <ImageGen st={props.st} draft={props.draft} setDraft={props.setDraft} save={props.save} toast={props.toast} /> })
-    if (videoOn) out.push({ id: 'video', label: '生视频', render: () => <Video draft={props.draft} setDraft={props.setDraft} toast={props.toast} go={props.go} /> })
+    if (videoOn) out.push({ id: 'video', label: '生视频', render: () => <Video draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> })
     if (stickersOn) out.push({ id: 'stickers', label: '表情包', render: () => <Stickers draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> })
     return out
-  }, [imageOn, videoOn, stickersOn, props.st, props.draft, props.setDraft, props.toast, props.go])
+  }, [imageOn, videoOn, stickersOn, props.st, props.draft, props.setDraft, props.toast])
   return (
     <HubTabs
       pageId="visual"
@@ -257,7 +257,7 @@ export function RuntimeHub(props: TabPageProps) {
   const tabs: HubSubTab[] = useMemo(() => [
     { id: 'security', label: '安全与浏览器', render: () => <Security st={props.st} draft={props.draft} setDraft={props.setDraft} /> },
     { id: 'localModel', label: '本地小模型', render: () => <MindLocalModel toast={props.toast} usage={props.st.mind?.usage} /> },
-    { id: 'local', label: '本地接口与 FFmpeg', render: () => <LocalApi draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> },
+    { id: 'local', label: 'FFmpeg', render: () => <LocalApi draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> },
     { id: 'env', label: '运行环境', render: () => <RuntimeEnv toast={props.toast} /> },
   ], [props.st, props.draft, props.setDraft, props.toast])
   return (

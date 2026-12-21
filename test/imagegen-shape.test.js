@@ -72,15 +72,6 @@ test('自定义 POST JSON / 表单的尺寸占位符生效，固定参数保持�
   }
 })
 
-test('本地接口同样收到所选尺寸，默认行为和提示词保持兼容', async () => {
-  const seen = [], c = config({ stylePrompt: '水彩' })
-  const local = { active: () => true, call: async (_kind, args) => { seen.push(args); return PNG } }
-  const gen = createImageGen({ getConfig: () => c, log, local })
-  await gen.generate('猫', { shape: 'landscape' })
-  await gen.generate('猫')
-  assert.deepEqual(seen, [{ prompt: '水彩，猫', size: '1536x1024' }, { prompt: '水彩，猫', size: '768x1024' }])
-})
-
 test('服务拒绝尺寸时透传错误，不静默重试成另一种构图', async (t) => {
   let calls = 0
   t.mock.method(globalThis, 'fetch', async () => { calls++; return new Response(JSON.stringify({ error: { message: 'unsupported size 1536x864' } }), { status: 400 }) })
@@ -88,13 +79,18 @@ test('服务拒绝尺寸时透传错误，不静默重试成另一种构图', as
   assert.equal(calls, 1)
 })
 
-test('qq_draw_image 的构图可选，传到生成器；原管理员权限在取图前复查', async () => {
+test('qq_draw_image 的构图可选，传到生成器；原管理员权限在取图前复查', async (t) => {
   let build, owner = true
   const seen = [], c = config()
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    seen.push(JSON.parse(init.body))
+    return new Response(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }))
+  })
   imagegenModule.setup({
     config: () => c, log, dsh: {}, lazy: () => ({}), route() {}, tool: (fn) => { build = fn },
-    core: { local: { active: () => true, call: async (_kind, args) => { seen.push(args); return PNG } },
-      hub: { turnSendersAllOwner: () => owner, sendSegments: async () => ({ message_id: 1 }), canSeeImages: async () => false } },
+    core: {
+      hub: { turnSendersAllOwner: () => owner, sendSegments: async () => ({ message_id: 1 }), canSeeImages: async () => false },
+    },
   })
   const tool = build({ chat: { kind: 'private', chatId: 'private:10001', userId: '10001' }, sessionId: 'shape-test' })
   assert.ok(!tool.parameters.required.includes('shape'))
@@ -121,13 +117,18 @@ test('显式 size 支持 2K/4K，并优先于 shape / 面板默认', async (t) =
   assert.equal(seen.at(-1).size, '1536x1024')
 })
 
-test('qq_draw_image 的 size 参数暴露 2K/4K，传给生成器', async () => {
+test('qq_draw_image 的 size 参数暴露 2K/4K，传给生成器', async (t) => {
   let build
   const seen = [], c = config()
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    seen.push(JSON.parse(init.body))
+    return new Response(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }] }))
+  })
   imagegenModule.setup({
     config: () => c, log, dsh: {}, lazy: () => ({}), route() {}, tool: (fn) => { build = fn },
-    core: { local: { active: () => true, call: async (_kind, args) => { seen.push(args); return PNG } },
-      hub: { turnSendersAllOwner: () => true, sendSegments: async () => ({ message_id: 1 }), canSeeImages: async () => false } },
+    core: {
+      hub: { turnSendersAllOwner: () => true, sendSegments: async () => ({ message_id: 1 }), canSeeImages: async () => false },
+    },
   })
   const tool = build({ chat: { kind: 'private', chatId: 'private:10001', userId: '10001' }, sessionId: 'size-test' })
   assert.ok(tool.parameters.properties.size.enum.includes('2048x2048'))

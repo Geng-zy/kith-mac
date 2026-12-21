@@ -1,5 +1,5 @@
 // 内置模块：翻唱。点歌 → 网易云下载 → 分离人声 → RVC 换成她的音色 → 混音 → 发语音条。
-// 换声这一步可以在「本地接口」里接你自己的推理（so-vits-svc、自己训练的 RVC……）；整个模块也可以替换掉。
+// 整个模块可按扩展模块机制替换。
 
 import { createSongStudio, checkRoot } from '../../song/studio.js'
 import { defineTool, str, int, bool } from '../../tools/tools.js'
@@ -19,14 +19,13 @@ export default {
   files: ['song/studio.js', 'song/voice-library.js', 'song/separator-env.js', 'song/fetch-file.js', 'song/run.js', 'song/stack.js', 'song/installer.js', 'song/repo.js', 'song/session.js', 'song/session-ops.js', 'song/song-utils.js'],
   /** @param {import('../kith.d.ts').Api} api */
   setup(api) {
-    const { hub, local, http } = api.core
+    const { hub, http } = api.core
     let closed = false
     const lifetime = new AbortController()
     /** @param {AbortSignal} [signal] */
     const activeSignal = (signal) => signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal
     api.onDispose?.(() => { closed = true; lifetime.abort(new Error('翻唱模块已关闭')) })
     const song = createSongStudio({
-      local,
       getConfig: api.config,
       log: api.log,
       sendVoiceFile: (chatId, file, note, opts) => hub.sendVoiceFile(chatId, file, note, opts),
@@ -109,7 +108,7 @@ export default {
     /** @param {string} toolName @param {import('../kith.d.ts').Chat} chat @param {string} sessionId */
     const buildSongTool = (toolName, chat, sessionId) => (api.config().song.enabled && chat.kind !== 'system' ? /** @type {import('../kith.d.ts').Tool} */ (defineTool({
       name: toolName,
-      description: '用你自己的声音翻唱一首歌，做好后自动以语音条发到当前聊天（要两三分钟，调用后先简单回一句「等我一下」就好）。song 照点歌的人原话写：只说了歌名就只写歌名（会用网易云搜索结果的第一首），说了歌手或版本（比如「小幸运 田馥甄」「Live 版」）才带上，不要自己猜着加歌手。pitch 是变调半音：你是女声，原唱是男声时一般 +12，原唱是女声时 0。别人说清唱、不要伴奏时 acapella 填 true。点歌的人明确说了「对唱」「男女对唱」时 duet 填 true（本地换声脚本会先把男声、女声分开各自唱，换人处不破音，多花两三分钟）；没说就别填。',
+      description: '用你自己的声音翻唱一首歌，做好后自动以语音条发到当前聊天（要两三分钟，调用后先简单回一句「等我一下」就好）。song 照点歌的人原话写：只说了歌名就只写歌名（会用网易云搜索结果的第一首），说了歌手或版本（比如「小幸运 田馥甄」「Live 版」）才带上，不要自己猜着加歌手。pitch 是变调半音：你是女声，原唱是男声时一般 +12，原唱是女声时 0。别人说清唱、不要伴奏时 acapella 填 true。点歌的人明确说了「对唱」「男女对唱」时 duet 填 true（内置翻唱增强流程会先把男声、女声分开各自唱，换人处不破音，多花两三分钟）；没说就别填。',
       properties: { song: str('歌名；对方说了歌手 / 版本才带上，别自己加'), pitch: int('变调半音：原唱男声 +12，女声 0'), acapella: bool('清唱：只留人声，不要伴奏'), duet: bool('男女对唱：点歌的人说了「对唱」「男女对唱」才填 true') },
       required: ['song'],
       slow: '好，我这就去弄，稍等一会儿（做好了发你）。',

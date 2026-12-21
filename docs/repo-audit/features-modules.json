@@ -200,7 +200,7 @@
     "area": "features",
     "owner": "features-routes",
     "verdict": "keep",
-    "evidence": "217 行：面板杂项接口的合并体（调试对话 / 通知白名单 / 本地脚本 / 系统表情 / bridge 工具 / 形象图），6 个注册函数 + 统一入口 registerMiscRoutes。2026-11-29 R2 第二刀：原 6 个文件各 19–50 行、都只被 src/host/routes.js 引用一次，已合并并从 routes.js 一次调用。守护：host-routes fixture 逐条比对（96 条不变），全量 1783 条通过。2026-11-30 R2 收尾：又并入 platform-routes.js（21 行）与 session-routes.js（25 行），共 8 组端点。2026-11-30 R3 第一刀：persona-routes.js（58 行）也并入，现在是「面板杂项 + 平台 + 会话 + 人格」9 组端点的唯一入口（330 行）。"
+    "evidence": "面板杂项接口的合并体（调试对话 / 通知白名单 / 托管 FFmpeg / 系统表情 / bridge 工具 / 形象图 / 平台 / 会话 / 人格），9 个注册函数 + 统一入口 registerMiscRoutes；由 test/host-routes.test.js 与 host-routes fixture 守护。"
   },
   {
     "path": "src/features/panel-routes.js",

@@ -55,8 +55,8 @@ export function Asr({ draft, setDraft, toast }: { draft: KithConfig; setDraft: D
   const ph = (sf: string, oa: string, other: string) => (a.provider === 'siliconflow' ? sf : a.provider === 'openai' ? oa : other)
   return (
     <div className="ab-grid">
-      <Card title="听语音（语音转文字）" right={f.sw('voice.asr')} desc="别人发来的语音会先转成文字再交给ta（群里没 @ 她的语音也会转，她能接上话）：本地接口 → QQ 自带转文字 → 云端识别（可选）→ DSH 自带识别，哪一层不行就试下一层。">
-        <Row label="云端识别" hint="可选；不选就按 本地接口 → QQ → DSH 的顺序">
+      <Card title="听语音（语音转文字）" right={f.sw('voice.asr')} desc="别人发来的语音会先转成文字再交给ta（群里没 @ 她的语音也会转，她能接上话）：QQ 自带转文字 → 云端识别（可选）→ DSH 自带识别，哪一层不行就试下一层。">
+        <Row label="云端识别" hint="可选；不选就按 QQ → DSH 的顺序">
           {f.select('voice.asrApi.provider', [
             { value: '', label: '不用云端识别' },
             { value: 'siliconflow', label: '硅基流动' },

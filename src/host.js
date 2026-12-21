@@ -14,7 +14,6 @@ import { LEGACY_PLATFORM, parsePerson, shortRef } from './channels/index.js'
 import { QQ_FEATURES } from './channels/qq/features/index.js'
 import { createHub, workspaceDirOf } from './chat/hub.js'
 import { moveWorkspace, realWorkspace } from './core/workspace-move.js'
-import { createLocal, localAudioFile, localImageBuffer } from './local/local.js'
 import { createGroupRoles } from './chat/group-roles.js'
 import { askModel, clearReasoningCache, clearVisionCache, defaultModel } from './core/llm.js'
 import { mimeOf } from './core/image-info.js'
@@ -150,7 +149,6 @@ export function apply(ctx) {
   const use = (/** @type {string} */ id) => /** @type {Record<string, (...a: unknown[]) => unknown> | null} */ (mods?.use(id) || null)
   const trashDir = process.env.KITH_TRASH_DIR || join(homedir(), '.Trash')
   const groupRoles = createGroupRoles({ onebot, getConfig, log: logger.child('chat') })
-  const local = createLocal({ getConfig, log: logger })
   const { stickers, tts } = createMediaProxies(use)
 
   mind = createMind({
@@ -166,7 +164,7 @@ export function apply(ctx) {
   const webTools = createWebTools({ getConfig, log: logger.child('web') })
 
   hub = createHub({
-    mind, trashDir, localApi: local, dsh: ctx, getConfig, log: logger.child('chat'), channels, onebot, stickers, tts,
+    mind, trashDir, dsh: ctx, getConfig, log: logger.child('chat'), channels, onebot, stickers, tts,
     buildTools: (where) => [
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
@@ -214,7 +212,7 @@ export function apply(ctx) {
       ...backupApi,
       getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (/** @type {DynamicRecord | null} */ next) => { backupJob = next },
       getPushJob: backupScheduler?.getPushJob, nextPushAt: backupScheduler?.nextAt, doPush: backupScheduler?.doPush, cancelPush: backupScheduler?.cancelPush,
-      hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge, log, logger,
+      hub, ctx, onebot, qq, channels, mods, bridge, knowledge, log, logger,
       overview, usageReport, applyPanelSave,
       mergeFromPanel: (/** @type {import('../types/kith-core.d.ts').ConfigObject} */ cur, /** @type {DynamicRecord} */ inc) => /** @type {import('../types/kith-core.d.ts').ConfigObject} */ (mergeFromPanel(cur, inc)),
       clearReasoningCache, clearVisionCache,
@@ -223,13 +221,13 @@ export function apply(ctx) {
       readPersona, savePersona, listPersonas, deletePersona, dataDir, trashDir, mimeOf, ensureDir,
       avatarFile: avatar.file, avatarInfo: avatar.info,
       workspaceList: safety?.workspaceList, normalizeWorkspace: safety?.normalizeWorkspace, community: safety?.community, parseCommand, apiVersion: API_VERSION,
-      localAudioFile, localImageBuffer, listWebdavBackups, downloadWebdavBackup,
+      listWebdavBackups, downloadWebdavBackup,
     }),
   })
 
   /** @type {Parameters<typeof createModules>[0]['core'] & DynamicRecord} */
   const core = {
-    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, qr, local, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
+    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, qr, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
     root: ROOT,
     ask: (/** @type {Record<string, unknown>} */ opts) => askModel(ctx, { cfg: getConfig(), text: String(opts.text || ''), ...opts }),
     listModels, defaultModel: () => defaultModel(ctx, { model: {} }), http: webMount.http,

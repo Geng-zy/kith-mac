@@ -177,7 +177,7 @@ export interface KithConfig {
     captionModel?: { provider?: string; model?: string }
     [key: string]: unknown
   }
-  local?: { ffmpegPath?: string; [key: string]: unknown }
+  local?: { ffmpegPath?: string }
   platforms?: Record<string, {
     ownerQQ?: string
     botQQ?: string
@@ -439,7 +439,6 @@ export interface Api {
       list(): Array<Record<string, unknown>>
       dispose(): void
     }
-    local: { call(name: string, args: unknown, opts?: { signal?: AbortSignal }): Promise<unknown>; active(name: string): boolean; [key: string]: unknown }
     groupRoles: Record<string, unknown>
     mutes: { muted(chatId: string): boolean; set(chatId: string, minutes: number): void; clear(chatId: string): void }
     logger: Logger

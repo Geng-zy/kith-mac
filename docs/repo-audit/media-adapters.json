@@ -1,54 +1,5 @@
 [
   {
-    "path": "src/local/local.js",
-    "area": "local",
-    "owner": "local-router",
-    "verdict": "keep",
-    "evidence": "约 190 行（1.6.46 已执行：补上脚本信任链——trustState 纯查询 / rememberTrust TOFU / call() 前校验 / status 报真实状态）；新增 test/local-trust.test.js 4 个用例。"
-  },
-  {
-    "path": "src/local/templates/README-本地接口.md",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keepDoc",
-    "evidence": "56 行；0 代码 import，被 src/local/local.js:14 的 README 常量引用、template() 在 149 行 copyFileSync 到数据目录 local/，是用户脚本唯一契约文档；0 测试（test/ 无引用）。文档缺口：表格 6-11 行只列 tts/image/song-convert/asr，缺 video.mjs 行（SLOTS 第 22 行有 video 槽位）；21 行超时清单不含生视频 20 分钟与 videoTimeoutMin 配置项；signal 只在 image.mjs 段落（30 行）说明，tts/asr/song-convert/video 四个槽位 local.js 同样注入 signal 但文档未写。"
-  },
-  {
-    "path": "src/local/templates/asr.mjs",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keep",
-    "evidence": "21 行；0 静态 import，由 src/local/local.js:21 SLOTS.asr.file 指向、template('asr') 复制到数据目录后按 mtime 动态 import（local.js:112）；test/ 无直接引用，消费方 src/chat/transcribe.js:44 取返回值并兼容字符串与 {text} 两种形状（同文件 46 行 String(typeof r === 'string' ? r : r?.text || '')），与文档 43-45 行一致；0 内部依赖。"
-  },
-  {
-    "path": "src/local/templates/image.mjs",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keep",
-    "evidence": "32 行；0 静态 import，由 src/local/local.js:19 SLOTS.image.file 指向并复制；test/imagegen-img2img.test.js 覆盖参考图分支（20 个 test 块，含 supportsImage 声明与 img2img）；契约一致：local.js:114 校验 mod.supportsImage !== true 时抛「这个生图服务不支持参考图」，返回 {base64} 由 local.js:38-42 解码，与文档 29-34 行逐项对齐（参数含 signal、outDir、image 纯 base64）；0 内部依赖。"
-  },
-  {
-    "path": "src/local/templates/song-convert.mjs",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keep",
-    "evidence": "35 行；0 静态 import，由 src/local/local.js:20 SLOTS.song.file 指向；调用方 src/song/studio.js:882 传 input/output/pitch/duet/voice/voiceFile/indexFile，返回值经 fileOf（studio.js:883）取路径，与文档 36-40 行一致；template 脚本自身不读 outDir/signal（local.js 仍注入），中断只能由 local.js 的 Promise.race 生效；test/song.test.js 覆盖 studio 侧调用编排，模板文件本身 0 测试；0 内部依赖。"
-  },
-  {
-    "path": "src/local/templates/tts.mjs",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keep",
-    "evidence": "35 行；0 静态 import，由 src/local/local.js:18 SLOTS.tts.file 指向；消费链 src/channels/qq/features/voice/index.js:30 与 src/features/local-routes.js:23 都传 readResult: localAudioFile（local.js:57-61 校验文件可读），与文档 25-27 行的「路径或 {file}」一致；模板用自带 AbortSignal.timeout(60000) 而非注入的 signal，与 SLOTS.tts.timeoutMs=60000 数值相同、取消路径不同；0 内部依赖。"
-  },
-  {
-    "path": "src/local/templates/video.mjs",
-    "area": "local",
-    "owner": "local-templates",
-    "verdict": "keepDoc",
-    "evidence": "19 行；0 静态 import，由 src/local/local.js:22 SLOTS.video.file 指向，src/modules/video/index.js:44 经 local.call('video', args, { signal }) 调用并按 videoFile 取路径；模板 18 行固定 throw（未接任何服务），即 shipped 状态永远失败；0 测试引用模板；README-本地接口.md 表格 6-11 行缺 video 行、21 行超时清单未含 20 分钟默认与 videoTimeoutMin，判 keepDoc：补齐接入示例与文档，不删（SLOTS、面板路由 local-routes.js:7 的槽位白名单都含 video）。"
-  },
-  {
     "path": "src/mind-adapter/body.js",
     "area": "mind-adapter",
     "owner": "mind-adapter-body",

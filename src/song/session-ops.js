@@ -33,13 +33,12 @@ import { mixArgs, rankCandidates, clipWindow, VOCAL_MIN_DB } from './song-utils.
  * @param {{
  *   cfg: () => Record<string, unknown>,
  *   log: { info: (...args: unknown[]) => void, warn: (...args: unknown[]) => void },
- *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
  *   P: () => SongPaths,
  *   work: () => string,
  *   noVocals: () => string[],
  * }} deps
  */
-export function createSongOps({ cfg, log, local, P, work, noVocals }) {
+export function createSongOps({ cfg, log, P, work, noVocals }) {
   /** Python 进程环境变量：把非 bin 目录的 ffmpeg 也拼进 PATH，matplotlib 缓存收敛到安装目录。 */
   const pyEnv = () => {
     const p = P()
@@ -134,7 +133,7 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
   }
 
   /**
-   * 人声 → 她的声音。本地接口接管时交给本地脚本；否则走内置的增强流程（pipeline.js）。
+   * 人声 → 她的声音（走内置增强流程 pipeline.js）。
    * speech：语音条（说话），只换声，不去混响、不拆、不定调、不校正音色。
    * @param {string} vocals
    * @param {string} dir
@@ -146,14 +145,6 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
   async function convert(vocals, dir, voice, pitch, duet = false, { speech = false, signal } = {}) {
     const p = P()
     const out = join(dir, 'vocals_rvc.wav')
-    if (local?.active('song')) {
-      const { fileOf } = await import('../local/local.js')
-      // duet：点歌时说了「对唱」，本地换声脚本可以先分男女声再换（脚本不认这个参数就忽略）
-      const r = await local.call('song', { input: vocals, output: out, pitch, duet, voice: voice?.id || '', voiceFile: voice?.pth || '', indexFile: voice?.index || '' }, { signal })
-      const file = fileOf(r) || out
-      if (!existsSync(file)) throw new Error('本地换声脚本没写出文件：' + file)
-      return file
-    }
     if (!voice) throw new Error('还没有可用的音色模型')
     const settings = convertSettings()
     if (speech) settings.enhance = { ...settings.enhance, enabled: false }
@@ -193,15 +184,13 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
     }
     const dir = mkdtempSync(join(root, 'speech-'))
     let source = input
-    if (!local?.active('song')) {
-      if (!existsSync(p.python) || !existsSync(join(p.applio, 'core.py')) || !existsSync(p.rmvpe) || !existsSync(p.contentvec)) {
-        throw new Error('翻唱环境还没装好：面板「翻唱」页点「一键安装」，装好后再给语音条变声')
-      }
-      if (existsSync(p.ffmpeg)) {
-        const wav = join(dir, 'speech-in.wav')
-        await run(p.ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-i', input, '-ar', '44100', '-ac', '1', wav], { log })
-        if (existsSync(wav)) source = wav
-      }
+    if (!existsSync(p.python) || !existsSync(join(p.applio, 'core.py')) || !existsSync(p.rmvpe) || !existsSync(p.contentvec)) {
+      throw new Error('翻唱环境还没装好：面板「翻唱」页点「一键安装」，装好后再给语音条变声')
+    }
+    if (existsSync(p.ffmpeg)) {
+      const wav = join(dir, 'speech-in.wav')
+      await run(p.ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-i', input, '-ar', '44100', '-ac', '1', wav], { log })
+      if (existsSync(wav)) source = wav
     }
     const n = Math.max(-24, Math.min(24, Math.round(Number(pitch) || 0)))
     return convert(source, dir, v, n, false, { speech: true })
@@ -247,7 +236,7 @@ export function createSongOps({ cfg, log, local, P, work, noVocals }) {
     const knobs = JSON.stringify([convertSettings(), c.separatorModel, c.vocalVolume, c.instVolume, profileAt])
     return createHash('md5').update([
       'v4', job.songKey || song, sourceStamp, weightStamp,
-      local?.active('song') ? 'local:' + (voice?.id || '') : (voice?.id || ''),
+      voice?.id || '',
       pitch, c.maxVoiceSec, c.clipStart, knobs,
       ...(job.acapella ? ['acapella'] : []), ...(job.duet ? ['duet'] : []),
     ].join('|')).digest('hex').slice(0, 16)

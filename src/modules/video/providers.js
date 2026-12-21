@@ -280,7 +280,7 @@ export function createVideoProviders({
    * @param {VideoBackendConfig} cfg
    */
   async function testConnectivity(cfg) {
-    const provider = String(cfg?.provider || 'local')
+    const provider = String(cfg?.provider || 'minimax')
     if (provider === 'minimax') {
       const mm = cfg.minimax || {}
       const base = String(mm.baseUrl || MINIMAX_BASE_DEFAULT).trim().replace(/\/+$/, '')
@@ -315,7 +315,7 @@ export function createVideoProviders({
         return { ok: false, message: `自定义后端校验失败：${errMsg(error)}` }
       }
     }
-    return { ok: true, message: '当前使用本地脚本后端' }
+    return { ok: false, message: `不支持的视频后端：${provider}` }
   }
 
   /**
@@ -323,7 +323,7 @@ export function createVideoProviders({
    * @param {{ prompt: string, seconds?: number, signal?: AbortSignal }} args
    */
   async function generate(cfg, args) {
-    const provider = String(cfg?.provider || 'local')
+    const provider = String(cfg?.provider || 'minimax')
     if (provider === 'minimax') return generateMinimax(cfg.minimax || {}, args)
     if (provider === 'custom') return generateCustom(cfg.custom || {}, args)
     throw new Error(`不支持的视频后端：${provider}`)

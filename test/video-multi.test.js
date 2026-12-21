@@ -149,7 +149,7 @@ test('生成前用户显式确认门控：需确认才能计费生成，支持�
   assert.equal(gate.confirmById(req3.id, { chatId: 'private:3', userId: '3' }), null)
 })
 
-test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直跑、提示词扩写与 4 帧 VLM 自检', async () => {
+test('video 模块防绕过门控：拒绝 confirmId 自放行、关闭确认门控直跑、提示词扩写与 4 帧 VLM 自检', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kith-video-mod-'))
   try {
     const outFile = join(dir, 'gen.mp4')
@@ -160,7 +160,7 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
     const understandCalls = []
     /** @type {Record<string, ReturnType<Function>>} */
     const tools = {}
-    let providerMode = 'minimax'
+    let confirmBeforeGenerate = true
     let turnSenders = ['1']
     let finish
     const done = new Promise((r) => { finish = r })
@@ -172,8 +172,8 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
       config: () => ({
         freedom: false,
         video: {
-          provider: providerMode,
-          confirmBeforeGenerate: true,
+          provider: 'minimax',
+          confirmBeforeGenerate,
           expandPrompt: true,
           selfCheck: true,
           minimax: { apiKey: 'sk-mm-test', baseUrl: 'https://api.minimax.io' },
@@ -207,19 +207,20 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
           sendFile: async () => ({}),
           sendText: async (chatId, text) => { sent.push({ chatId, text }); return {} },
         },
-        local: {
-          active: () => true,
-          call: async (_slot, args) => {
-            assert.match(args.prompt, /珊瑚群/)
-            return outFile
-          },
-        },
         channels: { of: () => ({ caps: { files: true } }) },
         http: { body: async () => ({}) },
       },
     }
 
-    videoMod.setup(api)
+    videoMod.setup(api, {
+      providers: {
+        generate: async (_cfg, args) => {
+          assert.match(args.prompt, /珊瑚群/)
+          return { file: outFile }
+        },
+        testConnectivity: async () => ({ ok: true, message: 'ok' }),
+      },
+    })
     assert.ok(tools.generate_video)
     assert.equal(tools.qq_generate_video, undefined)
 
@@ -235,12 +236,12 @@ test('video 模块防绕过门控：拒绝 confirmId 自放行、local 默认直
     const origToolCount = Object.keys(tools).length
     assert.equal(origToolCount, 1)
 
-    // local 模式即使全局 config.confirmBeforeGenerate=true 也直跑并完成扩写 + 4 帧自检
-    providerMode = 'local'
+    // 关闭 confirmBeforeGenerate 时直跑并完成扩写 + 4 帧自检
+    confirmBeforeGenerate = false
     turnSenders = ['1']
-    const localRes = await tools.generate_video.execute({ prompt: '一条鱼' })
-    assert.equal(localRes.ok, true)
-    assert.equal(localRes.needsConfirm, undefined)
+    const directRes = await tools.generate_video.execute({ prompt: '一条鱼' })
+    assert.equal(directRes.ok, true)
+    assert.equal(directRes.needsConfirm, undefined)
     await done
     assert.equal(understandCalls.length, 1)
     assert.equal(understandCalls[0].maxFrames, 4)
@@ -271,4 +272,16 @@ test('配置归一化与 publicConfig 脱敏保护 video 密钥字段', () => {
   assert.equal(pub.video.minimax.apiKeySet, true)
   assert.equal(pub.video.custom.apiKey, '')
   assert.equal(pub.video.custom.apiKeySet, true)
+  // 旧配置中的 provider: 'local' 平滑迁移为 'minimax'；providers.testConnectivity 拒绝已移除后端
+  assert.equal(normalize({ video: { provider: 'local' } }).video.provider, 'minimax')
+})
+
+test('video providers.testConnectivity 对缺失与废弃 provider 保持 fail-closed', async () => {
+  const providers = createVideoProviders({ outDir: tmpdir(), checkPublicUrl: async () => {} })
+  const missing = await providers.testConnectivity({})
+  assert.equal(missing.ok, false)
+  assert.match(missing.message, /MiniMax API Key/)
+  const removed = await providers.testConnectivity({ provider: 'local' })
+  assert.equal(removed.ok, false)
+  assert.match(removed.message, /不支持的视频后端/)
 })

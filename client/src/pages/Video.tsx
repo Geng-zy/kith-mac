@@ -2,13 +2,12 @@ import React, { useEffect, useState } from 'react'
 import { errMsg, get, post } from '../lib/api'
 import { cx, setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
-  KithConfig, DraftSetter, GoFn, LocalScriptItem, LocalStatusResponse, VideoStatusResponse, VideoUnderstandStatusResponse,
+  KithConfig, DraftSetter, VideoStatusResponse, VideoUnderstandStatusResponse,
 } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
 import { notify, useField } from '../components/FormKit'
 
 const PROVIDER_OPTS = [
-  { value: 'local', label: '本地脚本' },
   { value: 'minimax', label: 'MiniMax 海螺' },
   { value: 'custom', label: '自定义 HTTP' },
 ]
@@ -28,11 +27,10 @@ const METHOD_OPTS = [
   { value: 'GET', label: 'GET' },
 ]
 
-export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
+export function Video({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
   const f = useField(draft, setDraft)
   const [st, setSt] = useState<VideoStatusResponse | null>(null)
   const [vu, setVu] = useState<VideoUnderstandStatusResponse | null>(null)
-  const [localVideo, setLocalVideo] = useState<LocalScriptItem | null>(null)
   const [busy, setBusy] = useState('')
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
 
@@ -43,17 +41,11 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
     void get<VideoUnderstandStatusResponse>('/video/understand/status').then((r) => {
       if (r && r.ok !== false) setVu(r)
     }).catch(() => {})
-    void get<LocalStatusResponse>('/local/status').then((r) => {
-      if (r && r.ok !== false) {
-        const hit = (r.list || []).find((x) => x.slot === 'video') || null
-        setLocalVideo(hit)
-      }
-    }).catch(() => {})
   }
 
   useEffect(() => { load() }, [])
 
-  const provider = String(draft.video?.provider || 'local')
+  const provider = String(draft.video?.provider || 'minimax') === 'custom' ? 'custom' : 'minimax'
   const pending = Array.isArray(st?.pending) ? st.pending : []
 
   const runTest = async () => {
@@ -103,7 +95,7 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
       <Card
         section="video-backend"
         title="生视频后端"
-        desc="支持本机 ComfyUI/脚本、MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。"
+        desc="支持 MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。"
         right={
           <span className={cx('ab-badge', st?.active ? 'on' : '')}>
             {st?.running ? '正在生成' : st?.active ? '已就绪' : '未就绪'}
@@ -200,7 +192,7 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
           </>
         ) : null}
 
-        <Row label="生成前确认门控" hint="开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费（local 本地脚本直接运行）">
+        <Row label="生成前确认门控" hint="开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费">
           {f.sw('video.confirmBeforeGenerate')}
         </Row>
         <Row label="自动提示词扩写" hint="用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句">
@@ -257,30 +249,6 @@ export function Video({ draft, setDraft, toast, go }: { draft: KithConfig; setDr
           </Row>
         ) : null}
       </Card>
-
-      {provider === 'local' ? (
-        <Card id="video-local-summary" title="本地视频脚本" desc="本地视频脚本的模板生成、确认、开关与超时已收口到「安全与本地运行 → 本地接口与 FFmpeg」。">
-          <Row
-            label="脚本状态"
-            hint={localVideo?.last ? '上次' + (localVideo.last.ok ? '成功：' + (localVideo.last.message || '') : '出错：' + (localVideo.last.message || '')) : undefined}
-          >
-            <div className="ab-flex ab-wrap">
-              <span className={cx('ab-small', localVideo?.active ? 'ab-ok-text' : 'ab-muted')}>
-                {!localVideo ? '正在读取本地脚本状态…'
-                  : localVideo.active ? '● 正在由本地脚本接管'
-                    : !localVideo.exists ? '尚未生成本地视频脚本'
-                      : !localVideo.approved ? '脚本尚未确认（不会执行）'
-                        : !localVideo.enabled ? '脚本已就绪，开关未开启' : '未就绪'}
-              </span>
-              {go ? (
-                <Btn small={true} kind="primary" onClick={() => go('runtime', { subTab: 'local' })}>
-                  前往本地接口配置 →
-                </Btn>
-              ) : null}
-            </div>
-          </Row>
-        </Card>
-      ) : null}
     </div>
   )
 }

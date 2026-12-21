@@ -1,4 +1,4 @@
-// 内置模块：生视频（支持 local 本地脚本、MiniMax Hailuo 与通用自定义异步 HTTP）。
+// 内置模块：生视频（支持 MiniMax Hailuo 与通用自定义异步 HTTP）。
 // 特性：生成前显式确认防误扣费、可选提示词扩写、生成后复用 video-understand 做 4 帧 VLM 质量自检。
 // 工具：注册 generate_video，同时保留 qq_generate_video 兼容别名。
 
@@ -14,14 +14,14 @@ import { createVideoProviders, expandVideoPrompt } from './providers.js'
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
 
-/** 脚本的返回值统一成文件路径：字符串或 { file }。
+/** 视频后端返回值统一成文件路径：字符串或 { file }。
  * @param {unknown} r
  */
 export const videoFile = (r) => String(typeof r === 'string' ? r : (r && typeof r === 'object' && 'file' in r ? r.file : '') || '').trim()
 
 /**
  * @typedef {{
- *   provider?: 'local' | 'minimax' | 'custom' | string,
+ *   provider?: 'minimax' | 'custom' | string,
  *   confirmBeforeGenerate?: boolean,
  *   expandPrompt?: boolean,
  *   selfCheck?: boolean,
@@ -41,16 +41,16 @@ export default {
   name: '生视频',
   version: '1.1.0',
   tab: 'video',
-  description: '多后端视频生成（local / MiniMax / 自定义 HTTP），支持生成前确认与 4 帧质量自检',
+  description: '多后端视频生成（MiniMax / 自定义 HTTP），支持生成前确认与 4 帧质量自检',
   files: ['modules/video/confirm.js', 'modules/video/providers.js'],
-  /** @param {import('../kith.d.ts').Api} api */
-  setup(api) {
-    const { hub, local } = api.core
+  /** @param {import('../kith.d.ts').Api} api @param {{ providers?: ReturnType<typeof createVideoProviders> }} [deps] */
+  setup(api, deps = {}) {
+    const { hub } = api.core
     let running = false
     const lifetime = new AbortController()
     const isCurrent = () => !lifetime.signal.aborted
     const outDir = api.dataDir?.('generated') || join(tmpdir(), 'kith-video-out')
-    const providers = createVideoProviders({ outDir })
+    const providers = deps.providers || createVideoProviders({ outDir })
     const confirmGate = createVideoConfirmGate()
     /** @type {{ provider: string, prompt: string, file?: string, ok?: boolean, error?: string, at: number, selfCheck?: VideoSelfCheckSummary | null } | null} */
     let lastJob = null
@@ -62,21 +62,17 @@ export default {
       return raw && typeof raw === 'object' ? /** @type {VideoCfg} */ (raw) : {}
     }
 
-    /** @returns {'local' | 'minimax' | 'custom'} */
-    const activeProvider = () => {
-      const p = String(videoCfg().provider || 'local')
-      return p === 'minimax' || p === 'custom' ? p : 'local'
-    }
+    /** @returns {'minimax' | 'custom'} */
+    const activeProvider = () => (String(videoCfg().provider || 'minimax') === 'custom' ? 'custom' : 'minimax')
 
     const backendActive = () => {
       const p = activeProvider()
-      if (p === 'minimax') return Boolean(String(videoCfg().minimax?.apiKey || '').trim())
       if (p === 'custom') return Boolean(String(videoCfg().custom?.createUrl || '').trim())
-      return Boolean(local?.active?.('video'))
+      return Boolean(String(videoCfg().minimax?.apiKey || '').trim())
     }
 
-    /** @param {VideoCfg} vc @param {string} p */
-    const requiresConfirm = (vc, p) => p !== 'local' && vc.confirmBeforeGenerate !== false
+    /** @param {VideoCfg} vc */
+    const requiresConfirm = (vc) => vc.confirmBeforeGenerate !== false
 
     // 平台发不了文件/视频时不接任务：避免生成十几分钟后才发现发不出去。
     /** @param {import('../kith.d.ts').Chat} [chat] */
@@ -130,11 +126,9 @@ export default {
         const finalPrompt = (vc.expandPrompt || args.expand)
           ? await expandVideoPrompt(args.prompt, typeof api.ask === 'function' ? (o) => api.ask(o) : undefined)
           : args.prompt
-        const file = p === 'local'
-          ? videoFile(await local.call('video', { prompt: finalPrompt, seconds: args.seconds }, { signal: lifetime.signal }))
-          : videoFile(await providers.generate({ ...vc, provider: p }, { prompt: finalPrompt, seconds: args.seconds, signal: lifetime.signal }))
+        const file = videoFile(await providers.generate({ ...vc, provider: p }, { prompt: finalPrompt, seconds: args.seconds, signal: lifetime.signal }))
         if (!isCurrent()) return
-        if (!file) throw new Error('脚本没有返回视频文件')
+        if (!file) throw new Error('视频后端没有返回视频文件')
         const selfCheck = await runSelfCheck(file, finalPrompt)
         if (!isCurrent()) return
         lastJob = { provider: p, prompt: finalPrompt, file, ok: true, at: Date.now(), selfCheck }
@@ -211,13 +205,8 @@ export default {
           apiKey: String(rawDraft.custom?.apiKey || (cuChanged ? '' : current.custom?.apiKey) || '').trim(),
         },
       } : current
-      const p = String(effective.provider || 'local')
-      if (p === 'local') {
-        return local?.active?.('video')
-          ? { ok: true, message: '本地视频脚本已激活就绪' }
-          : { ok: false, message: '本地视频脚本尚未启用或尚未确认' }
-      }
-      return providers.testConnectivity(effective)
+      const p = String(effective.provider || 'minimax') === 'custom' ? 'custom' : 'minimax'
+      return providers.testConnectivity({ ...effective, provider: p })
     }, panelOnly)
 
     api.route?.('/video/confirm', async (req) => {
@@ -241,9 +230,7 @@ export default {
       ? [
           '- 你能用 generate_video（兼容 qq_generate_video）生成视频，'
           + (freeWill(api.config()) ? '想做就做（别人让你做，做不做你自己定）。' : '只有管理员让你做时才用。')
-          + (activeProvider() === 'local'
-            ? '生成很慢，通常要十几分钟，开始前先告诉对方要等多久；做好会自动发出来，不用再发一次。'
-            : '远程视频生成需要几分钟并可能产生费用，需确认后在后台完成并自动发送，不用重复调用。'),
+          + '远程视频生成需要几分钟并可能产生费用，需确认后在后台完成并自动发送，不用重复调用。',
         ]
       : []))
 
@@ -271,7 +258,7 @@ export default {
           const p = activeProvider()
           const secNum = Number(seconds) || undefined
           const expandFlag = expand === true || expand === 'true'
-          if (requiresConfirm(vc, p)) {
+          if (requiresConfirm(vc)) {
             const turnList = typeof hub.turnSenders === 'function'
               ? [...new Set((hub.turnSenders(sessionId) || []).map(String).filter(Boolean))]
               : []

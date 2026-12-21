@@ -101,26 +101,6 @@ export interface MarketCatalogResponse {
   list?: MarketModuleEntry[]
 }
 
-export interface LocalScriptItem {
-  slot: string
-  title: string
-  file: string
-  path?: string
-  exists?: boolean
-  enabled?: boolean
-  active?: boolean
-  hash?: string
-  approved?: boolean
-  firstUse?: boolean
-  last?: { ok?: boolean; at?: number; message?: string; ms?: number } | null
-  prompt?: string
-}
-
-export interface LocalStatusResponse {
-  dir?: string
-  list?: LocalScriptItem[]
-}
-
 export interface MarketProgressItem {
   id: string
   name?: string

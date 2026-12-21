@@ -58,7 +58,7 @@ export function createVideoConfirmGate({ now = () => Date.now(), ttlMs = DEFAULT
       prompt: String(input.prompt || ''),
       seconds: input.seconds,
       expand: input.expand,
-      provider: String(input.provider || 'local'),
+      provider: String(input.provider || 'minimax'),
       createdAt,
       expiresAt: createdAt + Math.max(5000, ttlMs),
     }

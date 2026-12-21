@@ -196,7 +196,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
     command() {},
     rule() {},
     tool: (fn) => { songBuilders.push(fn) },
-    core: { hub: { sendText: async () => {}, turnSendersAllOwner: () => true }, channels, local: { active: () => false } },
+    core: { hub: { sendText: async () => {}, turnSendersAllOwner: () => true }, channels },
   })
   const tgSongTools = songBuilders.flatMap((b) => b({ chat: { chatId: 'telegram:private:10', kind: 'private', userId: '10' }, sessionId: 's' }))
   const songCover = tgSongTools.find((tl) => tl.name === 'song_cover')
@@ -213,7 +213,6 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
       enabled: true,
       ownerQQ: '1',
       imageGen: { enabled: true, provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-image-1', apiKey: 'test-key' },
-      local: { image: false },
     }),
     dataDir: (...p) => join(dir, ...p),
     log,
@@ -224,7 +223,7 @@ test('跨平台标准化工具别名（draw_image / song_cover / group_admin）�
     route() {},
     rule() {},
     tool: (fn) => { drawBuilders.push(fn) },
-    core: { hub: { turnSendersAllOwner: () => true }, channels, local: { active: () => false, call: async () => Buffer.from('') } },
+    core: { hub: { turnSendersAllOwner: () => true }, channels },
   })
   const noImgTools = drawBuilders.flatMap((b) => b({ chat: { chatId: 'noimg:private:1', kind: 'private', userId: '1' }, sessionId: 's' }))
   const drawTool = noImgTools.find((tl) => tl.name === 'draw_image')

@@ -97,7 +97,6 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
  *   random?: () => number,
  *   reactPause?: (ms: number) => Promise<void>,
  *   moodEffects?: () => { sticker: number, voice: number, delay: number, chatty: number },
- *   localApi?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null,
  *   hooks?: HubHooks | null,
  *   availableModels?: () => unknown,
  *   toolsGeneration?: () => number,
@@ -115,7 +114,7 @@ export function createHub(options) {
   const {
     dsh, getConfig, log, channels: initialChannels, onebot, outbox, stickers, tts, buildTools,
     contextProviders, onActivity, memoryScore, onCommand, isMuted, dislikes, random = Math.random, reactPause,
-    moodEffects, localApi, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir,
+    moodEffects, hooks, availableModels, toolsGeneration, capabilitiesOf, mind, trashDir,
   } = options
 
   const toolScope = createToolScope({ log })
@@ -197,7 +196,7 @@ export function createHub(options) {
     humanizeItems: humanizer.humanizeItems,
   })
   const media = createHubMedia({
-    runtime, getConfig, getMind, isOwner, localApi, dsh, log, cleaningFor,
+    runtime, getConfig, getMind, isOwner, dsh, log, cleaningFor,
     getTargetModel: (c) => targetModel(c), MAX_IMAGE_BYTES, MAX_MESSAGE_IMAGES, MODEL_IMAGE_BYTES,
   })
   const visualMemory = createVisualMemoryRecorder({

@@ -25,9 +25,6 @@ export const POST_ONLY = new Set([
   '/bridge/examples',
   // 知识库
   '/knowledge/rename',
-  // 本地接口（试跑脚本 / 生成模板）
-  '/local/template',
-  '/local/test',
   // 心智
   '/mind/permission/decide',
   '/mind/people/link',

@@ -1382,25 +1382,32 @@ test('生图：管理员让她画图，调生图服务并把图发出去', async
 })
 
 test('生图由她理解聊天上下文并调用工具，只有已获授权的会话可用', async () => {
-  const localDir = join(dataDir, 'local')
-  mkdirSync(localDir, { recursive: true })
-  const script = join(localDir, 'image.mjs')
+  const { createServer } = await import('node:http')
   const input = fakePng(64, 64, 7)
   const output = fakePng(64, 64, 17)
-  const key = 'kithE2eConversationImage'
   const calls = []
-  globalThis[key] = calls
-  writeFileSync(script, `
-    import { writeFileSync } from 'node:fs'
-    import { join } from 'node:path'
-    export const supportsImage = true
-    export default async function ({ prompt, image, outDir }) {
-      globalThis[${JSON.stringify(key)}].push({ prompt, image })
-      const file = join(outDir, 'image.png')
-      writeFileSync(file, Buffer.from('${output.toString('base64')}', 'base64'))
-      return { file }
+  const imgServer = createServer(async (req, res) => {
+    try {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const raw = Buffer.concat(chunks)
+      if (String(req.url || '').endsWith('/images/edits')) {
+        const form = await new Response(raw, { headers: { 'content-type': String(req.headers['content-type'] || '') } }).formData()
+        const imgFile = form.get('image')
+        const imgBuf = imgFile && typeof imgFile.arrayBuffer === 'function' ? Buffer.from(await imgFile.arrayBuffer()) : null
+        calls.push({ prompt: String(form.get('prompt') || ''), image: imgBuf ? imgBuf.toString('base64') : undefined })
+      } else {
+        const body = JSON.parse(raw.toString('utf8') || '{}')
+        calls.push({ prompt: String(body.prompt || ''), image: undefined })
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ data: [{ b64_json: output.toString('base64') }] }))
+    } catch (err) {
+      res.writeHead(500, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { message: String(err) } }))
     }
-  `)
+  })
+  await new Promise((resolve) => imgServer.listen(0, '127.0.0.1', resolve))
   const orig = api.getConfig()
   const picture = (bytes = input) => ({ type: 'image', data: { file: 'base64://' + bytes.toString('base64') } })
   const mention = { type: 'at', data: { qq: BOT } }
@@ -1425,8 +1432,7 @@ test('生图由她理解聊天上下文并调用工具，只有已获授权的�
   try {
     api.setConfig({ ...orig, allow: { ...orig.allow, private: [...orig.allow.private, '6789'], groups: [...orig.allow.groups, '6555', '6557', '6558'] },
       drawAllow: { private: ['6789'], groups: ['6555'] },
-      imageGen: { ...orig.imageGen, enabled: true, provider: 'openai' },
-      local: { ...orig.local, image: true } })
+      imageGen: { ...orig.imageGen, enabled: true, provider: 'openai', baseUrl: `http://127.0.0.1:${imgServer.address().port}/v1`, apiKey: 'test-key', model: 'test-model' } })
 
     const ownerOffset = sentTo('private', OWNER).length
     const recentOffset = fake.turns.length
@@ -1470,8 +1476,8 @@ test('生图由她理解聊天上下文并调用工具，只有已获授权的�
     mock.push(priv(OWNER, text('生图状态回归')))
     await until(() => fake.turns.slice(statusOffset).some((t) => t.toolCalls.some((c) => c.name === 'kith_task_status')))
   } finally {
-    delete globalThis[key]
-    rmSync(script, { force: true })
+    imgServer.close()
+    imgServer.closeAllConnections?.()
     delete mock.state.messages
     api.setConfig(orig)
   }

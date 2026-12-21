@@ -90,7 +90,7 @@ const STATES = [
   { page: 'visual', empty: /让ta画图|画图|生图|视频|表情/ },
   { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
   // 系统与扩展
-  { page: 'runtime', empty: /危险命令|SSRF|防护|本地接口/ },
+  { page: 'runtime', empty: /危险命令|SSRF|防护|FFmpeg/ },
   { page: 'extensions', empty: /模块|还没有/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'logs', empty: /没有符合条件的日志/ },
@@ -365,7 +365,7 @@ try {
     await page.screenshot({ path: join(PAGE_DIR, 'audio-song.png'), animations: 'disabled', caret: 'hide' })
   }
 
-  // 6) B6 两条流程：备份危险动作走行内二次确认、本地脚本列表可读
+  // 6) B6 两条流程：备份危险动作走行内二次确认、托管 FFmpeg 管理卡片可读
   //    1) 全局确认渲染器（所有危险动作共用）：ask → 出现确认条 → 取消 → 收起
   await open('page=backup&state=live&mode=normal')
   const sheet = await page.evaluate(async () => {
@@ -405,7 +405,7 @@ try {
 
   await open('page=local&state=live&mode=normal')
   const localCards = await page.locator('.ab-content .ab-card').count()
-  check('本地接口：脚本区块渲染出来', localCards > 0, `卡片 ${localCards}`)
+  check('FFmpeg：托管管理卡片渲染出来', localCards > 0, `卡片 ${localCards}`)
 
   // 7) B7 两条流程：模块报错可展开、模块库安装走行内确认
   await open('page=modules&state=live&mode=normal')

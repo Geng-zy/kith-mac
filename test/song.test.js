@@ -49,17 +49,38 @@ test('清唱：不带伴奏输入，翻唱照常混音', () => {
 test('并行语音变声各用自己的输出文件，后完成的任务不会覆盖先完成的音频', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'kith-rvc-parallel-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  mkdirSync(join(root, 'models'))
-  writeFileSync(join(root, 'models', 'voice.pth'), '')
+  const p = studio.pathsOf(root)
+  for (const dir of [p.models, p.bin, p.applio, join(p.python, '..'), join(p.rmvpe, '..'), join(p.contentvec, '..')]) {
+    mkdirSync(dir, { recursive: true })
+  }
+  writeFileSync(join(p.models, 'voice.pth'), '')
+  writeFileSync(join(p.applio, 'core.py'), '')
+  writeFileSync(p.rmvpe, '')
+  writeFileSync(p.contentvec, '')
+  writeFileSync(p.ffmpeg, '#!/bin/sh\nin=""\nout=""\nwhile [ "$#" -gt 0 ]; do\n  if [ "$1" = "-i" ]; then shift; in="$1"; else out="$1"; fi\n  shift\ndone\ncp "$in" "$out"\n', { mode: 0o755 })
+  writeFileSync(p.python, '#!/bin/sh\nin=""\nout=""\nwhile [ "$#" -gt 0 ]; do\n  case "$1" in\n    --input-path) shift; in="$1" ;;\n    --output-path) shift; out="$1" ;;\n  esac\n  shift\ndone\ncp "$in" "$out"\n', { mode: 0o755 })
   const inputs = ['first.wav', 'second.wav'].map((name) => join(root, name))
   for (const input of inputs) writeFileSync(input, input)
   const studioUnderTest = studio.createSongStudio({
     getConfig: () => normalize({ song: { root } }),
-    local: { active: () => true, call: async (_, { input, output }) => { writeFileSync(output, readFileSync(input)); return { file: output } } },
+    log: { info() {}, warn() {}, debug() {} },
+    sendVoiceFile: async () => {},
   })
   const outputs = await Promise.all(inputs.map((input) => studioUnderTest.convertSpeech(input, { outDir: join(root, 'cache') })))
   assert.notEqual(outputs[0], outputs[1])
   assert.deepEqual(outputs.map((path) => readFileSync(path, 'utf8')), inputs)
+})
+
+test('翻唱报错翻译成人话（不兼容 / 显存不足 / 缺模块 / 权限）', () => {
+  assert.match(studio.explainSongError('RuntimeError: Error(s) in loading state_dict for Synthesizer: size mismatch for enc_p'), /不兼容/)
+  assert.doesNotMatch(studio.explainSongError('RuntimeError: size mismatch'), /本地接口/)
+  assert.match(studio.explainSongError('torch.OutOfMemoryError: CUDA out of memory'), /内存不够/)
+  assert.match(studio.explainSongError('RuntimeError: MPS backend out of memory (MPS allocated: 9 GB)'), /内存不够/)
+  assert.match(studio.explainSongError("ModuleNotFoundError: No module named 'torch'"), /翻唱环境不完整/)
+  assert.equal(studio.explainSongError('网易云上没搜到「x」'), '网易云上没搜到「x」')
+  const denied = studio.explainSongError("RuntimeError: Failed to instantiate Roformer model: [Errno 13] Permission denied: '/Users/x/Kith/rvc/separator-models/bs_leap_xe_voc.ckpt'.")
+  assert.match(denied, /bs_leap_xe_voc\.ckpt/)
+  assert.match(denied, /权限/)
 })
 
 test('音色列表：models 目录里的 .pth，配同名 .index', () => {
@@ -107,14 +128,14 @@ test('取消后台翻唱会停止当前 ffmpeg 进程，排队取消也不会开
   const marker = join(root, 'running')
   const source = join(root, 'fixture.wav')
   const cfg = normalize({ song: { root, enabled: true, separatorModel: 'fixture.onnx' } })
-  mkdirSync(p.bin, { recursive: true })
-  mkdirSync(p.separatorModels, { recursive: true })
-  mkdirSync(join(p.python, '..'), { recursive: true })
-  for (const file of [source, p.python, p.separatorExe, join(p.separatorModels, 'fixture.onnx')]) writeFileSync(file, 'fixture')
+  for (const dir of [p.bin, p.separatorModels, p.models, p.applio, join(p.python, '..'), join(p.rmvpe, '..'), join(p.contentvec, '..')]) {
+    mkdirSync(dir, { recursive: true })
+  }
+  for (const file of [source, p.python, p.separatorExe, join(p.separatorModels, 'fixture.onnx'), join(p.models, 'voice.pth'), join(p.applio, 'core.py'), p.rmvpe, p.contentvec]) writeFileSync(file, 'fixture')
   writeFileSync(p.ffmpeg, '#!/bin/sh\nprintf "%s" "$$" > "${0%/*}/../running"\nexec /bin/sleep 120\n', { mode: 0o755 })
   const sends = []
   const s = studio.createSongStudio({
-    getConfig: () => cfg, log: { info() {}, warn() {}, debug() {} }, local: { active: () => true },
+    getConfig: () => cfg, log: { info() {}, warn() {}, debug() {} },
     sendVoiceFile: (...args) => sends.push(args),
   })
   assert.equal(s.status().ready, true)

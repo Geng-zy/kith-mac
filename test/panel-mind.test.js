@@ -466,10 +466,10 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   // runtime Hub
   assert.deepEqual(idsOf('runtime', 'security'), ['security-remote', 'security-download', 'security-web', 'security-browser'])
   assert.deepEqual(idsOf('runtime', 'localModel'), ['mind-local-model'])
-  assert.deepEqual(idsOf('runtime', 'local'), ['local-ffmpeg', 'local-interface'])
+  assert.deepEqual(idsOf('runtime', 'local'), ['local-ffmpeg'])
   assert.deepEqual(idsOf('runtime', 'env'), ['runtime-base', 'runtime-venvs', 'runtime-caches'])
   // 不传 subTab（用于全局搜索）返回所有已启用分区
-  assert.equal(idsOf('runtime').length, 10)
+  assert.equal(idsOf('runtime').length, 9)
 
   // mind Hub
   assert.deepEqual(idsOf('mind', 'now'), ['mind-feelings'])
@@ -503,9 +503,7 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   assert.equal(render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'localModel') }), null)
   assert.equal(render(panel.SectionNav, { pageId: 'mind', go() {}, sections: panel.visibleSectionsFor('mind', st, 'now') }), null)
   assert.equal(render(panel.SectionNav, { pageId: 'extensions', go() {}, sections: panel.visibleSectionsFor('extensions', st, 'market') }), null)
-  const localNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'local'), subTab: 'local' })
-  assert.ok(localNav && localNav.type === 'nav', 'runtime/local 有 2 个分区时渲染 SectionNav')
-  assert.equal(findAll(localNav, 'button').length, 2)
+  assert.equal(render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'local'), subTab: 'local' }), null)
   const envNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'env'), subTab: 'env' })
   assert.ok(envNav && envNav.type === 'nav', 'runtime/env 有 3 个分区时渲染 SectionNav')
   assert.equal(findAll(envNav, 'button').length, 3)

@@ -7,7 +7,6 @@ import { basename, join } from 'node:path'
 import { createImageGen, customRequest, resolveDrawImage } from '../src/features/imagegen.js'
 import { createHub } from '../src/chat/hub.js'
 import { normalize } from '../src/core/config.js'
-import { createLocal } from '../src/local/local.js'
 import { savePainting } from '../src/features/paintings.js'
 import imagegenModule from '../src/modules/imagegen/index.js'
 import { qqIn } from './helpers/qq-in.js'
@@ -135,31 +134,6 @@ test('Codex 现有 JSON 文生图保持原形；参考图走 /codex/images/edits
   assert.equal(requests[1].body.images, undefined)
 })
 
-test('本地 call(image) 收到纯 base64 image 和原有 prompt / size；无图时不增加字段', async () => {
-  const seen = [], cfg = config()
-  const local = { active: () => true, call: async (slot, args) => { seen.push({ slot, args }); return PNG } }
-  const gen = createImageGen({ getConfig: () => cfg, log, local })
-  assert.deepEqual(await gen.generate('猫', { image: PNG, shape: 'landscape' }), PNG)
-  assert.deepEqual(seen[0], { slot: 'image', args: { prompt: '水彩，猫', size: '1536x1024', image: b64 } })
-  await gen.generate('猫')
-  assert.deepEqual(seen[1].args, { prompt: '水彩，猫', size: '1024x1024' })
-})
-
-test('本地旧脚本未声明支持时，在执行前报错；已适配脚本可收到参考图', async (t) => {
-  const dir = sandbox(t), cfg = config()
-  cfg.local.image = true
-  const local = createLocal({ getConfig: () => cfg, log })
-  mkdirSync(join(dir, 'local'), { recursive: true })
-  writeFileSync(local.pathOf('image'), 'export default async () => { throw new Error("不该执行旧脚本") }')
-  const gen = createImageGen({ getConfig: () => cfg, log, local })
-  await assert.rejects(gen.generate('猫', { image: PNG }), unsupported)
-  // 新的目录避免依赖文件系统的 mtime 精度，不运行计时等待。
-  process.env.KITH_DATA_DIR = join(dir, 'adapted')
-  mkdirSync(join(dir, 'adapted', 'local'), { recursive: true })
-  writeFileSync(local.pathOf('image'), 'export const supportsImage = true; export default async ({ image }) => ({ base64: image })')
-  assert.deepEqual(await gen.generate('猫', { image: PNG }), PNG)
-})
-
 test('图库只接受文件名；任意路径、URL、base64 输入、伪图片一律拒绝', async (t) => {
   sandbox(t)
   const path = savePainting(PNG, '旧画'), file = basename(path)
@@ -264,9 +238,20 @@ test('quote 复用已读取的引用，按聊天隔离并保留短期有效期�
   assert.equal(retries, 2)
 })
 
-function drawTool(cfg, overrides = {}, tasks) {
+function drawTool(t, cfg, overrides = {}, tasks) {
   let build
   const generated = [], sent = [], events = [], references = []
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    if (init.body instanceof FormData) {
+      const img = init.body.get('image')
+      const buf = img ? Buffer.from(await img.arrayBuffer()) : null
+      generated.push({ prompt: init.body.get('prompt'), size: init.body.get('size'), image: buf?.toString('base64') })
+    } else {
+      const body = JSON.parse(init.body)
+      generated.push({ prompt: body.prompt, size: body.size, image: undefined })
+    }
+    return new Response(JSON.stringify({ data: [{ b64_json: OTHER.toString('base64') }] }))
+  })
   const hub = {
     turnSendersAllOwner: () => true,
     referenceImage: async (chat, source) => { references.push({ chat, source }); return PNG },
@@ -276,19 +261,19 @@ function drawTool(cfg, overrides = {}, tasks) {
   }
   imagegenModule.setup({ config: () => cfg, log, dsh: {}, lazy: () => ({}), mind: { experience: (event) => events.push(event) },
     route() {}, tool: (fn) => { build = fn },
-    core: { hub, tasks, local: { active: () => true, call: async (slot, args) => { generated.push({ slot, args }); return OTHER } } },
+    core: { hub, tasks },
   })
   return { tool: build({ chat: privateChat, sessionId: 'img-test' }), generated, sent, events, references }
 }
 
 test('qq_draw_image 的 image 可选；quote 来源传递；沿用发送、存盘、经历和 seeOwn', async (t) => {
   const dir = sandbox(t), cfg = config({ seeOwn: false })
-  const s = drawTool(cfg)
+  const s = drawTool(t, cfg)
   assert.ok(!s.tool.parameters.required.includes('image'))
   const out = await s.tool.execute({ prompt: '换个颜色', image: 'quote' })
   assert.equal(out.ok, true, out.message)
   assert.deepEqual(s.references, [{ chat: privateChat, source: 'quote' }])
-  assert.equal(s.generated[0].args.image, b64)
+  assert.equal(s.generated[0].image, b64)
   assert.equal(s.sent.length, 1)
   assert.equal(s.sent[0][0], privateChat.chatId)
   assert.equal(s.sent[0][1][0].data.file, 'base64://' + OTHER.toString('base64'))
@@ -302,7 +287,7 @@ test('qq_draw_image 的 image 可选；quote 来源传递；沿用发送、存�
   const plain = await s.tool.execute({ prompt: '新画' })
   assert.equal(plain.ok, true)
   assert.match(s.events[1].text, /^按提示词画了一张图/)
-  assert.equal(s.generated[1].args.image, undefined)
+  assert.equal(s.generated[1].image, undefined)
 })
 
 test('生图白名单和 img2img 在读图前检查；拒绝时不生成、不发送、不记经历', async (t) => {
@@ -311,14 +296,14 @@ test('生图白名单和 img2img 在读图前检查；拒绝时不生成、不�
     [config(), { turnSendersAllOwner: () => false }, /未开放生图/],
     [config({ img2img: false }), {}, /参考图功能已关闭/],
   ]) {
-    const s = drawTool(cfg, overrides)
+    const s = drawTool(t, cfg, overrides)
     const out = await s.tool.execute({ prompt: '猫', image: 'last' })
     assert.equal(out.ok, false)
     assert.match(out.message, message)
     assert.equal(s.references.length + s.generated.length + s.sent.length + s.events.length, 0)
   }
   let calls = 0
-  const gen = createImageGen({ getConfig: () => config({ img2img: false }), log, local: { active: () => true, call: async () => { calls++; return PNG } } })
+  const gen = createImageGen({ getConfig: () => config({ img2img: false }), log, fetchImpl: async () => { calls++; return result() } })
   await assert.rejects(gen.generate('猫', { image: PNG }), /参考图功能已关闭/)
   assert.equal(calls, 0)
   assert.equal(normalize({}).imageGen.img2img, true)
@@ -326,7 +311,7 @@ test('生图白名单和 img2img 在读图前检查；拒绝时不生成、不�
 
 test('工具拒绝任意路径，不调用生成服务，也不发送或记成功经历', async (t) => {
   sandbox(t)
-  const s = drawTool(config())
+  const s = drawTool(t, config())
   const out = await s.tool.execute({ prompt: '猫', image: 'C:\\private\\secret.png' })
   assert.equal(out.ok, false)
   assert.match(out.message, /不接受路径或网址/)
@@ -334,7 +319,7 @@ test('工具拒绝任意路径，不调用生成服务，也不发送或记成�
 })
 
 test('发送失败沿用原流程：不保存画作、不记成功经历', async (t) => {
-  const dir = sandbox(t), s = drawTool(config(), { sendSegments: async () => false })
+  const dir = sandbox(t), s = drawTool(t, config(), { sendSegments: async () => false })
   const out = await s.tool.execute({ prompt: '猫', image: 'last' })
   assert.equal(out.ok, false)
   assert.match(out.message, /画好了，但未确认图片已发到 QQ/)
@@ -348,7 +333,7 @@ test('后台生图已生成但未送达时，明确通知发送问题', async (t
   let run
   let delivering = false
   const tasks = { start(task) { run = task.run; return { ok: true, taskId: 'test' } } }
-  const s = drawTool(config(), { sendSegments: async () => null, sendText: async (_chatId, message) => { notices.push(message) } }, tasks)
+  const s = drawTool(t, config(), { sendSegments: async () => null, sendText: async (_chatId, message) => { notices.push(message) } }, tasks)
   assert.equal((await s.tool.execute({ prompt: '猫' })).taskId, 'test')
   const result = await run({ checkpoint() {}, beginDelivery() { delivering = true }, isCurrent: () => true })
   assert.equal(delivering, true)
@@ -359,7 +344,7 @@ test('后台生图已生成但未送达时，明确通知发送问题', async (t
 
 test('试运行生成并保存画作，不调用发送接口或记录已送达经历', async (t) => {
   const dir = sandbox(t)
-  const s = drawTool({ ...config({ seeOwn: false }), dryRun: true })
+  const s = drawTool(t, { ...config({ seeOwn: false }), dryRun: true })
   const out = await s.tool.execute({ prompt: '测试图', image: 'quote' })
   assert.equal(out.ok, true)
   assert.match(out.message, /试运行已生成图片并存入画作库/)

@@ -104,7 +104,6 @@ function setupBuiltinModule(t, { moduleDef, getConfig, adapter, dataRoot }) {
         runSystemTurn: async () => {},
         containsProtectedText: () => false,
       },
-      local: { call: async () => null, active: () => false },
       ask: async () => '',
       onebot: { call: async () => null },
     },

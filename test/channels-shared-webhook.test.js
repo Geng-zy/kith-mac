@@ -305,7 +305,6 @@ test('web-routes 隔离 Webhook Fail-Closed 与非 QQ 私聊审批文本及平�
         channels: wiring.channels,
         mods: {},
         bridge: {},
-        local: {},
         dataDir: (...p) => join(tmp, ...p),
         ensureDir: () => tmp,
         listPersonas: () => [],

@@ -46,7 +46,6 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['channels']} d.channels 渠道管理器
  * @param {SubRouteDeps['mods'] & { use?: (id: string) => unknown }} d.mods 模块内核
  * @param {SubRouteDeps['bridge']} d.bridge 宿主联动
- * @param {SubRouteDeps['local']} d.local 本地接口
  * @param {KnowledgeDep} d.knowledge 知识库
  * @param {import('../../types/kith-core.d.ts').Logger} d.log 日志
  * @param {import('../../types/kith-core.d.ts').LoggerFactory} d.logger 日志器
@@ -97,8 +96,6 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['backgroundText']} d.backgroundText
  * @param {SubRouteDeps['workspaceList']} d.workspaceList
  * @param {SubRouteDeps['normalizeWorkspace']} d.normalizeWorkspace
- * @param {SubRouteDeps['localAudioFile']} d.localAudioFile
- * @param {SubRouteDeps['localImageBuffer']} d.localImageBuffer
  * @param {SubRouteDeps['avatarFile']} d.avatarFile
  * @param {SubRouteDeps['avatarInfo']} d.avatarInfo
  * @param {SubRouteDeps['mimeOf']} d.mimeOf
@@ -109,7 +106,7 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  */
 export function registerAllRoutes(d) {
   const {
-    route, http, getConfig, setConfig, getMind, hub, ctx, onebot, qq, channels, mods, bridge, local, knowledge,
+    route, http, getConfig, setConfig, getMind, hub, ctx, onebot, qq, channels, mods, bridge, knowledge,
     log, logger,
   } = d
   const { send, readBody, readRaw, query } = http
@@ -207,14 +204,13 @@ export function registerAllRoutes(d) {
     },
   })
 
-  // ---------- 杂项接口（调试 / 通知 / 本地脚本 / 表情 / bridge / 形象图） ----------
+  // ---------- 杂项接口（调试 / 通知 / FFmpeg / 表情 / bridge / 形象图） ----------
   registerMiscRoutes({
-    route, readBody: readBodyU, query: queryU, getConfig, setConfig, channels, hub, bridge, local, openFolder, send: sendU, onebot, log, ctx,
+    route, readBody: readBodyU, query: queryU, getConfig, setConfig, channels, hub, bridge, send: sendU, onebot, log, ctx,
     qq, backgroundText: d.backgroundText,
     workspaceList: d.workspaceList, normalizeWorkspace: d.normalizeWorkspace,
     listPersonas: d.listPersonas, readPersona: d.readPersona, savePersona: d.savePersona,
     deletePersona: d.deletePersona, getMind, askModel: d.askModel,
-    localAudioFile: d.localAudioFile, localImageBuffer: d.localImageBuffer,
     avatarFile: d.avatarFile, avatarInfo: d.avatarInfo, dataDir: d.dataDir, root: d.root, mimeOf: d.mimeOf,
     ensureDir: d.ensureDir,
   })

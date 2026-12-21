@@ -1,14 +1,9 @@
-// 语音转文字：本地接口、云端 ASR、QQ 网关和 DSH SenseVoice。
-
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+// 语音转文字：云端 ASR、QQ 网关和 DSH SenseVoice。
 
 /**
  * @param {{
  *   getConfig: () => { voice: { asrApi?: { prefer?: string } & Record<string, unknown> } & Record<string, unknown> },
  *   channelOf: (chatId: string) => { voiceWav?: (rec: unknown) => Promise<Buffer>, voiceText?: (msg: unknown) => Promise<string> } | null | undefined,
- *   localApi?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null,
  *   log: import('../../types/kith-core.d.ts').Logger,
  *   dsh: { get: (k: string) => Record<string, unknown> | null | undefined },
  *   toMono16k: (wav: Buffer) => Buffer,
@@ -17,7 +12,7 @@ import { join } from 'node:path'
  * }} deps
  */
 export function createTranscriber({
-  getConfig, channelOf, localApi, log, dsh, toMono16k, asrConfigured, transcribeAudio,
+  getConfig, channelOf, log, dsh, toMono16k, asrConfigured, transcribeAudio,
 }) {
   /** @param {unknown} err */
   const errMsg = (err) => (err instanceof Error ? err.message : String(err))
@@ -52,22 +47,6 @@ export function createTranscriber({
   async function transcribe(msg, suppliedWav) {
     const cid = msg.chatId || ''
     for (const rec of msg.records) {
-      if (localApi?.active('asr')) {
-        try {
-          const wav = await recordWav(rec, suppliedWav, cid)
-          const dir = mkdtempSync(join(tmpdir(), 'kith-asr-'))
-          try {
-            const file = join(dir, 'input.wav')
-            writeFileSync(file, wav)
-            const r = await localApi.call('asr', { file })
-            const recR = r && typeof r === 'object' ? /** @type {{ text?: unknown }} */ (r) : null
-            const text = String(typeof r === 'string' ? r : recR?.text || '').trim()
-            if (text) return `[语音] ${text}`
-          } finally { rmSync(dir, { recursive: true, force: true }) }
-        } catch (error) {
-          log.debug('本地接口语音识别失败：', errMsg(error))
-        }
-      }
       const voiceCfg = getConfig().voice
       const viaCloud = async () => {
         if (!asrConfigured(voiceCfg)) return ''

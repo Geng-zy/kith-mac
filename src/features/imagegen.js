@@ -163,21 +163,19 @@ function withPreset(c) {
  * @param {{
  *   getConfig: () => { imageGen: ImageGenCfg },
  *   log: { debug?: (...a: unknown[]) => void, info: (...a: unknown[]) => void, warn?: (...a: unknown[]) => void },
- *   local?: { active: (name: string) => boolean, call: (name: string, args: unknown, opts: Record<string, unknown>) => Promise<unknown> },
  *   localImage?: ReturnType<typeof import('./local-image.js').createLocalImage>,
  *   fetchImpl?: typeof globalThis.fetch,
  *   codexAuth?: ReturnType<typeof import('./codex-auth.js').createCodexAuth>,
  * }} deps
  */
-export function createImageGen({ getConfig, log, local, localImage, fetchImpl, codexAuth }) {
+export function createImageGen({ getConfig, log, localImage, fetchImpl, codexAuth }) {
   const statusFile = dataDir('imagegen-last-error.json')
   const fetch = fetchImpl || ((/** @type {Parameters<typeof globalThis.fetch>} */ ...args) => globalThis.fetch(...args))
   const auth = codexAuth || createCodexAuth({ log, fetchImpl: fetch })
   const viaCodex = createCodexImage({ auth, fetchImpl: fetch, log })
   const localReady = () => {
     const c = getConfig().imageGen
-    if (c.provider === 'local') return Boolean(c.enabled && localImage?.status().ready)
-    return Boolean(local?.active('image'))
+    return c.provider === 'local' && Boolean(c.enabled && localImage?.status().ready)
   }
   /**
    * extra：除了 image 以外的参考图（比如她的形象图的其余几张）。能一次收好几张的服务（gpt-image 系列）都给，别的只用 image 那一张
@@ -194,11 +192,11 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
     const c = withPreset({ ...config, gif, size: fitSizeForProvider(String(config.provider || ''), wantedSize, config) })
     if (image != null && (!Buffer.isBuffer(image) || !String(mimeOf(image)).startsWith('image/'))) throw new Error('参考图不是可用的图片')
     if (image && c.img2img === false) throw new Error('参考图功能已关闭')
-    if (gif && (c.provider === 'local' || local?.active('image') || (c.provider && ['codex', 'custom', 'comfyui', 'gemini'].includes(c.provider)))) {
+    if (gif && (c.provider === 'local' || (c.provider && ['codex', 'custom', 'comfyui', 'gemini'].includes(c.provider)))) {
       throw gifError('当前生图接法暂不支持按需 GIF，请使用支持 GIF 的 OpenAI 格式接口')
     }
     const isArk = c.provider === 'seedream' || /(^|\.)volces\.com|volcengine/i.test(c.baseUrl || '')
-    const supportsMultiRef = !local?.active('image') && (isArk || (Boolean(c.provider && ['openai'].includes(c.provider)) && multiReference(c.model)))
+    const supportsMultiRef = isArk || (Boolean(c.provider && ['openai'].includes(c.provider)) && multiReference(c.model))
     if (strictRefs && extra.length && !supportsMultiRef) {
       throw new Error('当前生图服务/模型只支持 1 张参考图，不支持多张参考图')
     }
@@ -208,17 +206,6 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
       if (!localImage) throw new Error('内置本地生图不可用')
       const steps = Number(c.localSteps) > 0 ? Number(c.localSteps) : undefined
       return localImage.generate(full, { size: c.size, image, redraw, steps, signal })
-    }
-    // 本地接口接管：用用户自己电脑上的画图服务
-    if (local?.active('image')) {
-      const { localImageBuffer } = await import('../local/local.js')
-      const t = Date.now()
-      const raw = await local.call('image', { prompt: full, size: c.size, ...(image ? { image: image.toString('base64') } : {}) }, { signal, readResult: localImageBuffer })
-      signal?.throwIfAborted()
-      const buf = Buffer.isBuffer(raw) ? raw : Buffer.from([])
-      if (!buf.length) throw new Error('本地画图接口没有返回图片')
-      log.info(`本地画好了一张图（${Math.round(buf.length / 1024)}KB，${Math.round((Date.now() - t) / 1000)}s）：${prompt.slice(0, 40)}`)
-      return buf
     }
     if (!c.enabled) throw new Error('生图还没开启')
     const t = Date.now()
@@ -318,7 +305,7 @@ export function createImageGen({ getConfig, log, local, localImage, fetchImpl, c
 
   const enabled = () => {
     const c = getConfig().imageGen
-    if (c.provider === 'local' || local?.active('image')) return localReady()
+    if (c.provider === 'local') return localReady()
     if (!c.enabled) return false
     if (fallbacks(c).length) return true
     if (c.provider === 'codex') return auth.status().loggedIn

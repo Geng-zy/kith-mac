@@ -30,7 +30,6 @@ import { flatHistory } from './hub-pure.js'
  * @param {() => import('../../types/kith-chat.d.ts').HubConfig} deps.getConfig
  * @param {() => Record<string, unknown> | null | undefined} deps.getMind
  * @param {(cfg: DynamicRecord, uid: string, chatId?: string) => boolean} deps.isOwner
- * @param {{ active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>) => Promise<unknown> } | null | undefined} deps.localApi
  * @param {import('../core/llm.js').DshLlmCtx} deps.dsh
  * @param {import('../../types/kith-core.d.ts').Logger} deps.log
  * @param {(chatId: string) => { protectedText?: (text: string) => boolean }} deps.cleaningFor
@@ -44,7 +43,6 @@ export function createHubMedia({
   getConfig,
   getMind,
   isOwner,
-  localApi,
   dsh,
   log,
   cleaningFor,
@@ -92,7 +90,6 @@ export function createHubMedia({
   const { transcribe, localTranscribe } = createTranscriber({
     getConfig,
     channelOf: runtime.channelOf,
-    localApi,
     log,
     dsh,
     toMono16k,

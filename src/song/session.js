@@ -30,7 +30,6 @@ import { dataDir as dataDirOf, readJson, writeJson } from '../core/store.js'
  * @param {{
  *   getConfig: () => { dryRun?: boolean, debug?: boolean },
  *   log: { info: (...args: unknown[]) => void, warn: (...args: unknown[]) => void },
- *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
  *   say?: (payload: { chatId: string, title: string, query: string, why: string, generated: boolean, error: string }) => Promise<unknown> | unknown,
  *   sendText?: (chatId: string, text: string) => Promise<unknown> | unknown,
  *   onSung?: (title: string, chatId: string) => void,
@@ -40,7 +39,7 @@ import { dataDir as dataDirOf, readJson, writeJson } from '../core/store.js'
  *   status: () => { ready: boolean, message: string },
  * }} deps
  */
-export function createSession({ getConfig, log, local, say, sendText, onSung, sendVoiceFile, P, cfg, status }) {
+export function createSession({ getConfig, log, say, sendText, onSung, sendVoiceFile, P, cfg, status }) {
   /** @type {SessionJob[]} */
   const queue = []
   /** @type {{ query: string, title: string, chatId: string, stage: string, startedAt: number } | null} */
@@ -59,7 +58,7 @@ export function createSession({ getConfig, log, local, say, sendText, onSung, se
   /** @param {string | undefined} id */
   const markNoVocals = (id) => { if (id && !noVocals().includes(String(id))) writeJson(noVocalFile(), [...noVocals(), String(id)].slice(-500)) }
 
-  const ops = createSongOps({ cfg, log, local, P, work, noVocals })
+  const ops = createSongOps({ cfg, log, P, work, noVocals })
 
   /**
    * 从数据集生成音色档案（models/<音色>.profile.json）：音域给自动定调 / 挪八度用，音色参照给音色校正用。
@@ -97,7 +96,7 @@ export function createSession({ getConfig, log, local, say, sendText, onSung, se
     await job.checkpoint?.()
     const c = cfg()
     const voice = listVoices(P().models).find((v) => v.id === (job.voice || c.voice)) || listVoices(P().models)[0]
-    if (!voice && !local?.active('song')) throw new Error('还没有可用的音色模型')
+    if (!voice) throw new Error('还没有可用的音色模型')
     const pitch = Number.isFinite(Number(job.pitch)) ? Math.max(-24, Math.min(24, Math.round(Number(job.pitch)))) : Number(c.pitch) || 0
     const dir = join(work(), Date.now().toString(36))
     mkdirSync(dir, { recursive: true })

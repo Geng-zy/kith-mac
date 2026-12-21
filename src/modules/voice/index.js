@@ -1,4 +1,4 @@
-// 内置模块：语音。把她的话念出来发语音条（edge-tts / macOS 自带语音 / CosyVoice / GPT-SoVITS / 本地接口），
+// 内置模块：语音。把她的话念出来发语音条（edge-tts / macOS 自带语音 / CosyVoice / GPT-SoVITS / Breeze / 豆包 / Fish / HTTP），
 // 面板里的试听、语音识别自检也在这里。
 // 导出 speak(text) → { file, engine }：聊天中枢发语音时找它。替换这个模块就能换成任何你想要的念法。
 
@@ -9,7 +9,6 @@ import { fishBalance } from '../../voice/fish.js'
 import { breezeBalance, breezeClaim, breezeSession, autoClaimOnce, breezeVoices } from '../../voice/breeze.js'
 import { createSongVoice } from '../../voice/rvc.js'
 import { toMono16k } from '../../voice/wav.js'
-import { localAudioFile } from '../../local/local.js'
 import { asrConfigured, asrSettings, transcribeAudio } from '../../voice/asr.js'
 import { mergeFromPanel, normalize } from '../../core/config.js'
 import { segmentsOf } from '../../channels/qq/convert.js'
@@ -21,7 +20,6 @@ import { segmentsOf } from '../../channels/qq/convert.js'
  *   core: {
  *     hub: { localTranscribe: (seg: unknown) => Promise<string> },
  *     onebot?: { call: (action: string, params: VoiceModRec) => Promise<unknown> },
- *     local: { active: (k: string) => boolean, call: (k: string, args: VoiceModRec, opts: { readResult: typeof localAudioFile }) => Promise<string> },
  *     http: { body: (req: unknown) => Promise<VoiceModRec & { text?: unknown, userId?: unknown, voice?: VoiceCfg & { asrApi?: { apiKey?: string } } }> },
  *   },
  *   config: () => VoiceModRec & { voice: VoiceCfg, song?: { root?: string }, platforms?: { qq?: { ownerQQ?: string } }, ownerQQ?: string },
@@ -43,17 +41,10 @@ export default {
   tab: 'voice',
   files: ['voice/tts.js', 'voice/key-pool.js', 'voice/doubao.js', 'voice/fish.js', 'voice/breeze.js', 'voice/asr.js', 'voice/rvc.js'],
   setup(api) {
-    const { hub, onebot, local, http } = api.core
+    const { hub, onebot, http } = api.core
 
-    /** @param {string} text @param {VoiceCfg} [voice] @param {{ useLocal?: boolean }} [opts] */
-    async function speak(text, voice = api.config().voice, { useLocal = true } = {}) {
-      // 本地接口接管语音合成；出错退回内置。试听用 useLocal=false，免得本地接口把面板上选的引擎顶掉
-      if (useLocal && local.active('tts')) {
-        try {
-          const file = await local.call('tts', { text }, { readResult: localAudioFile })
-          return { file, engine: 'local' }
-        } catch {}
-      }
+    /** @param {string} text @param {VoiceCfg} [voice] */
+    async function speak(text, voice = api.config().voice) {
       return textToSpeech(text, { ...voice, rvcRoot: api.config().song?.root || '' }, api.log)
     }
 
@@ -95,7 +86,7 @@ export default {
     api.route('/voice/test', async (req) => {
       const b = await http.body(req)
       // 面板会带上当前页面的语音草稿：没保存也能试听
-      const { file, engine } = await speak(String(b.text || '你好呀，我是大肥鱼'), voiceFromBody(b), { useLocal: false })
+      const { file, engine } = await speak(String(b.text || '你好呀，我是大肥鱼'), voiceFromBody(b))
       const buf = readFileSync(file)
       return { ok: true, engine, mime: file.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg', data: buf.toString('base64') }
     })

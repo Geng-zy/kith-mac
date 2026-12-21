@@ -10,7 +10,6 @@ import { TOOL_ALIASES, resolveToolName } from '../src/core/tools.js'
 import { BUILTINS } from '../src/modules/index.js'
 import { QQ_FEATURES } from '../src/channels/qq/features/index.js'
 import { createImageGen } from '../src/features/imagegen.js'
-import { SLOTS } from '../src/local/local.js'
 import { registerModuleRoutes } from '../src/features/module-routes.js'
 
 test('默认配置收紧且死键已移除（含 approvalNotify / webdav / chat.secretary 归一化）', () => {
@@ -165,19 +164,23 @@ test('工具 Schema 去重（无 qq_* 重复定义）且 /modules/tool 兼容 qq
   assert.deepEqual(calledWith, { prompt: 'sea' })
 })
 
-test('imagegen 本地模式在未开启时即使存在 local.image 也不放行；Windows 盘符路径已清理', async () => {
+test('imagegen 本地模式在未开启时不放行；旧 local 字段与 video.provider=local 平滑兼容', async () => {
   const gen = createImageGen({
     getConfig: () => ({ imageGen: { enabled: false, provider: 'local' } }),
     log: { info() {}, warn() {}, debug() {} },
-    local: { active: () => true },
     localImage: { status: () => ({ ready: true }), generate: async () => Buffer.from([]) },
   })
   assert.equal(gen.enabled(), false)
   assert.equal(gen.localReady(), false)
   await assert.rejects(() => gen.generate('fish'), /生图还没开启/)
 
-  assert.doesNotMatch(SLOTS.tts.example, /D:\//)
-  assert.doesNotMatch(SLOTS.song.example, /D:\//)
+  const legacy = normalize({
+    local: { tts: true, image: true, song: true, asr: true, video: true, videoTimeoutMin: 30, hashes: { tts: 'a'.repeat(64) }, ffmpegPath: '/opt/bin/ffmpeg' },
+    video: { provider: 'local' },
+  })
+  assert.deepEqual(legacy.local, { ffmpegPath: '/opt/bin/ffmpeg' })
+  assert.equal(legacy.video.provider, 'minimax')
+
   const winFolder = normalize({ diary: { rich: { folder: 'D:\\pics' }, archive: { folder: 'C:/archive' } } })
   assert.equal(winFolder.diary.rich.folder, '')
   assert.equal(winFolder.diary.archive.folder, '')

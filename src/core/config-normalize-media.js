@@ -291,18 +291,14 @@ export function normalizeMediaConfig(c, raw, p) {
   q.maxPerDay = num(q.maxPerDay, 8, 0, BIG)
   delete q.intervalMin // 什么时候逛空间由她自己决定（心智核心的动机）
 
-  const local = /** @type {Record<string, unknown>} */ (c.local)
   const rawLocal = isObj(raw?.local) ? raw.local : null
-  for (const k of ['tts', 'image', 'song', 'asr', 'video']) local[k] = bool(local[k], false)
-  local.videoTimeoutMin = num(local.videoTimeoutMin, 20, 1, BIG)
-  local.ffmpegPath = String(rawLocal?.ffmpegPath ?? '').trim()
-  local.hashes = Object.fromEntries(Object.entries(isObj(local.hashes) ? local.hashes : {}).filter(([k, val]) => ['tts', 'image', 'song', 'asr', 'video'].includes(k) && typeof val === 'string' && /^[a-f0-9]{64}$/.test(val)))
+  c.local = { ffmpegPath: String(rawLocal?.ffmpegPath ?? '').trim() }
 
   normalizeImageGenConfig(/** @type {Record<string, unknown>} */ (c.imageGen), isObj(raw?.imageGen) ? raw.imageGen : null, p)
 
-  if (!isObj(c.video)) c.video = { provider: 'local', confirmBeforeGenerate: true, expandPrompt: false, selfCheck: true, minimax: structuredClone(defaults.video.minimax), custom: structuredClone(defaults.video.custom) }
+  if (!isObj(c.video)) c.video = { provider: 'minimax', confirmBeforeGenerate: true, expandPrompt: false, selfCheck: true, minimax: structuredClone(defaults.video.minimax), custom: structuredClone(defaults.video.custom) }
   const vd = /** @type {Record<string, unknown>} */ (c.video)
-  vd.provider = ['local', 'minimax', 'custom'].includes(String(vd.provider)) ? String(vd.provider) : 'local'
+  vd.provider = String(vd.provider) === 'custom' ? 'custom' : 'minimax'
   vd.confirmBeforeGenerate = bool(vd.confirmBeforeGenerate, true)
   vd.expandPrompt = bool(vd.expandPrompt, false)
   vd.selfCheck = bool(vd.selfCheck, true)

@@ -150,7 +150,6 @@ test('内置本地生图优先使用显式选择，失败时也不向云端发�
   const calls = []
   const gen = createImageGen({
     getConfig: () => ({ imageGen: c }), log,
-    local: { active: () => true, call: () => assert.fail('不应走旧脚本') },
     fetchImpl: () => assert.fail('不应走云端'),
     localImage: {
       status: () => ({ ready }),

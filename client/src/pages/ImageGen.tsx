@@ -796,7 +796,7 @@ export function ImageGen({ st, draft, setDraft, save, toast }: {
   return (
     <div className="ab-grid">
       {statusErr ? <ErrorBlock title="读不到生图状态" message={statusErr} onRetry={loadStatus} /> : null}
-      <Card title="让ta画图" right={f.sw('imageGen.enabled')} desc="选择生图方式。自定义生图脚本可在「系统 → 本地接口」管理。">
+      <Card title="让ta画图" right={f.sw('imageGen.enabled')} desc="选择生图方式，支持云端接口、ComfyUI 直连、Codex 订阅与 Apple Silicon 本地部署。">
         <Row label="生图方式">
           <Select
             value={c.provider || 'openai'}

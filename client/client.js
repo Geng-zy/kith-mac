@@ -657,7 +657,7 @@ window.__ModuleLoader__.load({
         { id: "bili", label: "Bilibili", modules: ["bili"], search: "B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享" }
       ] },
       { id: "system", label: "系统", icon: "settings", pages: [
-        { id: "runtime", label: "安全与本地运行", search: "安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI 运行环境 磁盘 占用 缓存 清理 卸载 uv venv" },
+        { id: "runtime", label: "安全与本地运行", search: "安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python FFmpeg 运行环境 磁盘 占用 缓存 清理 卸载 uv venv" },
         { id: "extensions", label: "扩展与模块", search: "已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式" },
         { id: "backup", label: "备份与恢复", search: "换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆" },
         { id: "logs", label: "日志", search: "诊断 报错" },
@@ -761,7 +761,7 @@ window.__ModuleLoader__.load({
         ["image-fallbacks", "备用生图服务", "降级 后备"],
         ["image-appearance", "她的形象", "自拍 参考图 形象描述"],
         ["image-library", "她的画作", "图库 历史图片"],
-        ["video-backend", "生视频后端", "MiniMax 海螺 自定义 HTTP 本地脚本 确认 扩写 自检"],
+        ["video-backend", "生视频后端", "MiniMax 海螺 自定义 HTTP 确认 扩写 自检"],
         ["video-understand", "视频理解管线", "字幕 ASR VLM 抽帧 缓存"]
       ],
       bili: [["bili-account", "Bilibili 扫码登录", "扫码 二维码 Cookie 暂停"], ["bili-settings", "B站分享与解析", "群分享 队列 弹幕 字幕 视觉"], ["bili-gallery", "B站截图相册", "封面 截图 分页"]],
@@ -772,7 +772,6 @@ window.__ModuleLoader__.load({
         ["security-browser", "DSH 侧边浏览器", "浏览器 侧边栏 Ego 共享 独立窗口"],
         ["mind-local-model", "本地小模型", "一键安装 本地念头 MLX Python"],
         ["local-ffmpeg", "FFmpeg 工具管理", "Apple Silicon 托管 安装 下载 探测"],
-        ["local-interface", "本地接口", "脚本 模板 GPT-SoVITS SD ComfyUI 本地服务"],
         ["runtime-base", "共享底座与空间总览", "Python uv FFmpeg Rubber Band 磁盘 占用 模型 搬迁"],
         ["runtime-venvs", "托管运行环境", "venv 虚拟环境 检查 修复 卸载 mind imagegen song voice"],
         ["runtime-caches", "缓存与临时文件", "uv hf 下载 缓存 清理 释放空间"]
@@ -2234,7 +2233,7 @@ window.__ModuleLoader__.load({
       const f = useField(draft, setDraft);
       const a = draft.voice.asrApi;
       const ph = (sf, oa, other) => a.provider === "siliconflow" ? sf : a.provider === "openai" ? oa : other;
-      return /* @__PURE__ */ import_react10.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react10.default.createElement(Card, { title: "听语音（语音转文字）", right: f.sw("voice.asr"), desc: "别人发来的语音会先转成文字再交给ta（群里没 @ 她的语音也会转，她能接上话）：本地接口 → QQ 自带转文字 → 云端识别（可选）→ DSH 自带识别，哪一层不行就试下一层。" }, /* @__PURE__ */ import_react10.default.createElement(Row, { label: "云端识别", hint: "可选；不选就按 本地接口 → QQ → DSH 的顺序" }, f.select("voice.asrApi.provider", [
+      return /* @__PURE__ */ import_react10.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react10.default.createElement(Card, { title: "听语音（语音转文字）", right: f.sw("voice.asr"), desc: "别人发来的语音会先转成文字再交给ta（群里没 @ 她的语音也会转，她能接上话）：QQ 自带转文字 → 云端识别（可选）→ DSH 自带识别，哪一层不行就试下一层。" }, /* @__PURE__ */ import_react10.default.createElement(Row, { label: "云端识别", hint: "可选；不选就按 QQ → DSH 的顺序" }, f.select("voice.asrApi.provider", [
         { value: "", label: "不用云端识别" },
         { value: "siliconflow", label: "硅基流动" },
         { value: "openai", label: "OpenAI" },
@@ -4103,7 +4102,7 @@ window.__ModuleLoader__.load({
       const params = Array.isArray(custom.params) ? custom.params : [];
       const setParams = (next) => setDraft(setPath(draft, "imageGen.custom.params", next));
       const setP = (i, k, v) => setParams(params.map((p, j) => j === i ? { ...p, [k]: v } : p));
-      return /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-grid" }, statusErr ? /* @__PURE__ */ import_react16.default.createElement(ErrorBlock, { title: "读不到生图状态", message: statusErr, onRetry: loadStatus }) : null, /* @__PURE__ */ import_react16.default.createElement(Card, { title: "让ta画图", right: f.sw("imageGen.enabled"), desc: "选择生图方式。自定义生图脚本可在「系统 → 本地接口」管理。" }, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "生图方式" }, /* @__PURE__ */ import_react16.default.createElement(
+      return /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-grid" }, statusErr ? /* @__PURE__ */ import_react16.default.createElement(ErrorBlock, { title: "读不到生图状态", message: statusErr, onRetry: loadStatus }) : null, /* @__PURE__ */ import_react16.default.createElement(Card, { title: "让ta画图", right: f.sw("imageGen.enabled"), desc: "选择生图方式，支持云端接口、ComfyUI 直连、Codex 订阅与 Apple Silicon 本地部署。" }, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "生图方式" }, /* @__PURE__ */ import_react16.default.createElement(
         Select,
         {
           value: c.provider || "openai",
@@ -4367,7 +4366,14 @@ window.__ModuleLoader__.load({
       }).catch(() => {
       });
       (0, import_react18.useEffect)(() => {
-        void load();
+        let alive = true;
+        void get("/local/ffmpeg/status").then((r) => {
+          if (alive && r && r.ok !== false) setFf(r);
+        }).catch(() => {
+        });
+        return () => {
+          alive = false;
+        };
       }, [draft.local?.ffmpegPath]);
       const install = async () => {
         setInstalling(true);
@@ -4403,42 +4409,8 @@ window.__ModuleLoader__.load({
         /* @__PURE__ */ import_react18.default.createElement(Row, { label: "ffmpeg 路径", hint: "留空时优先使用托管目录 ~/Kith/bin/ffmpeg 与系统探测" }, f.text("local.ffmpegPath", { placeholder: "/opt/homebrew/bin/ffmpeg" }))
       );
     }
-    function LocalApi({ draft, setDraft, toast, slot }) {
-      const f = useField(draft, setDraft);
-      const [st, setSt] = (0, import_react18.useState)(null);
-      const [busy, setBusy] = (0, import_react18.useState)("");
-      const [img, setImg] = (0, import_react18.useState)("");
-      const [loadErr, setLoadErr] = (0, import_react18.useState)("");
-      const load = () => get("/local/status").then((r) => {
-        if (r && r.ok !== false) {
-          setSt(r);
-          setLoadErr("");
-        } else {
-          setSt(null);
-          setLoadErr(r?.message || "读不到本地接口状态");
-        }
-      }).catch((e) => setLoadErr("连不上插件：" + errMsg(e)));
-      (0, import_react18.useEffect)(() => {
-        void load();
-      }, []);
-      const act = async (path, target, label) => {
-        setBusy(target + label);
-        try {
-          const r = await post(path, { slot: target });
-          notify(toast, r);
-          if (r.image) setImg(r.image);
-          await load();
-        } catch (error) {
-          toast(errMsg(error), "err");
-        } finally {
-          setBusy("");
-        }
-      };
-      if (loadErr) return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react18.default.createElement(ErrorBlock, { title: "读不到本地接口状态", message: loadErr, hint: "脚本放在数据目录 local/，改完即生效。", onRetry: load }));
-      const items = st ? (st.list || []).filter((x) => !slot || x.slot === slot) : [];
-      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, slot === "video" ? /* @__PURE__ */ import_react18.default.createElement(Card, { title: "本地视频脚本", desc: "生成视频需要可用的本机服务和接入脚本。" }) : slot ? null : /* @__PURE__ */ import_react18.default.createElement(import_react18.default.Fragment, null, /* @__PURE__ */ import_react18.default.createElement(ManagedFfmpegCard, { draft, setDraft, toast }), /* @__PURE__ */ import_react18.default.createElement(Card, { section: "local-interface", title: "本地接口", desc: "想用自己电脑上的模型或服务（GPT-SoVITS 语音、SD WebUI / ComfyUI 画图、自己训练的 so-vits-svc 音色、本地语音识别……）？在这里生成一个脚本模板，照注释改，或者点「复制给 DSH」粘给 DSH，让它帮你改。脚本放在插件数据目录的 local 文件夹里，插件升级不会覆盖；改完保存就生效，不用重启。每一项要打开开关才会用，出错时语音和识别会自动退回内置方式。" }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react18.default.createElement("code", { className: "ab-small ab-code-path" }, st ? st.dir : "…"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => post("/local/open").then((r) => toast(r.message)) }, "打开文件夹")))), !st ? /* @__PURE__ */ import_react18.default.createElement(Skeleton, { kind: "row", rows: 3, label: "正在读本地接口" }) : items.length === 0 ? /* @__PURE__ */ import_react18.default.createElement(Empty, { icon: "🧰", title: "还没有本地脚本", text: "语音、生图、翻唱换声、语音识别都能换成自己电脑上的模型：在这一页生成带示例的脚本，放进数据目录 local/ 后立刻生效。" }) : items.map((x) => /* @__PURE__ */ import_react18.default.createElement(Card, { key: x.slot, title: x.title + "（" + x.file + "）", right: f.sw("local." + x.slot) }, /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex ab-mb-2" }, /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.active ? "ab-ok-text" : "ab-muted") }, x.active ? "● 正在由本地脚本接管" : !x.exists ? "还没有这个脚本" : x.exists && !x.approved ? "脚本还没确认（不会执行）" : !x.enabled ? "脚本已经有了，开关没开（用内置方式）" : "用内置方式"), x.last ? /* @__PURE__ */ import_react18.default.createElement("span", { className: cx("ab-small", x.last.ok ? "ab-ok-text" : "ab-err-text") }, " · 上次" + (x.last.ok ? "成功，" + (x.last.message || "") : "出错：" + (x.last.message || ""))) : null), /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-flex" }, x.exists ? x.approved ? null : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/trust", x.slot, "t") }, "确认这个脚本") : /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, kind: "primary", disabled: !!busy, onClick: () => act("/local/template", x.slot, "t") }, "生成模板"), /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, onClick: () => {
-        void clipboard(x.prompt || "").then(() => toast("修改提示词复制好了，粘给 DSH，再把【】里那句换成你的情况", "ok"), () => toast("复制失败，手动选中复制吧", "err"));
-      } }, "复制给 DSH"), x.exists && (x.slot === "tts" || x.slot === "image") ? /* @__PURE__ */ import_react18.default.createElement(Btn, { small: true, disabled: !!busy, onClick: () => act("/local/test", x.slot, "x") }, busy === x.slot + "x" ? "正在试…" : "试一下") : null), x.slot === "video" ? /* @__PURE__ */ import_react18.default.createElement(Row, { label: "最多等多久", hint: "生视频很慢，超过这个时间算失败" }, f.num("local.videoTimeoutMin", { min: 1 }), /* @__PURE__ */ import_react18.default.createElement("span", { className: "ab-muted" }, "分钟")) : null, x.slot === "image" && img ? /* @__PURE__ */ import_react18.default.createElement("img", { className: "ab-img-preview ab-mt-3", src: "data:image/png;base64," + img, alt: "本地生图脚本测试" }) : null)));
+    function LocalApi({ draft, setDraft, toast }) {
+      return /* @__PURE__ */ import_react18.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react18.default.createElement(ManagedFfmpegCard, { draft, setDraft, toast }));
     }
 
     // client/src/pages/Market.tsx
@@ -5971,7 +5943,7 @@ window.__ModuleLoader__.load({
         inp.onchange = () => inp.files && void upload(inp.files);
         inp.click();
       };
-      return /* @__PURE__ */ import_react26.default.createElement(import_react26.Fragment, null, /* @__PURE__ */ import_react26.default.createElement(Card, { title: "音色模型", desc: "插件不自带音色。把你有权使用的 RVC 模型导进来：.pth（可以带 .index），或者装着它们的 zip。只存在本机。自己训练的是 so-vits-svc 之类别的模型、或者想用自己的推理参数？去「本地接口」页接「翻唱换声」。" }, /* @__PURE__ */ import_react26.default.createElement(
+      return /* @__PURE__ */ import_react26.default.createElement(import_react26.Fragment, null, /* @__PURE__ */ import_react26.default.createElement(Card, { title: "音色模型", desc: "插件不自带音色。把你有权使用的 RVC 模型导进来：.pth（可以带 .index），或者装着它们的 zip。只存在本机。" }, /* @__PURE__ */ import_react26.default.createElement(
         "div",
         {
           className: "ab-drop" + (over ? " over" : ""),
@@ -6075,7 +6047,7 @@ window.__ModuleLoader__.load({
         setTimeout(load, 800);
       } }, "再试一次"), /* @__PURE__ */ import_react26.default.createElement(Btn, { small: true, onClick: () => {
         void clipboard(["Kith " + st.version + " 翻唱安装失败", s.install.message, "", s.install.error || "", "", ...(s.install.log || []).slice(-30)].join("\n")).then(() => toast("报错复制好了，发给作者就行", "ok"), () => toast("复制失败，展开「详细日志」手动复制吧", "err"));
-      } }, "复制报错"), /* @__PURE__ */ import_react26.default.createElement("span", { className: "ab-muted ab-small" }, "已经下好的部分不会重下"))) : null), /* @__PURE__ */ import_react26.default.createElement(VoiceImport, { s, toast, onChange: load }), /* @__PURE__ */ import_react26.default.createElement(Card, { title: "声音", desc: "用哪个音色唱、默认变调和语音条的长度。" }, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音色" }, voices.length ? /* @__PURE__ */ import_react26.default.createElement(Select, { value: draft.song.voice || voices[0] && voices[0].value, options: voices, onChange: (v) => setDraft(setPath(draft, "song.voice", v)) }) : /* @__PURE__ */ import_react26.default.createElement("span", { className: "ab-muted" }, "还没有模型")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "默认变调", hint: "ta自己点歌时会按原唱男声 / 女声定，这里是你在面板里试唱时的默认值" }, f.range("song.pitch", -12, 12, 1, (v) => (v > 0 ? "+" : "") + v + " 半音")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "先找本地原唱", hint: "点歌时先在本地音乐文件夹里找（文件名「歌名 - 歌手[专辑]」，网易云下载的默认格式），找到就不去网易云下；歌名对上就用" }, f.sw("song.localMusic")), draft.song.localMusic !== false ? /* @__PURE__ */ import_react26.default.createElement(Row, { label: "本地音乐文件夹", hint: "留空 = 用户目录下的「音乐 / Music」，会往下找 3 层" }, f.text("song.localMusicDir", { size: "wide", placeholder: exPath("Music") })) : null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "语音条最长", hint: "歌比这个长就截一段" }, f.range("song.maxVoiceSec", 30, 300, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "截哪一段" }, f.choices("song.clipStart", [{ value: "auto", label: "副歌附近", desc: "从全曲大约 30% 的地方开始" }, { value: "head", label: "从头开始" }])), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "人声音量" }, f.range("song.vocalVolume", 0.2, 2, 0.05, (v) => Math.round(v * 100) + "%")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "伴奏音量" }, f.range("song.instVolume", 0.1, 2, 0.05, (v) => Math.round(v * 100) + "%")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "只有管理员能点歌" }, f.sw("song.ownerOnly"))), /* @__PURE__ */ import_react26.default.createElement(Card, { fold: "song-effects", title: "翻唱效果", right: f.sw("song.enhance.enabled"), desc: "换声前后的处理。关掉总开关就是最简单的「整条人声换一遍」。自动定调和音色校正要这个音色有「音色档案」（上面音色列表里生成）。本地接口接管翻唱时，这里的设置不起作用。" }, draft.song.enhance && draft.song.enhance.enabled !== false ? /* @__PURE__ */ import_react26.default.createElement(import_react26.Fragment, null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "去混响", hint: "分离出的人声先去掉混响、回声再换声；去完反而变噪的段落自动换回原人声" }, f.sw("song.enhance.dereverb")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "拆主唱和伴唱", hint: "两个人同时唱（和声、合唱）时各自换声再合起来，不容易破音；多花两三分钟" }, f.sw("song.enhance.splitBacking")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "对唱时分男女声", hint: "点歌说了「对唱」时，先把男声、女声分开各自换，换人处不破音（会先确认真的是男女对唱）" }, f.sw("song.enhance.duetSplit")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "自动定调、挪八度", hint: "按音色档案里的音域整首挪调（伴奏跟着挪，要装 rubberband），离音域太远的段落（比如对唱里的男声）挪整八度" }, f.sw("song.enhance.autoKey")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音色校正", hint: "按音色档案里本人的声音逐首校正频段（换声出来常常发闷）" }, f.sw("song.enhance.toneMatch")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "伴唱音量跟原来走", hint: "0 = 完全跟原来的音量（背景和声、戏腔原本很轻，换完不会变得和主唱一样响）" }, f.range("song.enhance.backEnvelope", 0, 1, 0.05, (v) => v.toFixed(2)))) : null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "特征检索比例", hint: "越高越像模型里的音色，太高可能含糊；没有 .index 时不起作用" }, f.range("song.indexRate", 0, 1, 0.05, (v) => v.toFixed(2))), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音量包络", hint: "0 = 跟原唱的音量起伏，1 = 用换声出来的" }, f.range("song.volumeEnvelope", 0, 1, 0.05, (v) => v.toFixed(2))), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "清辅音保护", hint: "保护「s、sh、呼吸声」不被换得发怪；0.5 = 不保护" }, f.range("song.protect", 0, 0.5, 0.01, (v) => v.toFixed(2)))), /* @__PURE__ */ import_react26.default.createElement(Card, { fold: "song-netease", title: "网易云音乐", desc: "不登录也能唱免费歌；会员歌、版权歌要填网易云的 Cookie。" }, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "Cookie（MUSIC_U）", hint: "电脑浏览器登录 music.163.com → F12 → 应用 / 存储 → Cookie → 复制 MUSIC_U 的值。只存在本机，不显示" }, f.secret("song.neteaseCookie", { size: "wide" })), /* @__PURE__ */ import_react26.default.createElement("div", { className: "ab-flex ab-mt-2" }, /* @__PURE__ */ import_react26.default.createElement(Btn, { small: true, onClick: async () => {
+      } }, "复制报错"), /* @__PURE__ */ import_react26.default.createElement("span", { className: "ab-muted ab-small" }, "已经下好的部分不会重下"))) : null), /* @__PURE__ */ import_react26.default.createElement(VoiceImport, { s, toast, onChange: load }), /* @__PURE__ */ import_react26.default.createElement(Card, { title: "声音", desc: "用哪个音色唱、默认变调和语音条的长度。" }, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音色" }, voices.length ? /* @__PURE__ */ import_react26.default.createElement(Select, { value: draft.song.voice || voices[0] && voices[0].value, options: voices, onChange: (v) => setDraft(setPath(draft, "song.voice", v)) }) : /* @__PURE__ */ import_react26.default.createElement("span", { className: "ab-muted" }, "还没有模型")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "默认变调", hint: "ta自己点歌时会按原唱男声 / 女声定，这里是你在面板里试唱时的默认值" }, f.range("song.pitch", -12, 12, 1, (v) => (v > 0 ? "+" : "") + v + " 半音")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "先找本地原唱", hint: "点歌时先在本地音乐文件夹里找（文件名「歌名 - 歌手[专辑]」，网易云下载的默认格式），找到就不去网易云下；歌名对上就用" }, f.sw("song.localMusic")), draft.song.localMusic !== false ? /* @__PURE__ */ import_react26.default.createElement(Row, { label: "本地音乐文件夹", hint: "留空 = 用户目录下的「音乐 / Music」，会往下找 3 层" }, f.text("song.localMusicDir", { size: "wide", placeholder: exPath("Music") })) : null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "语音条最长", hint: "歌比这个长就截一段" }, f.range("song.maxVoiceSec", 30, 300, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "截哪一段" }, f.choices("song.clipStart", [{ value: "auto", label: "副歌附近", desc: "从全曲大约 30% 的地方开始" }, { value: "head", label: "从头开始" }])), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "人声音量" }, f.range("song.vocalVolume", 0.2, 2, 0.05, (v) => Math.round(v * 100) + "%")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "伴奏音量" }, f.range("song.instVolume", 0.1, 2, 0.05, (v) => Math.round(v * 100) + "%")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "只有管理员能点歌" }, f.sw("song.ownerOnly"))), /* @__PURE__ */ import_react26.default.createElement(Card, { fold: "song-effects", title: "翻唱效果", right: f.sw("song.enhance.enabled"), desc: "换声前后的处理。关掉总开关就是最简单的「整条人声换一遍」。自动定调和音色校正要这个音色有「音色档案」（上面音色列表里生成）。" }, draft.song.enhance && draft.song.enhance.enabled !== false ? /* @__PURE__ */ import_react26.default.createElement(import_react26.Fragment, null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "去混响", hint: "分离出的人声先去掉混响、回声再换声；去完反而变噪的段落自动换回原人声" }, f.sw("song.enhance.dereverb")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "拆主唱和伴唱", hint: "两个人同时唱（和声、合唱）时各自换声再合起来，不容易破音；多花两三分钟" }, f.sw("song.enhance.splitBacking")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "对唱时分男女声", hint: "点歌说了「对唱」时，先把男声、女声分开各自换，换人处不破音（会先确认真的是男女对唱）" }, f.sw("song.enhance.duetSplit")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "自动定调、挪八度", hint: "按音色档案里的音域整首挪调（伴奏跟着挪，要装 rubberband），离音域太远的段落（比如对唱里的男声）挪整八度" }, f.sw("song.enhance.autoKey")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音色校正", hint: "按音色档案里本人的声音逐首校正频段（换声出来常常发闷）" }, f.sw("song.enhance.toneMatch")), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "伴唱音量跟原来走", hint: "0 = 完全跟原来的音量（背景和声、戏腔原本很轻，换完不会变得和主唱一样响）" }, f.range("song.enhance.backEnvelope", 0, 1, 0.05, (v) => v.toFixed(2)))) : null, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "特征检索比例", hint: "越高越像模型里的音色，太高可能含糊；没有 .index 时不起作用" }, f.range("song.indexRate", 0, 1, 0.05, (v) => v.toFixed(2))), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "音量包络", hint: "0 = 跟原唱的音量起伏，1 = 用换声出来的" }, f.range("song.volumeEnvelope", 0, 1, 0.05, (v) => v.toFixed(2))), /* @__PURE__ */ import_react26.default.createElement(Row, { label: "清辅音保护", hint: "保护「s、sh、呼吸声」不被换得发怪；0.5 = 不保护" }, f.range("song.protect", 0, 0.5, 0.01, (v) => v.toFixed(2)))), /* @__PURE__ */ import_react26.default.createElement(Card, { fold: "song-netease", title: "网易云音乐", desc: "不登录也能唱免费歌；会员歌、版权歌要填网易云的 Cookie。" }, /* @__PURE__ */ import_react26.default.createElement(Row, { label: "Cookie（MUSIC_U）", hint: "电脑浏览器登录 music.163.com → F12 → 应用 / 存储 → Cookie → 复制 MUSIC_U 的值。只存在本机，不显示" }, f.secret("song.neteaseCookie", { size: "wide" })), /* @__PURE__ */ import_react26.default.createElement("div", { className: "ab-flex ab-mt-2" }, /* @__PURE__ */ import_react26.default.createElement(Btn, { small: true, onClick: async () => {
         const r = await get("/song/account");
         setAcct(r);
       } }, "检查登录"), acct ? /* @__PURE__ */ import_react26.default.createElement("span", { className: cx("ab-small", acct.ok ? "ab-ok-text" : "ab-warn-text") }, acct.ok ? "已登录：" + acct.nickname + (acct.vip ? "（会员）" : "（不是会员，只能下免费歌）") : acct.message) : null)), /* @__PURE__ */ import_react26.default.createElement(Card, { title: "试唱", desc: "搜一首歌让ta唱，做好会发到你的 QQ 私聊。" }, /* @__PURE__ */ import_react26.default.createElement("div", { className: "ab-flex ab-wrap" }, /* @__PURE__ */ import_react26.default.createElement("input", { className: "ab-input ab-grow-wide", placeholder: "歌名，可以带歌手：小幸运 田馥甄", value: q, onChange: (e) => setQ(e.target.value), onKeyDown: (e) => {
@@ -6429,7 +6401,6 @@ window.__ModuleLoader__.load({
     // client/src/pages/Video.tsx
     var import_react28 = __toESM(require("react"), 1);
     var PROVIDER_OPTS = [
-      { value: "local", label: "本地脚本" },
       { value: "minimax", label: "MiniMax 海螺" },
       { value: "custom", label: "自定义 HTTP" }
     ];
@@ -6445,11 +6416,10 @@ window.__ModuleLoader__.load({
       { value: "POST", label: "POST" },
       { value: "GET", label: "GET" }
     ];
-    function Video({ draft, setDraft, toast, go }) {
+    function Video({ draft, setDraft, toast }) {
       const f = useField(draft, setDraft);
       const [st, setSt] = (0, import_react28.useState)(null);
       const [vu, setVu] = (0, import_react28.useState)(null);
-      const [localVideo, setLocalVideo] = (0, import_react28.useState)(null);
       const [busy, setBusy] = (0, import_react28.useState)("");
       const [testResult, setTestResult] = (0, import_react28.useState)(null);
       const load = () => {
@@ -6461,18 +6431,11 @@ window.__ModuleLoader__.load({
           if (r && r.ok !== false) setVu(r);
         }).catch(() => {
         });
-        void get("/local/status").then((r) => {
-          if (r && r.ok !== false) {
-            const hit = (r.list || []).find((x) => x.slot === "video") || null;
-            setLocalVideo(hit);
-          }
-        }).catch(() => {
-        });
       };
       (0, import_react28.useEffect)(() => {
         load();
       }, []);
-      const provider = String(draft.video?.provider || "local");
+      const provider = String(draft.video?.provider || "minimax") === "custom" ? "custom" : "minimax";
       const pending = Array.isArray(st?.pending) ? st.pending : [];
       const runTest = async () => {
         setBusy("test");
@@ -6518,7 +6481,7 @@ window.__ModuleLoader__.load({
         {
           section: "video-backend",
           title: "生视频后端",
-          desc: "支持本机 ComfyUI/脚本、MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。",
+          desc: "支持 MiniMax Hailuo 官方接口与通用异步 HTTP 轮询后端。统一提供跨平台工具 generate_video 与兼容别名 qq_generate_video。",
           right: /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-badge", st?.active ? "on" : "") }, st?.running ? "正在生成" : st?.active ? "已就绪" : "未就绪")
         },
         /* @__PURE__ */ import_react28.default.createElement(Row, { label: "生成方式", hint: "远程接口默认先在聊天里让对方回复「确认」再发起计费生成" }, /* @__PURE__ */ import_react28.default.createElement(
@@ -6552,18 +6515,11 @@ window.__ModuleLoader__.load({
             onChange: (val) => setDraft(setPath(draft, "video.custom.createMethod", String(val)))
           }
         ), f.secret("video.custom.apiKey"))), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "创建请求头", hint: "一行一个 Header；可用 {{apiKey}} 占位符" }, f.area("video.custom.createHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "创建请求体", hint: "JSON 模板；{prompt} 会自动转义" }, f.area("video.custom.createBody", { rows: 3, placeholder: '{"prompt":{prompt},"seconds":{seconds}}' })), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "轮询 URL", hint: "支持 {taskId}；与 taskIdPath、videoUrlPath 配合完成异步轮询" }, f.text("video.custom.pollUrl", { placeholder: "https://api.example.com/v1/videos/{taskId}" })), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "JSON 取值路径", hint: "taskId / status / videoUrl（点分路径）" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.taskIdPath", { size: "sm", placeholder: "task_id" }), f.text("video.custom.statusPath", { size: "sm", placeholder: "status" }), f.text("video.custom.videoUrlPath", { size: "sm", placeholder: "video_url" }))), /* @__PURE__ */ import_react28.default.createElement("details", { className: "ab-param-details ab-mt-2" }, /* @__PURE__ */ import_react28.default.createElement("summary", null, "轮询与状态判定高级参数"), /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-grid ab-mt-2" }, /* @__PURE__ */ import_react28.default.createElement(Row, { label: "轮询请求头", hint: "留空则沿用创建请求头；支持 {{apiKey}} 占位符" }, f.area("video.custom.pollHeaders", { rows: 2, placeholder: "Authorization: Bearer {{apiKey}}" })), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "成功/失败状态值", hint: "逗号分隔的状态匹配词（不区分大小写）" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, f.text("video.custom.successValues", { placeholder: "Success,success,completed,succeeded,done" }), f.text("video.custom.failValues", { placeholder: "Fail,fail,failed,error,cancelled" }))), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "轮询间隔与超时（毫秒）", hint: "起始退避间隔 500–30000 ms；最长等待 10000–1800000 ms" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, f.num("video.custom.pollIntervalMs", { min: 500, max: 3e4, step: 500 }), f.num("video.custom.maxPollMs", { min: 1e4, max: 18e5, step: 1e4 })))))) : null,
-        /* @__PURE__ */ import_react28.default.createElement(Row, { label: "生成前确认门控", hint: "开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费（local 本地脚本直接运行）" }, f.sw("video.confirmBeforeGenerate")),
+        /* @__PURE__ */ import_react28.default.createElement(Row, { label: "生成前确认门控", hint: "开启后在聊天触发远程计费后端生成前需明确回复「确认」或在此放行，防止误扣费" }, f.sw("video.confirmBeforeGenerate")),
         /* @__PURE__ */ import_react28.default.createElement(Row, { label: "自动提示词扩写", hint: "用模型把简短想法润色成带镜头语言的分镜描述，失败自动退回原句" }, f.sw("video.expandPrompt")),
         /* @__PURE__ */ import_react28.default.createElement(Row, { label: "生成后 4 帧自检", hint: "调用可复用视频理解模块抽取 4 个时间点，交给 VLM 检查画面质量" }, f.sw("video.selfCheck")),
         /* @__PURE__ */ import_react28.default.createElement(Row, { label: "连通性校验" }, /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: runTest }, busy === "test" ? "正在检查…" : "测试连通性"), testResult ? /* @__PURE__ */ import_react28.default.createElement("span", { role: "status", "aria-live": "polite", className: cx("ab-small", testResult.ok ? "ab-ok-text" : "ab-err-text") }, testResult.message) : null)
-      ), pending.length > 0 ? /* @__PURE__ */ import_react28.default.createElement(Card, { id: "video-confirm-queue", title: "待确认的生成请求", desc: "以下请求等待发起方回复「确认」或由面板放行，5 分钟未答将自动作废。" }, pending.map((item) => /* @__PURE__ */ import_react28.default.createElement(Row, { key: item.id, label: `${item.provider} · ${item.chatId}`, hint: `单号 ${item.id} · ${item.prompt}` }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "confirm") }, "确认生成"), /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "ghost", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "cancel") }, "取消"))))) : null, /* @__PURE__ */ import_react28.default.createElement(Card, { section: "video-understand", title: "视频理解管线与缓存", desc: "三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。" }, /* @__PURE__ */ import_react28.default.createElement(Row, { label: "抽帧与理解能力" }, /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-small", vu?.ffmpegReady ? "ab-ok-text" : "ab-muted") }, vu?.ffmpegReady ? "● ffmpeg 已就绪，可解析音轨与抽取关键帧" : "未检测到 ffmpeg（仅支持外挂字幕）")), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "哈希缓存条目" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react28.default.createElement("span", { className: "ab-small" }, `${vu?.entries ?? 0} / ${vu?.maxEntries ?? 64} 条`), /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, disabled: Boolean(busy), onClick: clearUnderstandCache }, "清空缓存"))), st?.lastJob ? /* @__PURE__ */ import_react28.default.createElement(Row, { label: "最近一次任务", hint: `${st.lastJob.provider} · ${timeAgo(st.lastJob.at)}` }, /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-small", st.lastJob.ok ? "ab-ok-text" : "ab-err-text") }, st.lastJob.ok ? `生成成功${st.lastJob.selfCheck?.summary ? " · 自检：" + st.lastJob.selfCheck.summary : ""}` : `失败：${st.lastJob.error || "未知原因"}`)) : null), provider === "local" ? /* @__PURE__ */ import_react28.default.createElement(Card, { id: "video-local-summary", title: "本地视频脚本", desc: "本地视频脚本的模板生成、确认、开关与超时已收口到「安全与本地运行 → 本地接口与 FFmpeg」。" }, /* @__PURE__ */ import_react28.default.createElement(
-        Row,
-        {
-          label: "脚本状态",
-          hint: localVideo?.last ? "上次" + (localVideo.last.ok ? "成功：" + (localVideo.last.message || "") : "出错：" + (localVideo.last.message || "")) : void 0
-        },
-        /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex ab-wrap" }, /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-small", localVideo?.active ? "ab-ok-text" : "ab-muted") }, !localVideo ? "正在读取本地脚本状态…" : localVideo.active ? "● 正在由本地脚本接管" : !localVideo.exists ? "尚未生成本地视频脚本" : !localVideo.approved ? "脚本尚未确认（不会执行）" : !localVideo.enabled ? "脚本已就绪，开关未开启" : "未就绪"), go ? /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "primary", onClick: () => go("runtime", { subTab: "local" }) }, "前往本地接口配置 →") : null)
-      )) : null);
+      ), pending.length > 0 ? /* @__PURE__ */ import_react28.default.createElement(Card, { id: "video-confirm-queue", title: "待确认的生成请求", desc: "以下请求等待发起方回复「确认」或由面板放行，5 分钟未答将自动作废。" }, pending.map((item) => /* @__PURE__ */ import_react28.default.createElement(Row, { key: item.id, label: `${item.provider} · ${item.chatId}`, hint: `单号 ${item.id} · ${item.prompt}` }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "primary", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "confirm") }, "确认生成"), /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, kind: "ghost", disabled: Boolean(busy), onClick: () => handleConfirm(item.id, "cancel") }, "取消"))))) : null, /* @__PURE__ */ import_react28.default.createElement(Card, { section: "video-understand", title: "视频理解管线与缓存", desc: "三级渐进分析（字幕直读 → 音轨 ASR → FFmpeg 抽帧 VLM），内置内容哈希缓存与体积/时长限制。" }, /* @__PURE__ */ import_react28.default.createElement(Row, { label: "抽帧与理解能力" }, /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-small", vu?.ffmpegReady ? "ab-ok-text" : "ab-muted") }, vu?.ffmpegReady ? "● ffmpeg 已就绪，可解析音轨与抽取关键帧" : "未检测到 ffmpeg（仅支持外挂字幕）")), /* @__PURE__ */ import_react28.default.createElement(Row, { label: "哈希缓存条目" }, /* @__PURE__ */ import_react28.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react28.default.createElement("span", { className: "ab-small" }, `${vu?.entries ?? 0} / ${vu?.maxEntries ?? 64} 条`), /* @__PURE__ */ import_react28.default.createElement(Btn, { small: true, disabled: Boolean(busy), onClick: clearUnderstandCache }, "清空缓存"))), st?.lastJob ? /* @__PURE__ */ import_react28.default.createElement(Row, { label: "最近一次任务", hint: `${st.lastJob.provider} · ${timeAgo(st.lastJob.at)}` }, /* @__PURE__ */ import_react28.default.createElement("span", { className: cx("ab-small", st.lastJob.ok ? "ab-ok-text" : "ab-err-text") }, st.lastJob.ok ? `生成成功${st.lastJob.selfCheck?.summary ? " · 自检：" + st.lastJob.selfCheck.summary : ""}` : `失败：${st.lastJob.error || "未知原因"}`)) : null));
     }
 
     // client/src/pages/Voice.tsx
@@ -6846,7 +6802,7 @@ window.__ModuleLoader__.load({
         /* @__PURE__ */ import_react29.default.createElement(Row, { key: "m", label: "请求方式" }, f.select("voice.http.method", [{ value: "GET", label: "GET" }, { value: "POST", label: "POST" }], { width: 140 })),
         /* @__PURE__ */ import_react29.default.createElement(Row, { key: "h", label: "请求头", hint: "一行一个。多个头就多写几行" }, f.area("voice.http.headers", { size: "wide", rows: 2, placeholder: "Authorization: Bearer;你的token" })),
         String((draft.voice.http || {}).method || "GET").toUpperCase() !== "GET" ? /* @__PURE__ */ import_react29.default.createElement(Row, { key: "b", label: "请求体", hint: "{text} 换成要念的话（自动转义），{reqid} 换成每次不同的随机串" }, f.area("voice.http.body", { size: "wide", rows: 6, placeholder: '{"app":{"appid":"你的appid","token":"随便填","cluster":"volcano_tts"},"user":{"uid":"kith"},"audio":{"voice_type":"zh_female_wanwanxiaohe_moon_bigtts","encoding":"mp3"},"request":{"reqid":"{reqid}","text":"{text}"}}' })) : null
-      ] : null, /* @__PURE__ */ import_react29.default.createElement(Row, { label: "短回复变语音的概率", hint: "默认 10%；回复中存在非代码短气泡时可单条转语音，保留其余文字/表情" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "多短算短回复", hint: "默认 65 字以内才可能自动转成短语音" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行；本地接口不会把这里顶掉）" }, /* @__PURE__ */ import_react29.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react29.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react29.default.createElement(Btn, { small: true, onClick: async () => {
+      ] : null, /* @__PURE__ */ import_react29.default.createElement(Row, { label: "短回复变语音的概率", hint: "默认 10%；回复中存在非代码短气泡时可单条转语音，保留其余文字/表情" }, f.percent("voice.autoChance")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "多短算短回复", hint: "默认 65 字以内才可能自动转成短语音" }, f.range("voice.autoMaxChars", 10, 200, 5, (v) => v + " 字")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "表情和语音分开发", hint: "语音条里的表情 / emoji 不念出来，语音发完再单独补一条文字发出去（没有表情就不补）；关掉 = 表情直接丢掉，不补发" }, f.sw("voice.emojiSeparate")), /* @__PURE__ */ import_react29.default.createElement(Row, { label: "试听", hint: "用这一页现在的设置试听（没保存也行）" }, /* @__PURE__ */ import_react29.default.createElement("div", { className: "ab-flex" }, /* @__PURE__ */ import_react29.default.createElement("input", { className: "ab-input", value: txt, onChange: (e) => setTxt(e.target.value) }), /* @__PURE__ */ import_react29.default.createElement(Btn, { small: true, onClick: async () => {
         setSrc("");
         const r = await post("/voice/test", { text: txt, voice: draft.voice });
         if (r.ok) setSrc("data:" + (r.mime || "audio/mpeg") + ";base64," + (r.data || ""));
@@ -7041,10 +6997,10 @@ window.__ModuleLoader__.load({
       const tabs = (0, import_react30.useMemo)(() => {
         const out = [];
         if (imageOn) out.push({ id: "imagegen", label: "生图", render: () => /* @__PURE__ */ import_react30.default.createElement(ImageGen, { st: props.st, draft: props.draft, setDraft: props.setDraft, save: props.save, toast: props.toast }) });
-        if (videoOn) out.push({ id: "video", label: "生视频", render: () => /* @__PURE__ */ import_react30.default.createElement(Video, { draft: props.draft, setDraft: props.setDraft, toast: props.toast, go: props.go }) });
+        if (videoOn) out.push({ id: "video", label: "生视频", render: () => /* @__PURE__ */ import_react30.default.createElement(Video, { draft: props.draft, setDraft: props.setDraft, toast: props.toast }) });
         if (stickersOn) out.push({ id: "stickers", label: "表情包", render: () => /* @__PURE__ */ import_react30.default.createElement(Stickers, { draft: props.draft, setDraft: props.setDraft, toast: props.toast }) });
         return out;
-      }, [imageOn, videoOn, stickersOn, props.st, props.draft, props.setDraft, props.toast, props.go]);
+      }, [imageOn, videoOn, stickersOn, props.st, props.draft, props.setDraft, props.toast]);
       return /* @__PURE__ */ import_react30.default.createElement(
         HubTabs,
         {
@@ -7064,7 +7020,7 @@ window.__ModuleLoader__.load({
       const tabs = (0, import_react30.useMemo)(() => [
         { id: "security", label: "安全与浏览器", render: () => /* @__PURE__ */ import_react30.default.createElement(Security, { st: props.st, draft: props.draft, setDraft: props.setDraft }) },
         { id: "localModel", label: "本地小模型", render: () => /* @__PURE__ */ import_react30.default.createElement(MindLocalModel, { toast: props.toast, usage: props.st.mind?.usage }) },
-        { id: "local", label: "本地接口与 FFmpeg", render: () => /* @__PURE__ */ import_react30.default.createElement(LocalApi, { draft: props.draft, setDraft: props.setDraft, toast: props.toast }) },
+        { id: "local", label: "FFmpeg", render: () => /* @__PURE__ */ import_react30.default.createElement(LocalApi, { draft: props.draft, setDraft: props.setDraft, toast: props.toast }) },
         { id: "env", label: "运行环境", render: () => /* @__PURE__ */ import_react30.default.createElement(RuntimeEnv, { toast: props.toast }) }
       ], [props.st, props.draft, props.setDraft, props.toast]);
       return /* @__PURE__ */ import_react30.default.createElement(
@@ -8576,7 +8532,7 @@ window.__ModuleLoader__.load({
       const voice = modOn(st, "voice");
       const image = cfg.imageGen;
       const imageModel = image.provider === "local" ? "本地部署 · Qwen Image 2.1" : image.provider === "codex" ? image.codex?.model : image.provider === "custom" ? "自定义接口" : image.model;
-      const imageLabel = !modOn(st, "imagegen") ? "模块已停用" : cfg.local?.image && image.provider !== "local" ? "优先使用本地接口" : !image.enabled ? "未启用" : imageModel ? (image.provider === "codex" ? "Codex · " : "") + imageModel : "尚未选择模型";
+      const imageLabel = !modOn(st, "imagegen") ? "模块已停用" : !image.enabled ? "未启用" : imageModel ? (image.provider === "codex" ? "Codex · " : "") + imageModel : "尚未选择模型";
       const chatModel = cfg.model.model || "跟随 DSH 默认";
       const sessionCount = Object.keys(st.sessions || {}).filter((k) => !k.startsWith("system:")).length;
       const capabilities = [

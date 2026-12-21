@@ -123,7 +123,7 @@ function VoiceImport({ s, toast, onChange }: { s: SongStatus; toast: ToastFn; on
   }
   return (
     <Fragment>
-      <Card title="音色模型" desc="插件不自带音色。把你有权使用的 RVC 模型导进来：.pth（可以带 .index），或者装着它们的 zip。只存在本机。自己训练的是 so-vits-svc 之类别的模型、或者想用自己的推理参数？去「本地接口」页接「翻唱换声」。">
+      <Card title="音色模型" desc="插件不自带音色。把你有权使用的 RVC 模型导进来：.pth（可以带 .index），或者装着它们的 zip。只存在本机。">
         <div
           className={'ab-drop' + (over ? ' over' : '')}
           role="button"
@@ -283,7 +283,7 @@ export function Song({ st, draft, setDraft, toast }: { st: PanelState; draft: Ki
         <Row label="伴奏音量">{f.range('song.instVolume', 0.1, 2, 0.05, (v) => Math.round(v * 100) + '%')}</Row>
         <Row label="只有管理员能点歌">{f.sw('song.ownerOnly')}</Row>
       </Card>
-      <Card fold="song-effects" title="翻唱效果" right={f.sw('song.enhance.enabled')} desc="换声前后的处理。关掉总开关就是最简单的「整条人声换一遍」。自动定调和音色校正要这个音色有「音色档案」（上面音色列表里生成）。本地接口接管翻唱时，这里的设置不起作用。">
+      <Card fold="song-effects" title="翻唱效果" right={f.sw('song.enhance.enabled')} desc="换声前后的处理。关掉总开关就是最简单的「整条人声换一遍」。自动定调和音色校正要这个音色有「音色档案」（上面音色列表里生成）。">
         {draft.song.enhance && draft.song.enhance.enabled !== false ? (
           <Fragment>
             <Row label="去混响" hint="分离出的人声先去掉混响、回声再换声；去完反而变噪的段落自动换回原人声">{f.sw('song.enhance.dereverb')}</Row>

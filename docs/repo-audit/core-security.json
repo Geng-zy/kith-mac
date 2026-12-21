@@ -60,7 +60,7 @@
     "area": "core",
     "owner": "core-runtime",
     "verdict": "keep",
-    "evidence": "59 行；0 内部依赖；被 15 个 src 文件引用（src/chat/images.js:3、src/features/stickers.js:8、src/local/local.js:11、src/core/img.js:7、src/core/media.js:6 等）；被 test/pure.test.js、test/qq-file.test.js 覆盖；导出 4 个纯函数（stickerSizeOk/imageSize/gifFrames/mimeOf）"
+    "evidence": "59 行；0 内部依赖；被 14 个 src 文件引用（src/chat/images.js:3、src/features/stickers.js:8、src/core/img.js:7、src/core/media.js:6 等）；被 test/pure.test.js、test/qq-file.test.js 覆盖；导出 4 个纯函数（stickerSizeOk/imageSize/gifFrames/mimeOf）"
   },
   {
     "path": "src/core/img.js",

@@ -153,7 +153,7 @@ export interface ConfigObject extends UnknownRecord {
   stickers: UnknownRecord
   diary: UnknownRecord
   qzoneSocial: UnknownRecord
-  local: UnknownRecord
+  local: { ffmpegPath?: string }
   imageGen: {
     localSteps?: number
     localModelPreset?: LocalImagePresetId

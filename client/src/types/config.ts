@@ -251,7 +251,7 @@ export interface VideoCustomConfig {
 }
 
 export interface VideoConfig {
-  provider: 'local' | 'minimax' | 'custom' | string
+  provider: 'minimax' | 'custom' | string
   confirmBeforeGenerate: boolean
   expandPrompt: boolean
   selfCheck: boolean
@@ -503,14 +503,7 @@ export interface KithConfig {
   stickers: StickersConfig
   diary: DiaryConfig
   local: {
-    tts: boolean
-    image: boolean
-    song: boolean
-    asr: boolean
-    video: boolean
-    videoTimeoutMin: number
     ffmpegPath: string
-    hashes: Record<string, string>
   }
   video?: VideoConfig
   qzoneSocial: {

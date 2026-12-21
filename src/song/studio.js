@@ -46,10 +46,9 @@ export { VOCAL_MIN_DB, mixArgs, rankCandidates, clipWindow, explainSongError } f
  *   sendText?: (chatId: string, text: string) => Promise<unknown>,
  *   say?: (o: { chatId: string, title: string, query: string, why: string, generated: boolean, error: string }) => Promise<unknown>,
  *   onSung?: (...a: unknown[]) => unknown,
- *   local?: { active: (k: string) => boolean, call: (k: string, payload: Record<string, unknown>, opts?: { signal?: AbortSignal }) => Promise<unknown> },
  * }} deps
  */
-export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say, onSung, local }) {
+export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say, onSung }) {
   const cfg = () => getConfig().song
   const P = () => withSystemFfmpeg(pathsOf(cfg().root || defaultRoot()), { find: () => findFfmpeg(getConfig().local?.ffmpegPath || '') })
   /** @type {{ running: boolean, step: string, log: string[], ok: boolean | null, message: string }} */
@@ -67,9 +66,7 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
       weights: existsSync(p.rmvpe) && existsSync(p.contentvec),
       separatorModel: separatorReady(p.separatorModels, String(cfg().separatorModel || '')),
     }
-    // 换声交给本地脚本时，不需要内置的 Applio / 预训练文件 / 音色模型（下载、分离、混音还是插件做）
-    const localSong = Boolean(local?.active?.('song'))
-    const ready = localSong ? ['python', 'separator', 'ffmpeg', 'separatorModel'].every((k) => parts[k]) : Object.values(parts).every(Boolean) && voices.length > 0
+    const ready = Object.values(parts).every(Boolean) && voices.length > 0
     return {
       enabled: cfg().enabled,
       ready,
@@ -95,7 +92,7 @@ export function createSongStudio({ getConfig, log, sendVoiceFile, sendText, say,
 
   // 做歌流水线在 session.js（队列与失败提示节流也跟着搬过去了）
   const session = createSession({
-    getConfig, log, local, say, sendText, onSung, sendVoiceFile,
+    getConfig, log, say, sendText, onSung, sendVoiceFile,
     P: () => P(), cfg: () => cfg(), status: () => status(),
   })
   const { request, requestAutonomous, convertSpeech, buildProfile } = session

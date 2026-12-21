@@ -116,7 +116,7 @@ test('DSH 识别只展示并下载实际选中的服务，历史语音按时间�
   const rows = [{ user_id: 1, time: 90, message: [rec('new')] }, { user_id: 1, time: 30, message: [rec('old')] }, { user_id: 1, time: 60, message: 'CQ string' }]
   voiceModule.setup({
     config: () => normalize({ ownerQQ: '1' }),
-    core: { hub: { localTranscribe: async (seg) => seg.data.file }, local: {}, http: { body: async () => ({}) }, onebot: { call: async () => ({ messages: rows }) } },
+    core: { hub: { localTranscribe: async (seg) => seg.data.file }, http: { body: async () => ({}) }, onebot: { call: async () => ({ messages: rows }) } },
     dsh: { get: () => stt }, log, route: (path, fn) => routes.set(path, fn), rule() {}, tool() {}, on() {}, onDispose() {}, every() {},
   })
   const call = (path) => routes.get('/voice/' + path)({})

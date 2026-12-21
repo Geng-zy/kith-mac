@@ -175,7 +175,6 @@ QQ 管理员命令的参数或回执涉及隐私时，可用 `api.command({ name
 | `onebot` | QQ 网关：`call(action, params, { timeoutMs })`、`state` |
 | `channels` | 平台连接与 L2 能力矩阵：`get(platform)`、`list()`、`of(chatId/personId)`、`features(ref)`、`can(ref, cap)`、`require(ref, cap, reason?)`；新模块可直接用 `api.features` / `api.can` / `api.require`（缺失能力时抛出 `FeatureUnavailableError`） |
 | `qr` | 统一扫码会话管理器（按模块/渠道隔离，禁止跨 provider 读取与向前端泄露 `credential`）：`create(provider, opts)`、`poll(provider, id)`、`get(provider, id)`、`cancel(provider, id)`、`list(provider)`、`dispose()` |
-| `local` | 本地接口（「本地接口」页那四项）：`active(slot)` `call(slot, 参数)` |
 | `groupRoles` | 她在各群的身份：`get(群号)` `canManage(role)` `label(role)` |
 | `mutes` | 闭嘴状态：`muted(chatId)` `set(chatId, 分钟)` `clear(chatId)` |
 | `ask(opts)` | 同 `api.ask` |
@@ -336,7 +335,7 @@ return function Panel({ settings, save, toast }) {
 | `imagegen` | 生图 | `enabled()` `generate(描述) → Buffer`（注册 `draw_image` 工具；模块模拟测试器兼容 `qq_draw_image` 别名） |
 | `song` | 翻唱 | `request({ song, pitch, chatId })` `search(关键词)` `status()` `install()`（注册 `song_cover` 工具；模拟测试器兼容 `qq_song_cover` 别名） |
 | `video-understand` | 视频理解 | `understand(input)` `extractFrames(opts)` `clearCache()` `stats()` |
-| `video` | 生视频 | 注册 `generate_video` 工具（local / MiniMax Hailuo / 自定义 HTTP + 确认门控 + 4 帧自检；模拟测试器兼容 `qq_generate_video` 别名） |
+| `video` | 生视频 | 注册 `generate_video` 工具（MiniMax Hailuo / 自定义 HTTP + 确认门控 + 4 帧自检；模拟测试器兼容 `qq_generate_video` 别名） |
 | `bili` | Bilibili | `status()` `inspectVideo(idOrUrl)` `client` `gallery` `formatDurationSec` `canonicalVideoUrl`（工具：`bili_inspect_video`/`bili_search`/`bili_share`/`bili_dynamic`） |
 | `image-recovery` | 图片上下文恢复 | `status()` `recoverInput(session, event)`；图片拒收或整轮输入被拒时保留文字与原记录，防止会话死锁 |
 | `input-rejection-notice` | 连续输入拒绝提醒 | `status()`；同一会话连续两轮出现 `SensitiveContentDetected` 输入拒绝时提醒管理员 |
