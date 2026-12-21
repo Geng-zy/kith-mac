@@ -1,0 +1,16 @@
+[
+  {
+    "path": "client/src/lib/runtimeEnv.ts",
+    "area": "client",
+    "owner": "client-runtime",
+    "verdict": "keep",
+    "evidence": "53 行，严格 TypeScript（0 any / 0 @ts-*）；提供运行环境工作台的纯函数辅助（formatDiskBytes 字节格式化、summarizePackages 锁定包摘要、venvStatusMeta 状态徽章映射、binarySourceLabel 来源文案与 totalCacheBytes 缓存汇总）；被 client/src/pages/RuntimeEnv.tsx 与 client/src/index.ts 调用，由 test/panel-mind.test.js 覆盖验证。"
+  },
+  {
+    "path": "client/src/pages/RuntimeEnv.tsx",
+    "area": "client",
+    "owner": "client-runtime",
+    "verdict": "keep",
+    "evidence": "412 行，严格 TypeScript TSX（0 any / 0 @ts-* / 0 内联 style）；承载「系统 → 安全与本地运行 → 运行环境」子标签工作台（共享底座与空间总览 + 只读模型权重折叠列表、5 套受管 venv 状态/修复/ConfirmInline 二次确认卸载、白名单安全缓存单项与一键清理），通过 postRuntime 附带 x-kith-runtime: 1 头调用后端安全接口并具备卸载防泄漏与并发请求序保护；被 client/src/pages/HubPages.tsx 挂载，通过亮/暗 × 宽/窄四视口实拍复核与 test/panel-mind.test.js 验证。"
+  }
+]

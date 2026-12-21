@@ -762,3 +762,67 @@ export interface BiliShotsResponse {
   pageSize: number
   totalPages: number
 }
+
+export type RuntimeVenvId = 'mind' | 'imagegen' | 'song-separator' | 'song-applio' | 'voice-edge'
+
+export interface RuntimeVenvItem {
+  id: RuntimeVenvId
+  label: string
+  description: string
+  path: string
+  exists: boolean
+  healthy: boolean
+  busy: boolean
+  busyReason: string
+  bytes: number
+  packages: readonly string[]
+  isolationNote: string
+  repairRoute: string
+}
+
+export interface RuntimeModelItem {
+  id: string
+  label: string
+  path: string
+  exists: boolean
+  bytes: number
+  userOwned: boolean
+}
+
+export interface RuntimeCacheItem {
+  id: string
+  label: string
+  description: string
+  path: string
+  exists: boolean
+  bytes: number
+}
+
+export interface RuntimeSharedBase {
+  runtimeRoot: string
+  legacyPending: boolean
+  uv: { installed: boolean; version: string; path: string; bytes: number }
+  python: { installed: boolean; version: string; path: string; bytes: number }
+  ffmpeg: { ready: boolean; source: string; path: string; bytes: number; repairRoute: string }
+  rubberband: { ready: boolean; source: string; path: string; bytes: number; version: string }
+}
+
+export interface RuntimeOverviewResponse {
+  scannedAt: number
+  totalBytes: number
+  sharedBase: RuntimeSharedBase
+  venvs: RuntimeVenvItem[]
+  models: RuntimeModelItem[]
+  caches: RuntimeCacheItem[]
+}
+
+export interface RuntimeCacheClearResponse {
+  cleared: Array<{ id: string; path: string; freedBytes: number }>
+  freedBytes: number
+}
+
+export interface RuntimeUninstallResponse {
+  id?: RuntimeVenvId
+  removedPath?: string
+  freedBytes?: number
+}

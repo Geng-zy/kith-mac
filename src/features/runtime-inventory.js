@@ -14,7 +14,7 @@ import { probeFfmpegStatus } from '../core/tools-managed.js'
 import { dataDir as defaultDataDir } from '../core/store.js'
 import {
   assertSafeManagedPath, checkVenvHealth, clearManagedDirContents, hasManagedPython,
-  isSameOrInside, looksLikeVenvDir, measurePathBytes, probeRubberbandStatus,
+  isSameOrInside, looksLikeVenvDir, measurePathBytes, measureSingleFileBytes, probeRubberbandStatus,
   removeManagedVenvDir, safeEnvParent, safeLstat, safeStat, samePath, sumUniquePathBytes,
 } from './runtime-fs.js'
 
@@ -148,11 +148,11 @@ export function createRuntimeInventory(deps = {}) {
     })
     const rbSt = probeRubberbandStatus(songRoot, effPath, MANAGED_BINARIES.rubberband.version)
 
-    const [uvBytes, pyBytes, ffBytes, rbBytes, venvItems, modelItems, cacheItems] = await Promise.all([
-      safeStat(uvPath)?.isFile() ? measurePathBytes(uvPath) : Promise.resolve(0),
+    const uvBytes = measureSingleFileBytes(uvPath)
+    const ffBytes = ffmpegSt.found ? measureSingleFileBytes(ffmpegSt.path) : 0
+    const rbBytes = rbSt.ready ? measureSingleFileBytes(rbSt.path) : 0
+    const [pyBytes, venvItems, modelItems, cacheItems] = await Promise.all([
       safeLstat(pyPath)?.isDirectory() ? measurePathBytes(pyPath) : Promise.resolve(0),
-      ffmpegSt.found ? measurePathBytes(ffmpegSt.path) : Promise.resolve(0),
-      rbSt.ready ? measurePathBytes(rbSt.path) : Promise.resolve(0),
       Promise.all(RUNTIME_VENV_SPECS.map(async (spec) => {
         const p = venvPaths[spec.id], { exists, healthy } = checkVenvHealth(p), { busy, busyReason } = busyStateFor(spec.id)
         const bytes = exists ? await measurePathBytes(p) : 0

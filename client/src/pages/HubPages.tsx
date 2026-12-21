@@ -12,6 +12,7 @@ import { MindInner, MindLocalModel } from './MindInner'
 import { MindNow } from './MindNow'
 import { Modules } from './Modules'
 import { Mood } from './Mood'
+import { RuntimeEnv } from './RuntimeEnv'
 import { Security } from './Security'
 import { Song } from './Song'
 import { Stickers } from './Stickers'
@@ -257,6 +258,7 @@ export function RuntimeHub(props: TabPageProps) {
     { id: 'security', label: '安全与浏览器', render: () => <Security st={props.st} draft={props.draft} setDraft={props.setDraft} /> },
     { id: 'localModel', label: '本地小模型', render: () => <MindLocalModel toast={props.toast} usage={props.st.mind?.usage} /> },
     { id: 'local', label: '本地接口与 FFmpeg', render: () => <LocalApi draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> },
+    { id: 'env', label: '运行环境', render: () => <RuntimeEnv toast={props.toast} /> },
   ], [props.st, props.draft, props.setDraft, props.toast])
   return (
     <HubTabs

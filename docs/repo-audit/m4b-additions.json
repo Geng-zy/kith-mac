@@ -4,7 +4,7 @@
     "area": "features",
     "owner": "features-runtime",
     "verdict": "keep",
-    "evidence": "270 行，零运行时依赖（仅依赖 node:fs、node:fs/promises、node:path，符合 features-service 分层）；提供非阻塞并发限流（默认 8）且绝不跟随软链的目录体积统计（measurePathBytes）、规范化路径去重汇总（sumUniquePathBytes）、macOS APFS 大小写不敏感安全的强路径校验（realpathSync.native、拒绝系统根/主目录/个人文件夹与软链逃逸）、venv 目录形态守卫（looksLikeVenvDir）、带删除前二次校验防 TOCTOU 的缓存清空/venv 卸载原语，以及 Rubber Band/托管 Python/venv 健康探针；被 src/features/runtime-inventory.js 调用，由 test/unit/runtime-inventory.test.js 覆盖验证。"
+    "evidence": "296 行，零运行时依赖（仅依赖 node:fs、node:fs/promises、node:path，符合 features-service 分层）；提供非阻塞并发限流（默认 8）且绝不跟随软链的目录体积统计（measurePathBytes）、单二进制软链真实体积统计（measureSingleFileBytes）、规范化路径去重汇总（sumUniquePathBytes）、全平台大小写不敏感的强路径校验（realpathSync.native、拒绝系统根/主目录/个人文件夹与含大小写变体的祖先/目标软链逃逸）、venv 目录形态守卫（looksLikeVenvDir）、带删除前二次校验防 TOCTOU 的缓存清空/venv 卸载原语，以及 Rubber Band/托管 Python/venv 健康探针；被 src/features/runtime-inventory.js 调用，由 test/unit/runtime-inventory.test.js 覆盖验证。"
   },
   {
     "path": "src/features/runtime-inventory.js",

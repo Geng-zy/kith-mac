@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'bili', label: 'Bilibili', modules: ['bili'], search: 'B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享' },
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
-    { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI' },
+    { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI 运行环境 磁盘 占用 缓存 清理 卸载 uv venv' },
     { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
@@ -165,6 +165,9 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['mind-local-model', '本地小模型', '一键安装 本地念头 MLX Python'],
     ['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测'],
     ['local-interface', '本地接口', '脚本 模板 GPT-SoVITS SD ComfyUI 本地服务'],
+    ['runtime-base', '共享底座与空间总览', 'Python uv FFmpeg Rubber Band 磁盘 占用 模型 搬迁'],
+    ['runtime-venvs', '托管运行环境', 'venv 虚拟环境 检查 修复 卸载 mind imagegen song voice'],
+    ['runtime-caches', '缓存与临时文件', 'uv hf 下载 缓存 清理 释放空间'],
   ],
   extensions: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
   backup: [
@@ -179,7 +182,12 @@ export function sectionSubTabFor(pageId: string, section: string): string | unde
   if (pageId === 'memory') return section.startsWith('knowledge-') ? 'knowledge' : 'memory'
   if (pageId === 'audio') return section.startsWith('song-') ? 'song' : section.startsWith('asr-') ? 'asr' : 'tts'
   if (pageId === 'visual') return section.startsWith('video-') ? 'video' : section.startsWith('stickers-') ? 'stickers' : 'imagegen'
-  if (pageId === 'runtime') return section === 'mind-local-model' ? 'localModel' : section.startsWith('local-') ? 'local' : 'security'
+  if (pageId === 'runtime') {
+    if (section === 'mind-local-model') return 'localModel'
+    if (section.startsWith('local-')) return 'local'
+    if (section.startsWith('runtime-')) return 'env'
+    return 'security'
+  }
   if (pageId === 'extensions') return section.startsWith('market-') ? 'market' : 'installed'
   return undefined
 }
@@ -200,7 +208,7 @@ export function availableSubTabsFor(
       ...(modOn(st, 'stickers') ? ['stickers'] : []),
     ]
   }
-  if (pageId === 'runtime') return ['security', 'localModel', 'local']
+  if (pageId === 'runtime') return ['security', 'localModel', 'local', 'env']
   if (pageId === 'extensions') return ['installed', 'market']
   return null
 }

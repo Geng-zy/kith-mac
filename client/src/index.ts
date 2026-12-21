@@ -38,7 +38,9 @@ import { MindInput, MindSettings } from './pages/MindSettings'
 import { MindMemory, Mood } from './pages/Mood'
 import { Overview } from './pages/Overview'
 import { Platforms } from './pages/Platforms'
+import { RuntimeEnv } from './pages/RuntimeEnv'
 import { Security } from './pages/Security'
+import { binarySourceLabel, formatDiskBytes, summarizePackages, totalCacheBytes, venvStatusMeta } from './lib/runtimeEnv'
 
 export { inject, apply, KithPage, WhaleIcon }
 
@@ -99,7 +101,13 @@ export const __panelTest = {
   PANEL_CACHE,
   About,
   Backup,
+  RuntimeEnv,
   Security,
+  formatDiskBytes,
+  summarizePackages,
+  venvStatusMeta,
+  binarySourceLabel,
+  totalCacheBytes,
   Platforms,
   PaintGallery,
   useField,

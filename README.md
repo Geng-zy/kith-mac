@@ -80,7 +80,7 @@ DeepSeek Harness (desktop / web / headless)
 ### 4. 多引擎语音、生图、表情库与 RVC 翻唱
 - **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Kith/pyenv`，与翻唱解耦）、macOS 系统 `say`、自定义 HTTP TTS 与本地脚本；ASR 支持平台自带转文字、云端 ASR 与本地脚本，支持语音条变声（TTS + RVC）。
 - **生图与本地推理**：支持 `openai`、`seedream`、`xai`、`gemini`、`sensenova`、`comfyui`（Direct Workflow）、`custom`、`codex` 与 Apple Silicon `local`（MFLUX 多模型预设：`Z-Image-Turbo` 16GB 推荐 / `FLUX.2-klein` 轻快 / `Qwen Image 2.1` 支持改画，支持 `auto` / `hf-mirror` / 魔搭 `modelscope` / Hugging Face 多源下载、`truststore` 防 SSL 断连、自定义仓库或本机目录与 `.safetensors` 画风 LoRA），配合「她的形象」多图参考与画作库。
-- **本地小模型（MLX）与环境整合**：支持一键在 `~/Kith/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；统一下载缓存至 `~/Kith/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`darwin/arm64` SHA-256 校验安装到 `~/Kith/bin/ffmpeg`）、精简 `Applio/.venv` 非推理依赖，大幅节省磁盘空间。
+- **本地小模型（MLX）与统一运行环境治理**：支持一键在 `~/Kith/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；共享底座 `uv 0.13.7` 与托管 `Python 3.13.18` 统一收口于 `~/Kith/runtime/`（老用户升级后首次启动自动零软链搬迁并原地修正全部 venv），跨 5 套受管 venv 强对齐公共包以利用 macOS APFS 零拷贝共享，统一下载缓存至 `~/Kith/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`~/Kith/bin/ffmpeg`）；可在面板「**系统 → 安全与本地运行 → 运行环境**」一站式查看底座/环境/模型/缓存磁盘占用、触发一键修复、安全清理白名单缓存或行内二次确认卸载单个虚拟环境（绝不误删模型权重与心智数据）。
 - **翻唱（`song`）**：网易云搜歌下载（Node 24 原生分块断点下载 + 镜像兜底）→ `audio-separator`（默认 Leap Xe Roformer）人声伴奏分离 → `Applio` RVC 变声与混音 → 语音条发送；面板支持六组件自检、音色导入与取消进行中任务。
 - **表情库与知识库**：MD5 + dHash 去重与 WebP 可选转换、按平台 `caps` 自动降级；Markdown / TXT 知识库支持 `(mtimeMs, size)` 内存索引缓存、符号链接防护与会话级 `scope` 隔离。
 
@@ -107,7 +107,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > 升级提示：若此前已通过该命令安装过，再次用 `dsh-kith-latest.tgz` 命令行升级时请加上 `--force`（避免命中 `pnpm` URL 缓存），或直接在 Kith 面板「系统 → 关于」点击一键更新。
 
 ### 方式二：下载 GitHub Release 离线 `.tgz` 安装
-1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-3.1.0.tgz`（或 `dsh-kith-latest.tgz`）。
+1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-3.2.0.tgz`（或 `dsh-kith-latest.tgz`）。
 2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/kith/`。
 3. 先 `⌘ + Q` 退出 DeepSeek Harness 桌面端，再使用 DSH CLI 离线安装（零外部运行依赖，离线直接完成）：
    ```bash
@@ -165,7 +165,7 @@ dsh plugin --profile desktop add ./dsh-kith-*.tgz
 <img src="docs/screenshots/kith-stickers.png" alt="视觉创作 · 表情包" width="100%">
 <img src="docs/screenshots/kith-song.png" alt="语音与翻唱 · 六组件体检" width="100%">
 
-<p><strong>系统运维、安全运行与扩展管理</strong> · 备份与恢复、安全与本地运行（SSRF/浏览器/本地模型/FFmpeg）、扩展与模块管理</p>
+<p><strong>系统运维、安全运行与扩展管理</strong> · 备份与恢复、安全与本地运行（SSRF/浏览器/本地模型/FFmpeg/运行环境盘点与清理）、扩展与模块管理</p>
 <img src="docs/screenshots/kith-backup.png" alt="备份与恢复" width="100%">
 <img src="docs/screenshots/kith-security.png" alt="安全与本地运行" width="100%">
 <img src="docs/screenshots/kith-modules.png" alt="扩展与模块" width="100%">

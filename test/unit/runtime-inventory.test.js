@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import { createRuntimeInventory } from '../../src/features/runtime-inventory.js'
-import { hasManagedPython, measurePathBytes } from '../../src/features/runtime-fs.js'
+import { assertSafeManagedPath, hasManagedPython, isSafeAllowedRoot, measurePathBytes, measureSingleFileBytes } from '../../src/features/runtime-fs.js'
 import { registerRuntimeRoutes } from '../../src/features/runtime-routes.js'
 import { createImageGen } from '../../src/features/imagegen.js'
 import { createLocalModel } from '../../src/mind-adapter/local-runner.js'
@@ -620,4 +620,83 @@ test('Task 1 探针接缝：local-runner status().starting 与 createImageGen().
   assert.deepEqual(genWithLocal.localStatus(), { running: true, pending: 2, stage: 'download' })
   const genNoLocal = createImageGen({ getConfig: () => ({}) })
   assert.equal(genNoLocal.localStatus(), null)
+})
+
+test('M4-C Task 0 回归：全平台大小写禁区拦截、祖先软链逃逸拦截与单二进制软链体积统计', async (t) => {
+  isolateRuntimeEnvs(t)
+  const fakeHome = mkdtempSync(join(tmpdir(), 'kith-rtinv-t0-'))
+  t.after(() => rmSync(fakeHome, { recursive: true, force: true }))
+  const outside = mkdtempSync(join(tmpdir(), 'kith-rtinv-out-'))
+  t.after(() => rmSync(outside, { recursive: true, force: true }))
+
+  // (a) 全平台大小写不敏感禁区与系统根校验
+  assert.equal(isSafeAllowedRoot('/USERS', fakeHome), false)
+  assert.equal(isSafeAllowedRoot(join(fakeHome, 'DOWNLOADS'), fakeHome), false)
+  const ciCheck = assertSafeManagedPath(join(fakeHome, '.DSH', 'plugins-data', 'kith'), {
+    allowedRoots: [join(fakeHome, '.DSH', 'plugins-data')],
+    forbiddenRoots: [join(fakeHome, '.dsh')],
+    label: '测试目录',
+    homeDir: fakeHome,
+  })
+  assert.equal(ciCheck.ok, false)
+
+  // (b) 祖先软链逃逸：~/Kith 本身是软链指向外部目录时，任何落在该祖先下的操作均应拦截
+  const outsideCache = join(outside, 'cache', 'uv')
+  touch(join(outsideCache, 'blob.bin'), Buffer.alloc(200, 1))
+  symlinkSync(outside, join(fakeHome, 'Kith'))
+  const invAnc = createRuntimeInventory({
+    homeDir: fakeHome,
+    dataDirPath: join(fakeHome, '.dsh', 'plugins-data', 'kith'),
+    pathEnv: '',
+  })
+  const ancRes = await invAnc.clearCache({ target: 'uv-cache' })
+  assert.equal(ancRes.ok, false)
+  assert.match(ancRes.message, /符号链接|安全/)
+  assert.equal(existsSync(join(outsideCache, 'blob.bin')), true, '祖先软链逃逸绝不能删除外部文件')
+
+  // 严格祖先软链（位于 homeDir 与 matchedRoot 之间，且带大小写变体前缀）同样必须拦截
+  const ancHome = mkdtempSync(join(tmpdir(), 'kith-rtinv-strictanc-'))
+  t.after(() => rmSync(ancHome, { recursive: true, force: true }))
+  const outsideSub = join(outside, 'custom-sub', 'uv')
+  touch(join(outsideSub, 'keep.whl'), Buffer.alloc(100, 7))
+  symlinkSync(outside, join(ancHome, 'CustomLink'))
+  const matchedUpper = join(ancHome.toUpperCase(), 'CustomLink', 'custom-sub')
+  const strictAncCheck = assertSafeManagedPath(join(matchedUpper, 'uv'), {
+    allowedRoots: [matchedUpper],
+    forbiddenRoots: [join(ancHome, '.dsh')],
+    label: '自定义缓存',
+    homeDir: ancHome,
+  })
+  assert.equal(strictAncCheck.ok, false, '大小写变体下的严格祖先软链也必须 fail-closed 拦截')
+  assert.equal(existsSync(join(outsideSub, 'keep.whl')), true)
+
+  // (c) 单二进制软链（如 Homebrew ffmpeg / rubberband）统计真实文件大小，而目录 measurePathBytes 仍绝不跟随软链
+  const binHome = mkdtempSync(join(tmpdir(), 'kith-rtinv-bin-'))
+  t.after(() => rmSync(binHome, { recursive: true, force: true }))
+  const realFf = join(outside, 'cellar', 'ffmpeg')
+  const realRb = join(outside, 'cellar', 'rubberband')
+  touch(realFf, Buffer.alloc(1234, 3))
+  touch(realRb, Buffer.alloc(567, 4))
+  chmodSync(realFf, 0o755)
+  chmodSync(realRb, 0o755)
+  const linkFf = join(binHome, 'Kith', 'bin', 'ffmpeg')
+  const linkRb = join(binHome, 'Kith', 'rvc', 'bin', 'rubberband')
+  mkdirSync(dirname(linkFf), { recursive: true })
+  mkdirSync(dirname(linkRb), { recursive: true })
+  symlinkSync(realFf, linkFf)
+  symlinkSync(realRb, linkRb)
+
+  assert.equal(measureSingleFileBytes(linkFf), 1234)
+  assert.equal(await measurePathBytes(linkFf), 0, 'measurePathBytes 仍严格不跟随软链')
+
+  const invBin = createRuntimeInventory({
+    homeDir: binHome,
+    dataDirPath: join(binHome, '.dsh', 'plugins-data', 'kith'),
+    pathEnv: '',
+  })
+  const ovBin = await invBin.getOverview({ refresh: true })
+  assert.equal(ovBin.sharedBase.ffmpeg.ready, true)
+  assert.equal(ovBin.sharedBase.ffmpeg.bytes, 1234)
+  assert.equal(ovBin.sharedBase.rubberband.ready, true)
+  assert.equal(ovBin.sharedBase.rubberband.bytes, 567)
 })

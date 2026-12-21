@@ -35,6 +35,15 @@ export const post = <T extends object = Record<string, unknown>>(p: string, body
     ...(o.signal ? { signal: o.signal } : {}),
   })
 
+/** 运行环境安全治理写接口专用请求：附带 x-kith-runtime: 1 面板来源校验头。 */
+export const postRuntime = <T extends object = Record<string, unknown>>(p: string, body?: unknown, o: ApiGetOptions = {}): Promise<ApiResponse<T>> =>
+  requestJson<T>(p, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-kith-runtime': '1' },
+    body: JSON.stringify(body || {}),
+    ...(o.signal ? { signal: o.signal } : {}),
+  })
+
 export const clipboard = async (text: string): Promise<boolean | void> => {
   const p = primitives()
   return p.writeClipboard?.(text)

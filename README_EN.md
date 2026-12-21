@@ -80,7 +80,7 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 ### 4. Multi-Engine Voice, ImageGen, Stickers & RVC Song Covers
 - **TTS & ASR**: **Doubao / Volcano v3** (Seed-TTS 1.0/2.0 matching & presets), **Fish Audio** (multi-key pool & balance check), **Breeze**, **Edge-TTS** (reusing existing `Applio/.venv` or isolated lightweight `~/Kith/pyenv` decoupled from `rvc/`), macOS `say`, custom HTTP TTS, and local scripts; Cloud/DSH/local ASR + RVC voice conversion.
 - **Image Generation & Local MLX/MFLUX**: Supports `openai`, `seedream`, `xai`, `gemini`, `sensenova`, `comfyui`, `custom`, `codex`, and Apple Silicon `local` (16GB-friendly MFLUX presets `Z-Image-Turbo` / `FLUX.2-klein` / `Qwen-Image-2.1` with legacy Qwen compatibility, `truststore` SSL fix, `auto`/`hf-mirror`/`modelscope`/`huggingface` multi-source downloads, custom models, and local `.safetensors` style LoRAs), plus multi-reference appearance images and local gallery.
-- **Shared Runtime & Cache Consolidation**: Unified `~/Kith/cache/{uv,hf}` across Python installers, shared `~/Kith/bin/ffmpeg` reuse/SHA-256 managed install, pruned headless `Applio/.venv` (excluding `gradio`/`tensorboard`/`fastapi`/etc.), and local `Qwen3.5-9B-mlx4` inner-thought inference.
+- **Unified Runtime Governance & APFS Deduplication**: Shared `uv 0.13.7` and managed `Python 3.13.18` live cleanly under `~/Kith/runtime/` (upgraded installations auto-migrate from legacy `~/Kith/mind/` with zero symlinks left behind and in-place venv rewriting), cross-environment package alignment maximizes macOS APFS copy-on-write sharing across all 5 managed venvs alongside unified `~/Kith/cache/{uv,hf}`, shared `~/Kith/bin/ffmpeg`, and local `Qwen3.5-9B-mlx4` inner-thought inference. Manage disk usage, one-click repair, whitelisted cache cleanup, and confirmed venv removal (preserving models and mind data) from **System → Security & Local Runtime → Runtime Environment**.
 - **RVC Cover Songs (`song`)**: Netease search & Node 24 native resumable download → `audio-separator` (Leap Xe default) → `Applio` RVC conversion & remix → voice note delivery.
 
 ### 5. 24/7 Reliability & Security Hardening
@@ -105,7 +105,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > Upgrade tip: If you previously installed via this URL, append `--force` when upgrading via `dsh-kith-latest.tgz` (to bypass `pnpm` URL caching), or click **One-Click Update** in Kith **System → About**.
 
 ### Option B: Offline `.tgz` Release Install
-1. Download `dsh-kith-3.1.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
+1. Download `dsh-kith-3.2.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
 2. Create a backup from **System → Backup & Restore** before upgrading.
 3. Quit DeepSeek Harness Desktop (`⌘ + Q`) and install offline using the DSH CLI (zero runtime `dependencies` required):
    ```bash

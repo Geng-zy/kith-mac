@@ -2,6 +2,22 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 3.2.0
+
+### 3.2.0（Milestone 4 运行环境统一治理、依赖锁死与桌面级运行环境工作台）
+- **M4-A1：单一真相源依赖清单、翻唱环境变量修复与 `package-lock.json` 锁定**
+  - 修复 `src/song/pipeline/` 下 4 个 DSP Python 脚本（`gender_check.py`、`key_plan.py`、`tone_match.py`、`voice_profile.py`）仍读取旧 `AURABOT_*` 环境变量与 `~/Aurabot/rvc/Applio` 默认路径的 Bug，统一按 `KITH_*` > `AURABOT_*` > `~/Kith/rvc/Applio` 解析，保持全部音频 DSP 算法零改动。
+  - 建立 `src/core/runtime-manifest.js` 单一真相源：固定共享底座 `Python 3.13.18` 与 `uv 0.13.7`、集中收口 5 套受管 venv（`mind` / `imagegen` / `song-separator` / `song-applio` / `voice-edge`）与白名单缓存目录，精确锁定 `modelscope==1.37.0` 并将 `edge-tts==7.3.1` 归位，跨环境强对齐 `mlx` / `mlx-metal` / `truststore` / `numpy` / `safetensors` / `tokenizers` / `tqdm` 以最大化触发 macOS APFS 零拷贝共享。
+  - 生成并提交干净的 `package-lock.json`（保持零运行时 `dependencies`），新增全套依赖漂移防护单测。
+- **M4-A2：共享底座彻底搬迁至 `~/Kith/runtime`（零旧软链残留）**
+  - 将共享 `uv` 与托管 Python `3.13.18` 默认根目录从 `~/Kith/mind/{bin/uv,python}` 彻底搬迁至 `~/Kith/runtime/{bin/uv,python}`，并新增 `src/core/runtime-migrate.js` 在首次启动及关键运行入口自动完成跨设备安全搬迁、新旧目录合并与全部受管 venv（含自定义 `song.root`）的 `pyvenv.cfg` / `bin/python*` 符号链接原子重写与健康自检，不在旧路径遗留软链。
+- **M4-B：统一运行环境盘点与安全治理后端 API**
+  - 新增 `src/features/runtime-fs.js`、`src/features/runtime-inventory.js` 与 `src/features/runtime-routes.js`，暴露 `GET /runtime/overview`（非阻塞限流只读异步盘点、30s TTL + 并发单飞去重 + `scanEpoch` 防旧快照回写）、`POST /runtime/cache/clear` 与 `POST /runtime/env/uninstall`（均受 `POST_ONLY` 与 `x-kith-runtime: 1` 头守卫保护）。
+  - 补齐心智本地模型 `starting`、本地生图 `localStatus` 与 `edgeInstallStatus` 并发防重入三处运行探针；建立全平台大小写不敏感禁区校验、`realpathSync.native` + 祖先软链逃逸拦截、venv 结构校验、互斥锁与删除前二次复核，硬保护 `mind.sqlite`、人格卡、配置、模型权重、外部 `~/.dsh/qwen-studio/venv` 与用户个人文件夹。
+- **M4-C：现代桌面级「运行环境」工作台与 v3.2.0 整期发布**
+  - 修复跨平台大小写禁区比对在 Linux CI 上的边界差异、补齐祖先软链逃逸复核及单可执行软链（如 Homebrew `ffmpeg` / `rubberband`）真实体积统计。
+  - 在「系统 → 安全与本地运行」新增「运行环境」子标签工作台（`client/src/pages/RuntimeEnv.tsx`）：支持受管总空间与共享底座（`uv` / `Python 3.13.18` / `FFmpeg` / `Rubber Band` + 只读模型权重折叠明细）盘点、5 套受管 venv 状态/隔离说明/一键检查修复与行内二次确认卸载、以及白名单缓存单项与一键安全清理；同步接入 `⌥ K` 全局搜索、亮/暗双主题与宽/窄四视口视觉验收。
+
 ## 3.1.0
 
 ### 3.1.0（Milestone 3 全感官平台层、视觉记忆闭环、16GB 本地生图升级与现实世界感知）

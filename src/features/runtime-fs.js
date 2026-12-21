@@ -8,7 +8,6 @@ import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { lstat, readdir, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path'
 
-const IS_CASE_INSENSITIVE = process.platform === 'darwin'
 const SYSTEM_ROOTS = Object.freeze(['/', '/Users', '/System', '/Library', '/Applications', '/usr', '/bin', '/sbin', '/etc', '/var', '/private', '/Volumes'])
 const USER_PROTECTED_SUBDIRS = Object.freeze(['Desktop', 'Documents', 'Downloads', 'Library', 'Pictures', 'Movies', 'Music', 'Public'])
 
@@ -19,20 +18,26 @@ export const safeStat = (p) => statSync(p, { throwIfNoEntry: false })
 /** 使用 realpathSync.native 获取规范真实路径（在 macOS APFS 下返回磁盘真实大小写）。 @param {string} p */
 export const safeRealpath = (p) => { try { return realpathSync.native(p) } catch { return '' } }
 
-/** 规范化路径用于边界比较（macOS 下按大小写不敏感对齐，防止 APFS 大小写绕过）。 @param {string} p */
+/** 规范化路径用于边界比较（全平台大小写不敏感，确保 Linux CI 与 macOS APFS 具有一致的禁区拦截能力）。 @param {string} p */
 function normPath(p) {
-  const n = resolvePath(p).replace(/\/+$/, '') || '/'
-  return IS_CASE_INSENSITIVE ? n.toLowerCase() : n
+  return (resolvePath(p).replace(/\/+$/, '') || '/').toLowerCase()
 }
 
 /** @param {string} a @param {string} b */
 export const samePath = (a, b) => Boolean(a && b) && normPath(a) === normPath(b)
 
-/** 判断 a 是否与 b 相同或严格位于 b 目录之下（macOS 大小写不敏感安全）。 @param {string} a @param {string} b */
+/** 判断 a 是否与 b 相同或严格位于 b 目录之下（全平台大小写不敏感安全）。 @param {string} a @param {string} b */
 export function isSameOrInside(a, b) {
   const na = normPath(a)
   const nb = normPath(b)
   return na === nb || na.startsWith(nb === '/' ? '/' : nb + '/')
+}
+
+/** 统计单个可执行文件体积（允许跟随该单文件自身的符号链接，如 Homebrew 入口；绝不用于目录）。 @param {string} filePath */
+export function measureSingleFileBytes(filePath) {
+  if (!filePath) return 0
+  const st = safeStat(filePath)
+  return st?.isFile() ? st.size : 0
 }
 
 /**
@@ -155,7 +160,30 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
     return { ok: false, message: `${label}不在允许的托管目录范围内，拒绝操作` }
   }
 
+  // 逐级检查从 homeDir（含 realpath 别名）到 matchedRoot 的祖先段，按大小写不敏感前缀切片防 APFS 大小写绕过
+  if (homeDir) {
+    const bases = [...new Set([resolvePath(homeDir), safeRealpath(homeDir)].filter(Boolean))]
+    for (const base of bases) {
+      if (!isSameOrInside(matchedRoot, base)) continue
+      const baseClean = base.replace(/\/+$/, '') || '/'
+      if (!matchedRoot.toLowerCase().startsWith(baseClean.toLowerCase())) {
+        return { ok: false, message: `${label}的祖先路径与用户目录不匹配，出于安全原因拒绝操作` }
+      }
+      const suffix = matchedRoot.slice(baseClean.length).replace(/^\/+/, '')
+      let anc = matchedRoot.slice(0, baseClean.length)
+      for (const part of suffix.split(sep).filter(Boolean)) {
+        anc = join(anc, part)
+        if (safeLstat(anc)?.isSymbolicLink()) {
+          return { ok: false, message: `${label}的祖先托管目录包含符号链接，出于安全原因拒绝操作` }
+        }
+      }
+    }
+  }
+
   const rel = relative(matchedRoot, resolved)
+  if (rel.startsWith('..') || isAbsolute(rel)) {
+    return { ok: false, message: `${label}路径与托管根目录不匹配，拒绝操作` }
+  }
   const parts = rel.split(sep).filter(Boolean)
   let cur = matchedRoot
   if (safeLstat(cur)?.isSymbolicLink()) {
@@ -173,10 +201,16 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
     if (!targetStat.isDirectory()) return { ok: false, message: `${label}不是常规目录，拒绝操作` }
     const realTarget = safeRealpath(resolved)
     const realRoot = safeRealpath(matchedRoot)
-    if (!realTarget || !realRoot || samePath(realTarget, realRoot) || !isSameOrInside(realTarget, realRoot)) {
+    const realHome = homeDir ? safeRealpath(homeDir) : ''
+    const effHome = realHome || homeDir
+    if (!realTarget || !realRoot || !isSafeAllowedRoot(realRoot, effHome) || samePath(realTarget, realRoot) || !isSameOrInside(realTarget, realRoot)) {
       return { ok: false, message: `${label}真实路径逃逸托管根目录，出于安全原因拒绝操作` }
     }
-    for (const rf of [...normForbidden, ...realForbidden]) {
+    if (SYSTEM_ROOTS.some((s) => samePath(realTarget, s)) || (effHome && isSameOrInside(effHome, realTarget))) {
+      return { ok: false, message: `${label}真实路径指向系统或用户根目录，出于安全原因拒绝操作` }
+    }
+    const realExtraProtected = realHome ? USER_PROTECTED_SUBDIRS.map((sub) => join(realHome, sub)) : []
+    for (const rf of [...normForbidden, ...realForbidden, ...realExtraProtected]) {
       if (isSameOrInside(realTarget, rf) || isSameOrInside(rf, realTarget)) {
         return { ok: false, message: `${label}真实路径命中受保护目录，出于安全原因拒绝操作` }
       }
@@ -185,7 +219,7 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
   return { ok: true, resolved }
 }
 
-/** 校验目标目录结构是否确实像 Python venv（含 pyvenv.cfg、bin/python 入口或空目录），防止误删非 venv 目录。 @param {string} dirPath */
+/** 校验目标目录结构是否像 Python venv（含 pyvenv.cfg、bin/python 或空目录）。 @param {string} dirPath */
 export function looksLikeVenvDir(dirPath) {
   if (!safeLstat(dirPath)?.isDirectory()) return true
   if (safeLstat(join(dirPath, 'pyvenv.cfg'))?.isFile()) return true
@@ -193,11 +227,7 @@ export function looksLikeVenvDir(dirPath) {
   try { return readdirSync(dirPath).length === 0 } catch { return false }
 }
 
-/** 清空缓存目录内容（统计后删除前执行二次安全检查防 TOCTOU 软链替换）。
- * @param {string} dirPath
- * @param {() => { ok: boolean, message?: string }} [recheck]
- * @returns {Promise<{ ok: true, freedBytes: number } | { ok: false, message: string, freedBytes: 0 }>}
- */
+/** 清空缓存目录内容（删除前二次安全检查防 TOCTOU）。 @param {string} dirPath @param {() => { ok: boolean, message?: string }} [recheck] @returns {Promise<{ ok: true, freedBytes: number } | { ok: false, message: string, freedBytes: 0 }>} */
 export async function clearManagedDirContents(dirPath, recheck) {
   if (!safeLstat(dirPath)?.isDirectory()) return { ok: true, freedBytes: 0 }
   const freedBytes = await measurePathBytes(dirPath)
@@ -209,11 +239,7 @@ export async function clearManagedDirContents(dirPath, recheck) {
   return { ok: true, freedBytes }
 }
 
-/** 安全删除单个受管 venv 目录（统计后删除前执行二次安全检查防 TOCTOU）。
- * @param {string} dirPath
- * @param {() => { ok: boolean, message?: string }} [recheck]
- * @returns {Promise<{ ok: true, freedBytes: number } | { ok: false, message: string, freedBytes: 0 }>}
- */
+/** 安全删除单个受管 venv 目录（删除前二次安全检查防 TOCTOU）。 @param {string} dirPath @param {() => { ok: boolean, message?: string }} [recheck] @returns {Promise<{ ok: true, freedBytes: number } | { ok: false, message: string, freedBytes: 0 }>} */
 export async function removeManagedVenvDir(dirPath, recheck) {
   if (!safeLstat(dirPath)?.isDirectory()) return { ok: true, freedBytes: 0 }
   const freedBytes = await measurePathBytes(dirPath)

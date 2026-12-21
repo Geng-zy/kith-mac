@@ -172,6 +172,44 @@ window.fetch = async (url, init) => {
     window.__PREVIEW_MIND_SETTINGS__ = base
     return JSON_OK({ ok: true, values: base.values || {}, saved: base.saved || {} })
   }
+  if (path.startsWith('/runtime/overview')) {
+    const baseOv = window.__PREVIEW_RUNTIME_OVERVIEW__
+      || (state === 'empty' ? window.__PREVIEW_EMPTY_API__['/runtime/overview'] : fixtures['/runtime/overview'])
+    return JSON_OK(JSON.parse(JSON.stringify(baseOv || { ok: true })))
+  }
+  if (path === '/runtime/cache/clear') {
+    const hdr = init && init.headers ? (init.headers['x-kith-runtime'] || init.headers['X-Kith-Runtime']) : ''
+    if (hdr !== '1') return JSON_OK({ ok: false, message: '请从面板发起操作', cleared: [], freedBytes: 0 })
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const target = typeof body.target === 'string' ? body.target : 'all'
+    const cur = window.__PREVIEW_RUNTIME_OVERVIEW__ || JSON.parse(JSON.stringify(fixtures['/runtime/overview'] || { caches: [] }))
+    const cleared = []
+    let freedBytes = 0
+    for (const c of cur.caches || []) {
+      if (target === 'all' || c.id === target) {
+        if (c.bytes > 0) { cleared.push({ id: c.id, path: c.path, freedBytes: c.bytes }); freedBytes += c.bytes; c.bytes = 0 }
+      }
+    }
+    cur.totalBytes = Math.max(0, (cur.totalBytes || 0) - freedBytes)
+    window.__PREVIEW_RUNTIME_OVERVIEW__ = cur
+    return JSON_OK({ ok: true, message: freedBytes > 0 ? '缓存清理完成' : '缓存目录已是空的', cleared, freedBytes })
+  }
+  if (path === '/runtime/env/uninstall') {
+    const hdr = init && init.headers ? (init.headers['x-kith-runtime'] || init.headers['X-Kith-Runtime']) : ''
+    if (hdr !== '1') return JSON_OK({ ok: false, message: '请从面板发起操作' })
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    if (body.confirm !== true) return JSON_OK({ ok: false, message: '请先二次确认（confirm: true）后再卸载运行环境' })
+    const cur = window.__PREVIEW_RUNTIME_OVERVIEW__ || JSON.parse(JSON.stringify(fixtures['/runtime/overview'] || { venvs: [] }))
+    const hit = (cur.venvs || []).find((v) => v.id === body.id)
+    if (!hit) return JSON_OK({ ok: false, message: '未知的受管运行环境' })
+    const freedBytes = hit.bytes || 0
+    hit.exists = false; hit.healthy = false; hit.bytes = 0
+    cur.totalBytes = Math.max(0, (cur.totalBytes || 0) - freedBytes)
+    window.__PREVIEW_RUNTIME_OVERVIEW__ = cur
+    return JSON_OK({ ok: true, id: hit.id, removedPath: hit.path, freedBytes, message: '已卸载 ' + hit.label + '（模型权重与用户数据已完整保留）' })
+  }
   if (fixtures[path.split('?')[0]]) return JSON_OK(state === 'empty' ? window.__PREVIEW_EMPTY_API__[path.split('?')[0]] || fixtures[path.split('?')[0]] : fixtures[path.split('?')[0]])
   if (path.startsWith('/persona/get')) {
     const id = new URLSearchParams(path.split('?')[1] || '').get('id') || 'default'
@@ -281,6 +319,22 @@ const boot = async () => {
     '/logs': { ok: true, entries: [] },
     '/bili/shots': { ok: true, items: [], total: 0, page: 1, pageSize: 12, totalPages: 1 },
     '/bili/status': { ok: true, active: false, videoUnderstandReady: false, account: { loggedIn: false, paused: false, pauseReason: '', pausedAt: 0, mid: '', uname: '', hasBuvid: false, updatedAt: 0 }, shotsCount: 0, maxEntries: 48, throttleSec: 60, queueLimit: 1 },
+    '/runtime/overview': {
+      ok: true,
+      scannedAt: 1767240000000,
+      totalBytes: 0,
+      sharedBase: {
+        runtimeRoot: '/Users/kith/Kith/runtime',
+        legacyPending: false,
+        uv: { installed: false, version: '0.13.7', path: '/Users/kith/Kith/runtime/bin/uv', bytes: 0 },
+        python: { installed: false, version: '3.13.18', path: '/Users/kith/Kith/runtime/python', bytes: 0 },
+        ffmpeg: { ready: false, source: 'missing', path: '/Users/kith/Kith/bin/ffmpeg', bytes: 0, repairRoute: '/local/ffmpeg/install' },
+        rubberband: { ready: false, source: 'missing', path: '/Users/kith/Kith/rvc/bin/rubberband', bytes: 0, version: '4.0.0' },
+      },
+      venvs: [],
+      models: [],
+      caches: [],
+    },
   }
   renderPanel()
 }

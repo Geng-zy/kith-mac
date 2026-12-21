@@ -12562,5 +12562,188 @@
     ],
     "loraCount": 0,
     "loraValid": true
+  },
+  "/runtime/overview": {
+    "ok": true,
+    "scannedAt": 1767240000000,
+    "totalBytes": 14820410368,
+    "sharedBase": {
+      "runtimeRoot": "/Users/kith/Kith/runtime",
+      "legacyPending": false,
+      "uv": {
+        "installed": true,
+        "version": "0.13.7",
+        "path": "/Users/kith/Kith/runtime/bin/uv",
+        "bytes": 38912000
+      },
+      "python": {
+        "installed": true,
+        "version": "3.13.18",
+        "path": "/Users/kith/Kith/runtime/python",
+        "bytes": 168427520
+      },
+      "ffmpeg": {
+        "ready": true,
+        "source": "managed",
+        "path": "/Users/kith/Kith/bin/ffmpeg",
+        "bytes": 76546048,
+        "repairRoute": "/local/ffmpeg/install"
+      },
+      "rubberband": {
+        "ready": true,
+        "source": "managed",
+        "path": "/Users/kith/Kith/rvc/bin/rubberband",
+        "bytes": 2457600,
+        "version": "4.0.0"
+      }
+    },
+    "venvs": [
+      {
+        "id": "mind",
+        "label": "心智本地小模型",
+        "description": "Apple Silicon MLX 本地内心推理（mlx-lm）",
+        "path": "/Users/kith/Kith/mind/env",
+        "exists": true,
+        "healthy": true,
+        "busy": false,
+        "busyReason": "",
+        "bytes": 1245708288,
+        "packages": ["mlx==0.32.4", "mlx-metal==0.32.4", "mlx-lm==0.31.2", "huggingface-hub==1.10.2", "numpy==2.4.4", "safetensors==0.7.0", "tokenizers==0.22.2", "tqdm==4.67.3"],
+        "isolationNote": "huggingface-hub 1.x 与 imagegen 存在上游版本冲突，公共包与其余环境对齐以触发 APFS 零拷贝共享。",
+        "repairRoute": "/mind/local/install"
+      },
+      {
+        "id": "imagegen",
+        "label": "本地生图（MFLUX）",
+        "description": "Apple Silicon MFLUX 本地文生图与参考图改画",
+        "path": "/Users/kith/Kith/imagegen/env",
+        "exists": true,
+        "healthy": true,
+        "busy": false,
+        "busyReason": "",
+        "bytes": 1824522240,
+        "packages": ["mflux==0.22.0", "modelscope==1.37.0", "mlx==0.32.4", "mlx-metal==0.32.4", "truststore==0.10.5", "numpy==2.4.4"],
+        "isolationNote": "mflux 固定依赖 huggingface-hub 0.36.x，需与 mind 独立隔离；MLX 与基础包对齐共享 uv 缓存。",
+        "repairRoute": "/image/local/install"
+      },
+      {
+        "id": "song-separator",
+        "label": "翻唱人声分离",
+        "description": "audio-separator 伴奏/人声/和声分离管线",
+        "path": "/Users/kith/Kith/rvc/env",
+        "exists": true,
+        "healthy": true,
+        "busy": false,
+        "busyReason": "",
+        "bytes": 2319282176,
+        "packages": ["audio-separator==0.44.0", "torch==2.11.0", "numpy==2.4.4", "tqdm==4.67.3"],
+        "isolationNote": "audio-separator 要求 PyTorch 2.11+，与 Applio RVC 的 PyTorch 2.7 存在上游冲突，因此独立隔离。",
+        "repairRoute": "/song/install"
+      },
+      {
+        "id": "song-applio",
+        "label": "翻唱音色转换（Applio RVC）",
+        "description": "Applio RVC 音色转换与特征检索管线",
+        "path": "/Users/kith/Kith/rvc/Applio/.venv",
+        "exists": true,
+        "healthy": true,
+        "busy": false,
+        "busyReason": "",
+        "bytes": 2841640960,
+        "packages": ["torch==2.7.1", "torchaudio==2.7.1", "faiss-cpu==1.10.0"],
+        "isolationNote": "Applio 锁定特定 PyTorch 与音频 DSP 栈，与分离环境独立维护。",
+        "repairRoute": "/song/install"
+      },
+      {
+        "id": "voice-edge",
+        "label": "语音合成（Edge TTS）",
+        "description": "微软 Edge 免费在线神经网络语音合成",
+        "path": "/Users/kith/Kith/pyenv",
+        "exists": false,
+        "healthy": false,
+        "busy": false,
+        "busyReason": "",
+        "bytes": 0,
+        "packages": ["edge-tts==7.3.1"],
+        "isolationNote": "轻量独立环境，仅含 edge-tts，零重型机器学习依赖。",
+        "repairRoute": "/voice/install"
+      }
+    ],
+    "models": [
+      {
+        "id": "mind-models",
+        "label": "心智本地小模型权重",
+        "path": "/Users/kith/Kith/mind/models",
+        "exists": true,
+        "bytes": 2362232012,
+        "userOwned": false
+      },
+      {
+        "id": "imagegen-models",
+        "label": "本地生图模型权重",
+        "path": "/Users/kith/Kith/imagegen/models",
+        "exists": true,
+        "bytes": 2952790016,
+        "userOwned": false
+      },
+      {
+        "id": "rvc-separator-models",
+        "label": "人声分离模型",
+        "path": "/Users/kith/Kith/rvc/separator-models",
+        "exists": true,
+        "bytes": 387973120,
+        "userOwned": false
+      },
+      {
+        "id": "rvc-models",
+        "label": "RVC 音色模型（用户资产）",
+        "path": "/Users/kith/Kith/rvc/models",
+        "exists": true,
+        "bytes": 161061273,
+        "userOwned": true
+      }
+    ],
+    "caches": [
+      {
+        "id": "uv-cache",
+        "label": "uv 包下载与 wheel 缓存",
+        "description": "共享 Python 包安装缓存，清理后下次安装依赖会重新拉取",
+        "path": "/Users/kith/Kith/cache/uv",
+        "exists": true,
+        "bytes": 324009984
+      },
+      {
+        "id": "hf-cache",
+        "label": "Hugging Face / 魔搭缓存",
+        "description": "模型分片下载中转缓存，不影响已落地模型目录",
+        "path": "/Users/kith/Kith/cache/hf",
+        "exists": true,
+        "bytes": 115343360
+      },
+      {
+        "id": "mind-downloads",
+        "label": "心智模型下载临时目录",
+        "description": "心智小模型安装过程的临时中转文件",
+        "path": "/Users/kith/Kith/mind/downloads",
+        "exists": false,
+        "bytes": 0
+      },
+      {
+        "id": "rvc-cache",
+        "label": "翻唱任务工作缓存",
+        "description": "伴奏分离与翻唱混音产生的临时音频",
+        "path": "/Users/kith/Kith/rvc/cache",
+        "exists": true,
+        "bytes": 40894464
+      },
+      {
+        "id": "rvc-downloads",
+        "label": "翻唱依赖下载临时目录",
+        "description": "翻唱环境安装期的临时安装包",
+        "path": "/Users/kith/Kith/rvc/downloads",
+        "exists": false,
+        "bytes": 0
+      }
+    ]
   }
 }

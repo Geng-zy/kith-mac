@@ -12,6 +12,20 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v3.2.0 · Milestone 4 运行环境与依赖治理（M4-A1 ~ M4-C 整期验收）
+
+- **变更范围**：
+  - **M4-A1（`f002eae0`）**：修复翻唱管线 4 个 DSP `.py` 脚本 `AURABOT_*` 环境变量与 `~/Aurabot/rvc/Applio` 默认路径 Bug（零 DSP 算法改动）；建立 `src/core/runtime-manifest.js` 单一真相源（固定 `Python 3.13.18` / `uv 0.13.7`、收口 5 套 venv 与安全缓存白名单、锁定 `modelscope==1.37.0` 与 `edge-tts==7.3.1`、跨环境公共包 APFS 零拷贝对齐）；提交 `package-lock.json`（零运行时 `dependencies`）并补齐依赖漂移单测；
+  - **M4-A2（`15e362be`）**：将共享 `uv` 与托管 Python 默认根目录从 `~/Kith/mind/{bin/uv,python}` 彻底搬迁至 `~/Kith/runtime/{bin/uv,python}`；实现 `src/core/runtime-migrate.js` 零软链搬迁（含 `EXDEV` 跨设备保真回退、新旧目录合并）、全部受管 venv 与自定义 `extraVenvDirs` 原地原子重写及进程级幂等单次触发；
+  - **M4-B（`37ed16b7`）**：修复 `runtime-migrate.js` 3 处边界（首次恢复自愈扫描、合并双向冲突保源、悬空软链准确计数）；补齐心智 `starting`、本地生图 `localStatus` 与 `edgeInstallStatus` 并发守卫三处探针；构建 `runtime-fs.js` / `runtime-inventory.js` / `runtime-routes.js` 统一非阻塞盘点与白名单缓存清理/受控 venv 卸载深模块，挂载 `GET /runtime/overview`、`POST /runtime/cache/clear`、`POST /runtime/env/uninstall`（`POST_ONLY` + `x-kith-runtime: 1`）并加固 macOS APFS 大小写、TOCTOU 与互斥锁防护；
+  - **M4-C（本批收官）**：
+    - Task 0：将禁区/系统根/个人文件夹路径校验升级为全平台大小写不敏感（修复 Ubuntu CI 失败）、补齐 `homeDir` 到 `matchedRoot` 祖先软链逃逸复核与单二进制软链（Homebrew `ffmpeg`/`rubberband`）真实体积统计；
+    - Task 1 & 2：新增 `client/src/lib/runtimeEnv.ts` 与 `client/src/pages/RuntimeEnv.tsx`，在「系统 → 安全与本地运行」接入「运行环境」第 4 子标签及 `⌥ K` 全局搜索与 3 个分区锚点，同步 `api-fixtures.json`、`state.live.json` 与 `ui-preview.mjs`，完成亮/暗 × 宽（1360×900）/窄（640×900）四视口实拍复核（0 溢出、0 JS 错、对比度 `>= 4.5:1`）；
+    - Task 3：同步 `package.json` 与 `package-lock.json` 至 `3.2.0`、更新全套双语文档与 `docs/repo-audit/` 清单，双视角代码审查收口并正式发布 `v3.2.0`。
+- **门禁与测试**：`build:client`、`inventory`（待审 0）、`typecheck`（0 error / 0 any / 0 @ts-*）、`lint`（0 warning / 0 error）、`arch:check`（0 violation）、`check`、`ui-shot.mjs`（`runtime` + 18 页 × 3 态 + 四视口实拍复核）、`caffeinate -dimsu npm test`（全量 fast 单测 + 全量 110 项 E2E）与 `npm run verify -- --skip-remote` 100% 通过。
+
+---
+
 ## v3.1.0 · Milestone 3 全感官平台层、本地生图升级与现实世界感知（M3-A ~ M3-D2 整期验收）
 
 - **变更范围**：

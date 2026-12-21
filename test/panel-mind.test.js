@@ -441,10 +441,10 @@ test('合并容器页：分段页签可按 jump.subTab 切换，且仅在安全�
   const rt = render(panel.RuntimeHub, { ...baseProps, jump: { subTab: 'localModel' } })
   const hubTabs = findAll(rt, panel.HubTabs)[0]
   assert.ok(hubTabs, 'RuntimeHub 渲染 HubTabs')
-  assert.deepEqual([...hubTabs.props.tabs.map((t) => t.id)], ['security', 'localModel', 'local'])
+  assert.deepEqual([...hubTabs.props.tabs.map((t) => t.id)], ['security', 'localModel', 'local', 'env'])
   const renderedHub = render(panel.HubTabs, hubTabs.props)
   const tabButtons = findAll(renderedHub, 'button').filter((b) => b.props.role === 'tab')
-  assert.equal(tabButtons.length, 3)
+  assert.equal(tabButtons.length, 4)
   assert.equal(tabButtons[1].props['aria-selected'], true, 'jump.subTab=localModel 时选中本地小模型页签')
   assert.equal(findAll(renderedHub, panel.MindLocalModel).length, 1, 'RuntimeHub 唯一承载 MindLocalModel')
 
@@ -467,8 +467,9 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   assert.deepEqual(idsOf('runtime', 'security'), ['security-remote', 'security-download', 'security-web', 'security-browser'])
   assert.deepEqual(idsOf('runtime', 'localModel'), ['mind-local-model'])
   assert.deepEqual(idsOf('runtime', 'local'), ['local-ffmpeg', 'local-interface'])
+  assert.deepEqual(idsOf('runtime', 'env'), ['runtime-base', 'runtime-venvs', 'runtime-caches'])
   // 不传 subTab（用于全局搜索）返回所有已启用分区
-  assert.equal(idsOf('runtime').length, 7)
+  assert.equal(idsOf('runtime').length, 10)
 
   // mind Hub
   assert.deepEqual(idsOf('mind', 'now'), ['mind-feelings'])
@@ -505,4 +506,42 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   const localNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'local'), subTab: 'local' })
   assert.ok(localNav && localNav.type === 'nav', 'runtime/local 有 2 个分区时渲染 SectionNav')
   assert.equal(findAll(localNav, 'button').length, 2)
+  const envNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'env'), subTab: 'env' })
+  assert.ok(envNav && envNav.type === 'nav', 'runtime/env 有 3 个分区时渲染 SectionNav')
+  assert.equal(findAll(envNav, 'button').length, 3)
+})
+
+test('RuntimeEnv 纯逻辑辅助与导航搜索词契约', () => {
+  const { panel } = setupPanel()
+  assert.equal(panel.formatDiskBytes(0), '0 B')
+  assert.equal(panel.formatDiskBytes(-5), '0 B')
+  assert.equal(panel.formatDiskBytes(512), '512 B')
+  assert.equal(panel.formatDiskBytes(1536), '1.5 KB')
+  assert.equal(panel.formatDiskBytes(12.4 * 1024 * 1024), '12.4 MB')
+  assert.equal(panel.formatDiskBytes(5.62 * 1024 * 1024 * 1024), '5.62 GB')
+
+  assert.equal(panel.summarizePackages([]), '独立环境（按项目需求清单托管）')
+  assert.equal(panel.summarizePackages(['a==1', 'b==2']), 'a==1 · b==2')
+  assert.equal(panel.summarizePackages(['a==1', 'b==2', 'c==3', 'd==4', 'e==5']), 'a==1 · b==2 · c==3 · d==4 等共 5 项')
+
+  assert.deepEqual({ ...panel.venvStatusMeta({ exists: true, healthy: true, busy: true }) }, { label: '运行中', tone: 'warn' })
+  assert.deepEqual({ ...panel.venvStatusMeta({ exists: false, healthy: false, busy: false }) }, { label: '未安装', tone: 'dim' })
+  assert.deepEqual({ ...panel.venvStatusMeta({ exists: true, healthy: true, busy: false }) }, { label: '已就绪', tone: 'ok' })
+  assert.deepEqual({ ...panel.venvStatusMeta({ exists: true, healthy: false, busy: false }) }, { label: '异常', tone: 'err' })
+  assert.equal(panel.binarySourceLabel('managed'), 'Kith 托管')
+  assert.equal(panel.binarySourceLabel('homebrew'), 'Homebrew')
+  assert.equal(panel.binarySourceLabel('missing'), '未检测到')
+  assert.equal(panel.totalCacheBytes([
+    { id: 'uv-cache', label: 'uv', description: '', path: '/a', exists: true, bytes: 100 },
+    { id: 'hf-cache', label: 'hf', description: '', path: '/b', exists: false, bytes: 999 },
+  ]), 100)
+
+  const runtimeTab = panel.TABS.find((t) => t.id === 'runtime')
+  for (const kw of ['运行环境', '磁盘', '缓存', '清理', '卸载', 'uv', 'venv']) {
+    assert.ok((runtimeTab?.search || '').includes(kw), 'runtime 搜索缺少关键词：' + kw)
+  }
+  assert.deepEqual([...panel.availableSubTabsFor('runtime', { modules: [] })], ['security', 'localModel', 'local', 'env'])
+  assert.equal(panel.sectionSubTabFor('runtime', 'runtime-base'), 'env')
+  assert.equal(panel.sectionSubTabFor('runtime', 'runtime-venvs'), 'env')
+  assert.equal(panel.sectionSubTabFor('runtime', 'runtime-caches'), 'env')
 })
