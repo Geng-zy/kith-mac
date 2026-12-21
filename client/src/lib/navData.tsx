@@ -36,7 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { id: 'qq', label: '会话', icon: 'chat', pages: [
     { id: 'access', label: '权限与白名单', search: '白名单 管理员 群管 改资料 QQ 命令 好友申请 生图白名单 授权 通知' },
-    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入' },
+    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入 去人机味 自检 霸总 套话' },
     { id: 'model', label: '聊天模型', search: 'AI 大模型 视觉 看图 图片 思考强度 长会话压缩' },
   ] },
   { id: 'media', label: '创作与媒体', icon: 'sparkles', pages: [
@@ -116,6 +116,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['qq-merge', '连发合并', '多条消息 等待 攒消息'],
     ['qq-history', '跨群阅读与会话上下文', '跨群 看别的群 历史 接上聊天 扩展线索'],
     ['qq-reply-output', '回复正文与超时', '思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限 撤回 撤回消息 识趣回应 正在输入'],
+    ['qq-humanize', '发前去人机味自检', '去人机味 人机味 女频 装深沉 霸总 套话 自检 改写 DeepSeek Flash 思考等级'],
     ['qq-interject', '群聊插话与限制', '主动接话 插嘴 频率 冷却 群限制'],
     ['qq-brakes', '安全刹车', '限速 互聊 防刷屏'],
     ['qq-group-overrides', '按群单独设置', '单独一个群 主动插话'],

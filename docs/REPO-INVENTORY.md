@@ -29,7 +29,7 @@
 | `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
 | `CHANGELOG.md` | config | root | 3438 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
-| `client/client.js` | client-build | client | 9891 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `client/client.js` | client-build | client | 10010 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 27 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 1 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -62,7 +62,7 @@
 | `client/src/pages/Backup.tsx` | client-src | client | — | 3 | 1 | 保留 | client-pages | 303 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Bili.tsx` | client-src | client | — | 1 | 0 | 保留 | client-ui | Phase 2-B1 任务 2 新增 Bilibili 面板工作台（复用 QrLoginCard、策略开关与 .ab-shots 分页相册），受 test/client-build.test.js 覆盖。 |
 | `client/src/pages/Diary.tsx` | client-src | client | — | 2 | 1 | 保留 | client-pages | 248 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
-| `client/src/pages/Group.tsx` | client-src | client | — | 1 | 1 | 保留 | client-pages | 297 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
+| `client/src/pages/Group.tsx` | client-src | client | — | 1 | 2 | 保留 | client-pages | 297 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/HubPages.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | v2.2.0 分段页签合并容器模块（MindHub/MemoryHub/AudioHub/VisualHub/RuntimeHub/ExtensionsHub 与 HubTabs），遵循 Modern Web Guidance ARIA tabs 规范，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js。 |
 | `client/src/pages/Identity.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 250 行；前端功能页 TSX 模块（拆分 PersonaEditor 与 MindVersions 后精简），通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/pages/ImageGen.tsx` | client-src | client | — | 3 | 2 | 保留 | client-pages | 466 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |

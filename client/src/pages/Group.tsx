@@ -1,9 +1,153 @@
 import React, { useEffect, useState } from 'react'
-import { get } from '../lib/api'
+import { errMsg, get } from '../lib/api'
 import { cx, pct, setPath } from '../lib/format'
-import type { KithConfig, DraftSetter, GoFn, GroupsTitlesResponse, MemberFilterRule, SecretaryLogItem, SecretaryResponse, SecretaryStats } from '../types'
-import { Btn, Card, ListArea, Row, Select, Switch } from '../components/Primitives'
+import type {
+  ChatHumanizeConfig,
+  ChatHumanizeEffort,
+  ChatHumanizeMode,
+  ChatHumanizeModelSource,
+  DraftSetter,
+  GoFn,
+  GroupsTitlesResponse,
+  HostModelItem,
+  KithConfig,
+  MemberFilterRule,
+  ModelsListResponse,
+  SecretaryLogItem,
+  SecretaryResponse,
+  SecretaryStats,
+} from '../types'
+import { Btn, Card, ListArea, Row, Seg, Select, Switch, type SelectOption } from '../components/Primitives'
 import { useField } from '../components/FormKit'
+
+function HumanizeCard({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
+  const f = useField(draft, setDraft)
+  const raw = draft.chat?.humanize
+  const h: ChatHumanizeConfig = {
+    mode: raw?.mode || 'smart',
+    modelSource: raw?.modelSource || 'auto-flash',
+    customModel: {
+      provider: raw?.customModel?.provider || '',
+      model: raw?.customModel?.model || '',
+    },
+    effort: raw?.effort || 'low',
+    timeoutMs: typeof raw?.timeoutMs === 'number' ? raw.timeoutMs : 7000,
+  }
+  const showModelParams = h.mode === 'smart' || h.mode === 'always'
+  const needsCustomModels = showModelParams && h.modelSource === 'custom'
+  const [modelsState, setModelsState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle')
+  const [models, setModels] = useState<HostModelItem[]>([])
+  const [modelsErr, setModelsErr] = useState('')
+
+  useEffect(() => {
+    if (!needsCustomModels) {
+      if (modelsState === 'error') { setModelsState('idle'); setModelsErr('') }
+      return
+    }
+    if (modelsState !== 'idle') return
+    let cancelled = false
+    setModelsState('loading')
+    get<ModelsListResponse>('/models')
+      .then((r) => {
+        if (cancelled) return
+        if (r && r.ok !== false) { setModels(r.list || []); setModelsErr(''); setModelsState('loaded') }
+        else { setModels([]); setModelsErr(r?.message || '读不到模型列表'); setModelsState('error') }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return
+        setModels([])
+        setModelsErr('连不上插件：' + errMsg(e))
+        setModelsState('error')
+      })
+    return () => { cancelled = true }
+  }, [needsCustomModels, modelsState])
+
+  const patch = (next: Partial<ChatHumanizeConfig>) => setDraft(setPath(draft, 'chat.humanize', { ...h, ...next }))
+  const key = (m: { provider?: string; model?: string }) => (m.provider || '') + '::' + (m.model || '')
+  const customVal = h.customModel.provider && h.customModel.model ? key(h.customModel) : ''
+  const baseModelOpts: SelectOption<string>[] = [
+    {
+      value: '',
+      label: modelsState === 'loading' ? '加载模型列表中…' : '未指定（回退自动 Flash）',
+      desc: '留空时自动匹配当前渠道的 DeepSeek Flash',
+    },
+    ...models.map((m) => ({ value: key(m), label: m.name, desc: m.provider, group: m.provider })),
+  ]
+  const modelOpts = customVal && !baseModelOpts.some((o) => o.value === customVal)
+    ? baseModelOpts.concat([{
+        value: customVal,
+        label: h.customModel.model,
+        desc: modelsState === 'loading' ? '加载模型列表中…' : modelsState === 'error' ? '（模型列表暂不可用）' : '（DSH 里没找到）',
+      }])
+    : baseModelOpts
+
+  return (
+    <Card fold="qq-humanize" title="发前去人机味自检">
+      <Row label="检测模式" hint="智能漏斗仅在命中人机味特征或被洗空时触发单次轻改写；自然闲聊 0 延迟、0 额外开销。">
+        <Select<ChatHumanizeMode>
+          ariaLabel="检测模式"
+          value={h.mode}
+          width={280}
+          options={[
+            { value: 'smart', label: '智能漏斗（推荐，省 token）' },
+            { value: 'always', label: '每轮必检' },
+            { value: 'rules-only', label: '仅本地规则（0 token）' },
+            { value: 'off', label: '关闭' },
+          ]}
+          onChange={(mode) => patch({ mode })}
+        />
+      </Row>
+      {showModelParams ? (
+        <>
+          <Row label="自检模型" hint="自动模式会优先匹配当前聊天所在渠道的 DeepSeek Flash；仅本地小模型绝不调用远程 API。">
+            <Select<ChatHumanizeModelSource>
+              ariaLabel="自检模型"
+              value={h.modelSource}
+              width={280}
+              options={[
+                { value: 'auto-flash', label: '自动优先 DeepSeek Flash（默认）' },
+                { value: 'custom', label: '指定模型' },
+                { value: 'local', label: '仅本地小模型' },
+              ]}
+              onChange={(modelSource) => patch({ modelSource })}
+            />
+          </Row>
+          {h.modelSource === 'custom' ? (
+            <Row label="指定模型" hint="从 DSH 已配置模型中选择；留空或找不到时自动回退自动 Flash。" error={modelsErr || undefined}>
+              <Select<string>
+                ariaLabel="指定自检模型"
+                value={customVal}
+                width={280}
+                options={modelOpts}
+                onChange={(v) => {
+                  const [p = '', ...m] = v.split('::')
+                  patch({ customModel: v ? { provider: p, model: m.join('::') } : { provider: '', model: '' } })
+                }}
+              />
+            </Row>
+          ) : null}
+          <Row label="思考等级" hint="模型不支持思考等级时会自动安全省略，不会报错。">
+            <Seg<ChatHumanizeEffort>
+              value={h.effort}
+              onChange={(effort) => patch({ effort })}
+              options={[
+                { value: 'none', label: '不思考' },
+                { value: 'low', label: '低（推荐）' },
+                { value: 'medium', label: '中' },
+              ]}
+            />
+          </Row>
+          <Row label="单次超时（毫秒）" hint="范围 2000–15000，默认 7000；超时自动放行原文。">
+            {f.num('chat.humanize.timeoutMs', { min: 2000, max: 15000, step: 500, defaultValue: 7000, ariaLabel: '单次超时（毫秒）' })}
+          </Row>
+        </>
+      ) : null}
+      <div className="ab-note ab-mt-2">
+        命中 DeepSeek 装深沉/网文腔/客服腔时自动补写自然口语发出，绝不吞消息；超时原样放行。上方「自定义套话屏蔽词」也会联动触发改写。
+      </div>
+    </Card>
+  )
+}
 
 function MemberFilter({ draft, setDraft }: { draft: KithConfig; setDraft: DraftSetter }) {
   const value = draft.memberFilter || { enabled: true, rules: [] }
@@ -269,6 +413,7 @@ export function Group({ draft, setDraft, go }: { draft: KithConfig; setDraft: Dr
         </Row>
         <Row label="一轮最多等多久（分钟）" hint="模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30">{f.num('chat.turnTimeoutMinutes', { min: 0, max: 180 })}</Row>
       </Card>
+      <HumanizeCard draft={draft} setDraft={setDraft} />
       <MemberFilter draft={draft} setDraft={setDraft} />
       <TitleFilter draft={draft} setDraft={setDraft} />
       <Card fold="qq-brakes" title="安全刹车" desc="只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。">

@@ -648,7 +648,7 @@ window.__ModuleLoader__.load({
       ] },
       { id: "qq", label: "会话", icon: "chat", pages: [
         { id: "access", label: "权限与白名单", search: "白名单 管理员 群管 改资料 QQ 命令 好友申请 生图白名单 授权 通知" },
-        { id: "group", label: "回复规则", search: "群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入" },
+        { id: "group", label: "回复规则", search: "群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入 去人机味 自检 霸总 套话" },
         { id: "model", label: "聊天模型", search: "AI 大模型 视觉 看图 图片 思考强度 长会话压缩" }
       ] },
       { id: "media", label: "创作与媒体", icon: "sparkles", pages: [
@@ -723,6 +723,7 @@ window.__ModuleLoader__.load({
         ["qq-merge", "连发合并", "多条消息 等待 攒消息"],
         ["qq-history", "跨群阅读与会话上下文", "跨群 看别的群 历史 接上聊天 扩展线索"],
         ["qq-reply-output", "回复正文与超时", "思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限 撤回 撤回消息 识趣回应 正在输入"],
+        ["qq-humanize", "发前去人机味自检", "去人机味 人机味 女频 装深沉 霸总 套话 自检 改写 DeepSeek Flash 思考等级"],
         ["qq-interject", "群聊插话与限制", "主动接话 插嘴 频率 冷却 群限制"],
         ["qq-brakes", "安全刹车", "限速 互聊 防刷屏"],
         ["qq-group-overrides", "按群单独设置", "单独一个群 主动插话"],
@@ -2992,6 +2993,124 @@ window.__ModuleLoader__.load({
 
     // client/src/pages/Group.tsx
     var import_react15 = __toESM(require("react"), 1);
+    function HumanizeCard({ draft, setDraft }) {
+      const f = useField(draft, setDraft);
+      const raw = draft.chat?.humanize;
+      const h = {
+        mode: raw?.mode || "smart",
+        modelSource: raw?.modelSource || "auto-flash",
+        customModel: {
+          provider: raw?.customModel?.provider || "",
+          model: raw?.customModel?.model || ""
+        },
+        effort: raw?.effort || "low",
+        timeoutMs: typeof raw?.timeoutMs === "number" ? raw.timeoutMs : 7e3
+      };
+      const showModelParams = h.mode === "smart" || h.mode === "always";
+      const needsCustomModels = showModelParams && h.modelSource === "custom";
+      const [modelsState, setModelsState] = (0, import_react15.useState)("idle");
+      const [models, setModels] = (0, import_react15.useState)([]);
+      const [modelsErr, setModelsErr] = (0, import_react15.useState)("");
+      (0, import_react15.useEffect)(() => {
+        if (!needsCustomModels) {
+          if (modelsState === "error") {
+            setModelsState("idle");
+            setModelsErr("");
+          }
+          return;
+        }
+        if (modelsState !== "idle") return;
+        let cancelled = false;
+        setModelsState("loading");
+        get("/models").then((r) => {
+          if (cancelled) return;
+          if (r && r.ok !== false) {
+            setModels(r.list || []);
+            setModelsErr("");
+            setModelsState("loaded");
+          } else {
+            setModels([]);
+            setModelsErr(r?.message || "读不到模型列表");
+            setModelsState("error");
+          }
+        }).catch((e) => {
+          if (cancelled) return;
+          setModels([]);
+          setModelsErr("连不上插件：" + errMsg(e));
+          setModelsState("error");
+        });
+        return () => {
+          cancelled = true;
+        };
+      }, [needsCustomModels, modelsState]);
+      const patch = (next) => setDraft(setPath(draft, "chat.humanize", { ...h, ...next }));
+      const key = (m) => (m.provider || "") + "::" + (m.model || "");
+      const customVal = h.customModel.provider && h.customModel.model ? key(h.customModel) : "";
+      const baseModelOpts = [
+        {
+          value: "",
+          label: modelsState === "loading" ? "加载模型列表中…" : "未指定（回退自动 Flash）",
+          desc: "留空时自动匹配当前渠道的 DeepSeek Flash"
+        },
+        ...models.map((m) => ({ value: key(m), label: m.name, desc: m.provider, group: m.provider }))
+      ];
+      const modelOpts = customVal && !baseModelOpts.some((o) => o.value === customVal) ? baseModelOpts.concat([{
+        value: customVal,
+        label: h.customModel.model,
+        desc: modelsState === "loading" ? "加载模型列表中…" : modelsState === "error" ? "（模型列表暂不可用）" : "（DSH 里没找到）"
+      }]) : baseModelOpts;
+      return /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-humanize", title: "发前去人机味自检" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "检测模式", hint: "智能漏斗仅在命中人机味特征或被洗空时触发单次轻改写；自然闲聊 0 延迟、0 额外开销。" }, /* @__PURE__ */ import_react15.default.createElement(
+        Select,
+        {
+          ariaLabel: "检测模式",
+          value: h.mode,
+          width: 280,
+          options: [
+            { value: "smart", label: "智能漏斗（推荐，省 token）" },
+            { value: "always", label: "每轮必检" },
+            { value: "rules-only", label: "仅本地规则（0 token）" },
+            { value: "off", label: "关闭" }
+          ],
+          onChange: (mode) => patch({ mode })
+        }
+      )), showModelParams ? /* @__PURE__ */ import_react15.default.createElement(import_react15.default.Fragment, null, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "自检模型", hint: "自动模式会优先匹配当前聊天所在渠道的 DeepSeek Flash；仅本地小模型绝不调用远程 API。" }, /* @__PURE__ */ import_react15.default.createElement(
+        Select,
+        {
+          ariaLabel: "自检模型",
+          value: h.modelSource,
+          width: 280,
+          options: [
+            { value: "auto-flash", label: "自动优先 DeepSeek Flash（默认）" },
+            { value: "custom", label: "指定模型" },
+            { value: "local", label: "仅本地小模型" }
+          ],
+          onChange: (modelSource) => patch({ modelSource })
+        }
+      )), h.modelSource === "custom" ? /* @__PURE__ */ import_react15.default.createElement(Row, { label: "指定模型", hint: "从 DSH 已配置模型中选择；留空或找不到时自动回退自动 Flash。", error: modelsErr || void 0 }, /* @__PURE__ */ import_react15.default.createElement(
+        Select,
+        {
+          ariaLabel: "指定自检模型",
+          value: customVal,
+          width: 280,
+          options: modelOpts,
+          onChange: (v) => {
+            const [p = "", ...m] = v.split("::");
+            patch({ customModel: v ? { provider: p, model: m.join("::") } : { provider: "", model: "" } });
+          }
+        }
+      )) : null, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "思考等级", hint: "模型不支持思考等级时会自动安全省略，不会报错。" }, /* @__PURE__ */ import_react15.default.createElement(
+        Seg,
+        {
+          value: h.effort,
+          onChange: (effort) => patch({ effort }),
+          options: [
+            { value: "none", label: "不思考" },
+            { value: "low", label: "低（推荐）" },
+            { value: "medium", label: "中" }
+          ]
+        }
+      )), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "单次超时（毫秒）", hint: "范围 2000–15000，默认 7000；超时自动放行原文。" }, f.num("chat.humanize.timeoutMs", { min: 2e3, max: 15e3, step: 500, defaultValue: 7e3, ariaLabel: "单次超时（毫秒）" }))) : null, /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-note ab-mt-2" }, "命中 DeepSeek 装深沉/网文腔/客服腔时自动补写自然口语发出，绝不吞消息；超时原样放行。上方「自定义套话屏蔽词」也会联动触发改写。"));
+    }
     function MemberFilter({ draft, setDraft }) {
       const value = draft.memberFilter || { enabled: true, rules: [] };
       const rules = Array.isArray(value.rules) ? value.rules : [];
@@ -3101,7 +3220,7 @@ window.__ModuleLoader__.load({
       ), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-merge", title: "连发合并", right: f.sw("merge.enabled"), desc: "人常常一口气发好几句。打开后ta会等对方说完再一起回，而不是一句一回。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "对方停顿多久算说完" }, f.range("merge.waitSec", 0.5, 10, 0.5, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多等多久", hint: "对方一直在发也最多等这么久" }, f.range("merge.maxSec", 2, 30, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里停顿多久算一段", hint: "群里大家你一句我一句，多等一会儿把一段话攒齐再回；ta回上一段的时候，新消息也会先攒着" }, f.range("merge.groupWaitSec", 1, 20, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里最多等多久" }, f.range("merge.groupMaxSec", 3, 60, 1, (v) => v + " 秒"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-history", title: "跨群阅读与会话上下文" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "能不能看别的群", hint: "只读白名单里的群，一次最多 50 条，管理员随时能看。开到「群里也行」后，ta在 A 群的回答全群都看得到，里面可能有不在 B 群的人；读到的内容也会留在这个会话里。" }, f.choices("group.crossRead", [{ value: "off", label: "关", desc: "只看当前聊天" }, { value: "private", label: "私聊可以", desc: "管理员，以及私聊里问的人本身在那个群（默认）" }, { value: "group", label: "群里也行", desc: "再加上群里问的人都在那个群" }])), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "新会话先补看聊天记录", hint: "会话第一次开口时先读最近几条，接得上话。默认开" }, f.sw("chat.seedHistory")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "提取群聊长期记忆", hint: "默认关闭：只保留短期会话上下文，不把群友发言自动提炼成长期记忆；也可在下方「按群单独设置」对指定群单独开启" }, f.sw("group.memoryExtract")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "给扩展提供近期私聊线索", hint: "默认关闭。开启后，已安装扩展的提示词钩子可收到当前管理员私聊的近期原话，用于授权的历史资料检索。" }, f.sw("chat.shareRecentWithModules"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-reply-output", title: "回复正文与超时" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "每段都发", hint: "一轮里她分几段说，就发几条。私聊多半是闲聊，连着说的几句常常各说各的，关着只发最后一段，看起来就像只回了一个话题；干活时前面多是「我先去查」这类过程话，开着会啰嗦。默认关" }, f.sw("chat.everyStep")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "回复防漏", hint: "过滤明显混进回复的思考和草稿，保留围栏中的代码" }, f.sw("chat.thinkingGuard")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "严格正文标记", hint: "只发送完整标记内的正文。缺失时尝试重写一次" }, f.sw("chat.replyMarker")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "话写在思考里也捞出来", hint: "她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关" }, f.sw("chat.rescueFromThinking")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "不要说的台词", hint: "一行一条。她整条回复都是这些台词时会改成「嗯」或「啊？」；正常句子里出现不会乱删。" }, f.list("chat.clicheFilters", { placeholder: "一行一条，例如：这句话稳" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "对方撤回消息时", hint: "撤回原文仅在短期内存中保留（不落盘、严格按会话隔离）；识趣回应会对轻松口误偶发轻调侃，错别字或敏感内容则体面装作没看见" }, f.select("chat.recallReaction", [
         { value: "tactful", label: "识趣回应（轻松内容偶发调侃，错字/敏感装没看见）" },
         { value: "ignore", label: "完全忽略（一律装作没看见）" }
-      ], { width: 380, defaultValue: "tactful", ariaLabel: "对方撤回消息时" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "一轮最多等多久（分钟）", hint: "模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30" }, f.num("chat.turnTimeoutMinutes", { min: 0, max: 180 }))), /* @__PURE__ */ import_react15.default.createElement(MemberFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(TitleFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-brakes", title: "安全刹车", desc: "只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "连着接话几次", hint: "她会自己判断该不该停，这里只是兜底：没人叫她时最多连着接几次。0 = 不接话" }, f.range("group.engagedMax", 0, 10, 1, (v) => v + " 次")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多说几次" }, f.range("group.burstMax", 1, 20, 1, (v) => v + " 次"), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "/"), f.range("group.burstWindowSec", 30, 600, 30, (v) => Math.round(v / 6) / 10 + " 分钟"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-interject", title: "群聊插话与限制", desc: "没人叫她的时候插不插话由她自己：看她的性格（爱社交那一项）、此刻的心情和精力、群里在聊的和她记得的事、她的爱好有多相关、在场的人和她多亲近；看完群里在聊什么，她也可以决定不说话。睡没睡由她的身体管，不用设静默时段。整体多爱接话、每小时最多几次在「设置 → 社会认知与关系」里调。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "冷却", hint: "两次主动插话至少隔多久" }, f.range("group.cooldownSec", 0, 600, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群冷清时不插话", hint: "最近几分钟内消息少于这个数就不插" }, f.num("group.minRecentMessages", { min: 0 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "条 / "), f.num("group.activeWindowSec", { min: 30 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "秒")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-note ab-mt-2" }, "ta被叫到或插上话以后算「加入了话题」：话题还和ta相关、ta 3 分钟内说过话，就会接着聊下去（每次看完群里新说的一段再回），不受冷却限制；话题跑偏或者ta选择不说话就退出。")), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-group-overrides", title: "按群单独设置", desc: "填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。" }, Object.keys(overrides).length === 0 ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-mb-2" }, "还没有单独设置的群。") : Object.entries(overrides).map(([gid, o]) => /* @__PURE__ */ import_react15.default.createElement(Row, { key: gid, label: "群 " + gid }, /* @__PURE__ */ import_react15.default.createElement("input", { className: "ab-input sm", type: "number", min: 0, max: 100, value: pct(o.interjectChance ?? draft.group.interjectChance), onChange: (e) => setDraft(setPath(draft, "group.overrides", { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } })) }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "% 插话"), /* @__PURE__ */ import_react15.default.createElement(
+      ], { width: 380, defaultValue: "tactful", ariaLabel: "对方撤回消息时" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "一轮最多等多久（分钟）", hint: "模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30" }, f.num("chat.turnTimeoutMinutes", { min: 0, max: 180 }))), /* @__PURE__ */ import_react15.default.createElement(HumanizeCard, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(MemberFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(TitleFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-brakes", title: "安全刹车", desc: "只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "连着接话几次", hint: "她会自己判断该不该停，这里只是兜底：没人叫她时最多连着接几次。0 = 不接话" }, f.range("group.engagedMax", 0, 10, 1, (v) => v + " 次")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多说几次" }, f.range("group.burstMax", 1, 20, 1, (v) => v + " 次"), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "/"), f.range("group.burstWindowSec", 30, 600, 30, (v) => Math.round(v / 6) / 10 + " 分钟"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-interject", title: "群聊插话与限制", desc: "没人叫她的时候插不插话由她自己：看她的性格（爱社交那一项）、此刻的心情和精力、群里在聊的和她记得的事、她的爱好有多相关、在场的人和她多亲近；看完群里在聊什么，她也可以决定不说话。睡没睡由她的身体管，不用设静默时段。整体多爱接话、每小时最多几次在「设置 → 社会认知与关系」里调。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "冷却", hint: "两次主动插话至少隔多久" }, f.range("group.cooldownSec", 0, 600, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群冷清时不插话", hint: "最近几分钟内消息少于这个数就不插" }, f.num("group.minRecentMessages", { min: 0 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "条 / "), f.num("group.activeWindowSec", { min: 30 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "秒")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-note ab-mt-2" }, "ta被叫到或插上话以后算「加入了话题」：话题还和ta相关、ta 3 分钟内说过话，就会接着聊下去（每次看完群里新说的一段再回），不受冷却限制；话题跑偏或者ta选择不说话就退出。")), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-group-overrides", title: "按群单独设置", desc: "填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。" }, Object.keys(overrides).length === 0 ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-mb-2" }, "还没有单独设置的群。") : Object.entries(overrides).map(([gid, o]) => /* @__PURE__ */ import_react15.default.createElement(Row, { key: gid, label: "群 " + gid }, /* @__PURE__ */ import_react15.default.createElement("input", { className: "ab-input sm", type: "number", min: 0, max: 100, value: pct(o.interjectChance ?? draft.group.interjectChance), onChange: (e) => setDraft(setPath(draft, "group.overrides", { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } })) }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "% 插话"), /* @__PURE__ */ import_react15.default.createElement(
         Switch,
         {
           title: "提取群记忆",

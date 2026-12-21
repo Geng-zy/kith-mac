@@ -430,6 +430,18 @@ export interface ChatSecretaryConfig {
   groups: Record<string, ChatSecretaryGroupConfig>
 }
 
+export type ChatHumanizeMode = 'smart' | 'always' | 'rules-only' | 'off'
+export type ChatHumanizeModelSource = 'auto-flash' | 'custom' | 'local'
+export type ChatHumanizeEffort = 'none' | 'low' | 'medium'
+
+export interface ChatHumanizeConfig {
+  mode: ChatHumanizeMode
+  modelSource: ChatHumanizeModelSource
+  customModel: { provider: string; model: string }
+  effort: ChatHumanizeEffort
+  timeoutMs: number
+}
+
 export interface KithConfig {
   enabled: boolean
   dryRun: boolean
@@ -521,6 +533,7 @@ export interface KithConfig {
     turnTimeoutMinutes: number
     recallReaction?: 'tactful' | 'ignore'
     clicheFilters: string[]
+    humanize?: ChatHumanizeConfig
     compaction?: { triggerRatio: number; keepRatio: number }
     secretary: ChatSecretaryConfig
   }

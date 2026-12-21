@@ -160,3 +160,22 @@ test('移除平台真清空：buildClearedPlatformSavePatch 经 mergeFromPanel �
     assert.equal(panel.isPlatformAdded(pubAfter, null, pid), false, `${pid} 移除保存后不得留存密钥或重新复活`)
   }
 })
+
+test('M5-A2 前端契约：FIND_SECTIONS.group 注册 qq-humanize，state.live.json 同步默认配置，Group.tsx 零内联样式且懒拉取 /models', () => {
+  const groupSections = panel.FIND_SECTIONS.group || []
+  const replyIdx = groupSections.findIndex(([id]) => id === 'qq-reply-output')
+  const humanizeIdx = groupSections.findIndex(([id]) => id === 'qq-humanize')
+  assert.ok(replyIdx >= 0, 'group 分区应包含 qq-reply-output')
+  assert.equal(humanizeIdx, replyIdx + 1, 'qq-humanize 应紧跟 qq-reply-output')
+  assert.equal(groupSections[humanizeIdx][1], '发前去人机味自检')
+  assert.match(groupSections[humanizeIdx][2], /去人机味.*DeepSeek Flash.*思考等级/)
+
+  const live = JSON.parse(readFileSync(join(ROOT, 'docs/ui-baseline/state.live.json'), 'utf8'))
+  assert.deepEqual(live.config.chat.humanize, normalize({}).chat.humanize)
+
+  const groupSrc = readFileSync(join(ROOT, 'client/src/pages/Group.tsx'), 'utf8')
+  assert.doesNotMatch(groupSrc, /style=\{\{/, 'Group.tsx 不得使用内联 style={{}}')
+  assert.match(groupSrc, /fold="qq-humanize"\s+title="发前去人机味自检"/)
+  assert.match(groupSrc, /（DSH 里没找到）/)
+  assert.match(groupSrc, /let cancelled = false/)
+})
