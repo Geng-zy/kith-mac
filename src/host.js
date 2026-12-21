@@ -36,6 +36,7 @@ import { createQrSessionManager } from './core/qr.js'
 import { probeFfmpegStatus } from './core/tools-managed.js'
 import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
+import { createWebTools } from './features/web-tools.js'
 import { createMind } from './host/mind.js'
 import { installPromptVariables } from './host/prompt-vars.js'
 import { applyPanelSave } from './host/panel-save.js'
@@ -156,12 +157,14 @@ export function apply(ctx) {
     const senders = hub?.turnSenders(sessionId) || []
     return senders.length ? senders : chat?.kind === 'private' && chat.userId ? [String(chat.userId)] : []
   }
+  const webTools = createWebTools({ getConfig, log: logger.child('web') })
 
   hub = createHub({
     mind, trashDir, localApi: local, dsh: ctx, getConfig, log: logger.child('chat'), channels, onebot, stickers, tts,
     buildTools: (where) => [
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
       ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
+      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (webTools.tools(where))),
       ...(mind ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.tools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
       ...(mind && typeof mind.reminderTools === 'function' ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.reminderTools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
     ],

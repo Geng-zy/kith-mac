@@ -132,7 +132,8 @@ export function createContextAssembly({ mind, mem, windowOf, keywords, dayKey, s
   function contextFor(args = {}) {
     try {
       const id = mind.identity()
-      const parts = [`【此刻】${mind.nowText()}（${id.timezone}）`]
+      const cal = mind.calendarNote?.() || ''
+      const parts = [`【此刻】${mind.nowText()}（${id.timezone}${cal ? ` · ${cal}` : ''}）`]
       const includeHunger = args.chat?.kind === 'system' || args.userText === undefined || isFoodTopic(args.userText)
       if (args.publicOnly) {
         const { body } = mind.feeling()

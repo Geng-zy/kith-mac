@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 import { statSync, existsSync, rmSync } from 'node:fs'
 import { openRecoverableStore, GENERATED_COLUMNS } from './store.js'
 import { resolveSettings, paramOf, clampParam } from './params.js'
-import { dayKey, describeNow, validTimeZone } from './clock.js'
+import { dayKey, describeCalendarDay, describeNow, validTimeZone } from './clock.js'
 import { createBudget } from './budget.js'
 import { createMemory } from './memory/index.js'
 import { createSleep } from './memory/sleep.js'
@@ -410,8 +410,8 @@ export function createMind(opts) {
   applyDeletionLog()
 
   // 给她看的「此刻」在 status.js
-  const { nowText, status } = createStatus({
-    store, now, tz: (...a) => tz(...a), dayKey, describeNow, identity: (...a) => identity(...a),
+  const { nowText, calendarNote, status } = createStatus({
+    store, now, tz: (...a) => tz(...a), dayKey, describeNow, describeCalendarDay, identity: (...a) => identity(...a),
     getMemory: () => memory, getRecovered: () => recovered,
   })
 
@@ -523,7 +523,7 @@ export function createMind(opts) {
     // Schema v5 一等表访问器：生活线索、共同记忆、内心日志、视觉摘要
     threads, lore, journal, visual,
     // 其他
-    nowText, today, status,
+    nowText, calendarNote, today, status,
     close: () => { clearInterval(pruneTimer); peopleGraphApi?.dispose?.(); conversation.close(); store.close() },
     _store: store,
   }

@@ -170,6 +170,13 @@ export interface ConfigObject extends UnknownRecord {
   bridge: UnknownRecord
   persona: { current: string } & UnknownRecord
   qqApi: { enabled: boolean } & UnknownRecord
+  web?: {
+    enabled?: boolean
+    searchUrl?: string
+    maxResults?: number
+    timeoutSec?: number
+    [k: string]: unknown
+  }
   notice: UnknownRecord
   snowluma: UnknownRecord
 }

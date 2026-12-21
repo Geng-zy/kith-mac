@@ -13,7 +13,7 @@ import { createDeepThink } from './deep.js'
 
 export { overlap, parseThought, fitLines, factualRules } from './text.js'
 import { emotionOf } from '../emotion/catalog.js'
-import { describeNow, shortTime, dayKey } from '../clock.js'
+import { describeCalendarDay, describeNow, shortTime, dayKey } from '../clock.js'
 import { placeOf, shortId } from '../place.js'
 
 const MIN = 60000
@@ -142,11 +142,12 @@ export function createInner(deps) {
     const at = now()
     const zone = deps.tz()
     const { lines, contact, ownerLines, cue, evidence, otherPrivateTexts } = recentHappenings(at, zone, budget)
+    const cal = describeCalendarDay(at, zone)
     return {
       cue,
       evidence,
       otherPrivateTexts,
-      clock: `【当前时间】${describeNow(at, zone)}（${zone}，24 小时制）`,
+      clock: `【当前时间】${describeNow(at, zone)}（${zone}，24 小时制${cal ? ` · ${cal}` : ''}）`,
       recent: [contact && `【最近联系】${contact}`,
         ownerLines.length && `【你和${ownerName()}的最近互动（两小时内节选）】\n${ownerLines.join('\n')}`,
         lines.length && `【其他近期互动（节选）】\n${lines.join('\n')}`].filter(Boolean).join('\n'),

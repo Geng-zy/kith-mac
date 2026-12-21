@@ -8,14 +8,18 @@
  *   tz: () => string,
  *   dayKey: (t: number, tz: string) => string,
  *   describeNow: (t: number, tz: string) => string,
+ *   describeCalendarDay?: (t: number, tz: string) => string,
  *   identity: () => Record<string, unknown>,
  *   getMemory: () => { counts: () => unknown },
  *   getRecovered: () => unknown,
  * }} deps
  */
-export function createStatus({ store, now, tz, dayKey, describeNow, identity, getMemory, getRecovered }) {
+export function createStatus({ store, now, tz, dayKey, describeNow, describeCalendarDay, identity, getMemory, getRecovered }) {
   function nowText() {
     return describeNow(now(), tz())
+  }
+  function calendarNote() {
+    return typeof describeCalendarDay === 'function' ? describeCalendarDay(now(), tz()) : ''
   }
   function today() {
     return dayKey(now(), tz())
@@ -26,6 +30,7 @@ export function createStatus({ store, now, tz, dayKey, describeNow, identity, ge
     return {
       identity: id,
       now: nowText(),
+      calendar: calendarNote(),
       today: today(),
       counts: {
         perception: Number(store.prep('SELECT COUNT(*) AS n FROM perception').get()?.n || 0),
@@ -41,5 +46,5 @@ export function createStatus({ store, now, tz, dayKey, describeNow, identity, ge
   }
 
 
-  return { nowText, today, status }
+  return { nowText, calendarNote, today, status }
 }

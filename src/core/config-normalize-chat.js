@@ -191,4 +191,22 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   bridge.http = bool(bridge.http, false)
   bridge.token = String(bridge.token || '')
   if (!['whitelist', 'owner'].includes(String(bridge.allowTargets))) bridge.allowTargets = 'whitelist'
+
+  const rawWeb = isObj(c.web) ? c.web : {}
+  const rawSearchUrl = String(rawWeb.searchUrl || '').trim().slice(0, 500)
+  let validSearchUrl = ''
+  if (rawSearchUrl) {
+    try {
+      const parsed = new URL(rawSearchUrl)
+      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password) {
+        validSearchUrl = parsed.href
+      }
+    } catch { /* 非法 URL 忽略并回落内置搜索 */ }
+  }
+  c.web = {
+    enabled: bool(rawWeb.enabled, true),
+    searchUrl: validSearchUrl,
+    maxResults: Math.round(num(rawWeb.maxResults, 5, 1, 8)),
+    timeoutSec: Math.round(num(rawWeb.timeoutSec, 10, 3, 25)),
+  }
 }

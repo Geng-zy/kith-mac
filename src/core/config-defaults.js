@@ -342,6 +342,13 @@ export const DEFAULTS = {
   },
   // 更新与 GitHub 镜像加速（gh-proxy / ghfast / custom，默认 direct 直连）
   update: { mirror: { mode: 'direct', customUrl: '' } },
+  // 轻量联网搜索与读网页工具（纯只读、SSRF 防护、防提示注入包装）
+  web: {
+    enabled: true, // 独立总开关：打开后在允许使用工具的会话挂载 web_search 与 web_read
+    searchUrl: '', // 可选自定义 SearXNG JSON 接口地址；留空走内置免 Key 轻量搜索
+    maxResults: 5, // 单次搜索最多返回条数（1..8）
+    timeoutSec: 10, // 单次请求超时秒数（3..25）
+  },
   // Bilibili 模块配置（扫码登录 Cookie 单独存于 modules-data/bili/bili-auth.json 0o600，绝不写进 config.json）
   bili: {
     enabled: false,

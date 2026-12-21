@@ -62,20 +62,28 @@ function isPrivateIpv6(g) {
   if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0xffff) {
     return isPrivateIpv4(v4FromGroups(g[6], g[7]))
   }
+  // ::ffff:0:0:0/96（IPv4-translated，RFC 2765）：按最后 32 位当 IPv4 检查
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) {
+    return isPrivateIpv4(v4FromGroups(g[6], g[7]))
+  }
   // ::/96（IPv4-compatible，已废弃、不可全局路由）
   if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) return true
+  // 100::/64（RFC 6666 丢弃前缀）
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true
   // NAT64 64:ff9b::/96、64:ff9b:1::/48：可能映射到内网 IPv4，整段拒绝
   if (g[0] === 0x64 && g[1] === 0xff9b) return true
   // 6to4 2002::/16：内嵌任意 IPv4
   if (g[0] === 0x2002) return true
   // Teredo 2001:0000::/32
   if (g[0] === 0x2001 && g[1] === 0) return true
+  // ORCHID 2001:10::/28 与 ORCHIDv2 2001:20::/28
+  if (g[0] === 0x2001 && ((g[1] & 0xfff0) === 0x0010 || (g[1] & 0xfff0) === 0x0020)) return true
   // 文档 2001:db8::/32
   if (g[0] === 0x2001 && g[1] === 0xdb8) return true
   // ULA fc00::/7
   if ((g[0] & 0xfe00) === 0xfc00) return true
-  // 链路本地 fe80::/10
-  if ((g[0] & 0xffc0) === 0xfe80) return true
+  // 链路本地 fe80::/10 与已废弃站点本地 fec0::/10
+  if ((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true
   // 组播 ff00::/8
   if ((g[0] & 0xff00) === 0xff00) return true
   return false
@@ -118,7 +126,8 @@ export function ssrfBlocked (ips, mode = currentSsrpMode()) {
 export async function assertPublicUrl(url) {
   const u = new URL(url)
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('只允许 http / https')
-  const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()
+  if (u.username || u.password) throw new Error('不允许访问带认证凭据的地址')
+  const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase()
   if (!host || host === 'localhost' || host.endsWith('.localhost')) throw new Error('不允许访问本机地址')
   const ips = isIP(host) ? [host] : (await lookup(host, { all: true, verbatim: true })).map((x) => x.address)
   if (ssrfBlocked(ips)) throw new Error('不允许访问内网地址')
@@ -133,16 +142,28 @@ export function withTimeoutSignal(timeoutMs, signal) {
 /**
  * 手动跟重定向：每一跳都重新做 SSRF 检查，避免「公网地址 302 到你内网」。
  * @param {string} url
- * @param {{ timeoutMs?: number, signal?: AbortSignal, fetchImpl?: typeof fetch }} [o]
+ * @param {{ timeoutMs?: number, signal?: AbortSignal, fetchImpl?: typeof fetch, headers?: Record<string, string> }} [o]
  */
 export async function fetchGuarded(url, o = {}) {
   const fetchImpl = o.fetchImpl || fetch
   const signal = withTimeoutSignal(o.timeoutMs ?? 20000, o.signal)
+  const initialHeaders = o.headers ? { ...o.headers } : null
   let current = String(url)
+  const initialOrigin = (() => { try { return new URL(current).origin } catch { return '' } })()
   for (let hop = 0; hop <= 5; hop++) {
     signal.throwIfAborted()
     await assertPublicUrl(current)
-    const r = await fetchImpl(current, { signal, redirect: 'manual' })
+    let headers = initialHeaders
+    if (headers && initialOrigin) {
+      const sameOrigin = new URL(current).origin === initialOrigin
+      if (!sameOrigin) {
+        headers = Object.fromEntries(
+          Object.entries(headers).filter(([k]) => !/^(?:authorization|cookie|proxy-authorization)$/i.test(k)),
+        )
+      }
+    }
+    const init = headers ? { signal, redirect: 'manual', headers } : { signal, redirect: 'manual' }
+    const r = await fetchImpl(current, /** @type {RequestInit} */ (init))
     if ([301, 302, 303, 307, 308].includes(r.status)) {
       const loc = r.headers.get('location')
       if (loc) {

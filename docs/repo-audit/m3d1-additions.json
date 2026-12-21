@@ -1,0 +1,30 @@
+[
+  {
+    "path": "src/core/chinese-calendar.js",
+    "area": "core",
+    "owner": "core-clock",
+    "verdict": "keep",
+    "evidence": "360 行，零运行时依赖（符合 core-only-core 分层）；基于 Meeus 太阳视黄经与 ΔT 精确计算 1900–2100 年 24 节气日期，并结合 Node 24 内置 ICU zh-CN-u-ca-chinese 农历计算除夕（区分腊月廿九/三十）/春节/元宵/龙抬头/端午/七夕/中元/中秋/重阳/腊八/小年与常见公历节日及大节前夕 1 天轻提示（含全 IANA 时区本地正午对齐与越界保护）；供 src/core/clock.js 与 src/mind/status.js 调用，由 test/unit/chinese-calendar.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/features/web-tools.js",
+    "area": "features",
+    "owner": "features-web",
+    "verdict": "keep",
+    "evidence": "886 行，仅依赖 node:crypto、node:net、src/core/net.js 与 src/core/tools.js（符合 features-service 分层）；提供纯只读的 web_search（支持自定义 SearXNG JSON 与免 Key Bing/DuckDuckGo O(N) HTML 回退）与 web_read（强制走 fetchGuarded SSRF 校验、严格文本 MIME 白名单、512 KiB 体积上限、等长 ASCII 小写线性 HTML 剥离与 3500 字截断），全部结果强制包装带随机 nonce 的不可信外部资料边界并按会话滑动窗口节流；在 src/host.js 挂载，由 test/unit/web-tools.test.js 覆盖验证。"
+  },
+  {
+    "path": "test/unit/chinese-calendar.test.js",
+    "area": "test",
+    "owner": "test-core",
+    "verdict": "keep",
+    "evidence": "184 行，依赖 src/core/chinese-calendar.js、src/core/clock.js、src/mind/index.js 与 src/mind-adapter/context.js；4 个单测验证 2024–2027 年紫金山天文台 24 节气准确日期、1900–2100 边界、大小月除夕与闰月不误判、公历节日/清明去重/大节前夕轻提示/平日零噪音、UTC+11/+12 夏令时回拨对齐与越界安全、describeNow 向后兼容及 mind.status().calendar / contextFor 节气注入。"
+  },
+  {
+    "path": "test/unit/web-tools.test.js",
+    "area": "test",
+    "owner": "test-features",
+    "verdict": "keep",
+    "evidence": "430 行，依赖 src/core/config.js、src/core/net.js 与 src/features/web-tools.js；12 个单测离线覆盖 web 配置归一化、fetchGuarded 跨域重定向剥离敏感头、开关关闭不注册/拒绝调用、SearXNG JSON 与 Bing/DuckDuckGo HTML 解析（含内联 b 标签与 O(N) 性能回归）、SSRF 回环/元数据/内网/IPv6 保留段/多尾点 localhost/302 跨跳与凭据拦截、非文本 MIME 与 512 KiB 体积限制、Unicode İ 防错位与注释诱饵剥离、随机 nonce 防提示注入包装及按会话滑动窗口节流。"
+  }
+]

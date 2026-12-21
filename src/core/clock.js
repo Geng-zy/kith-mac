@@ -1,6 +1,8 @@
 // 时间：取系统时间，按她自己的时区换算成当地的日期、时刻、星期。
 // 和电脑的时区设置无关；时区非法时退回 Asia/Shanghai。
 
+export { describeCalendarDay, lunarParts, solarTermOfDate, solarTermsOfYear } from './chinese-calendar.js'
+
 const FALLBACK_TZ = 'Asia/Shanghai'
 /** @type {Map<string, Intl.DateTimeFormat>} */
 const fmtCache = new Map()
