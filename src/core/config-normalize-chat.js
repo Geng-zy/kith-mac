@@ -109,9 +109,8 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   delete c.speakUp
   delete c.mood
   delete c.purpose
-  if (isObj(c.modules)) {
-    for (const id of ['speakup', 'mood', 'purpose', 'memory']) delete c.modules[id]
-  }
+  delete c.modules
+  delete c.safeMode
 
   const chat = isObj(c.chat) ? c.chat : {}
   c.chat = chat
@@ -192,19 +191,10 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   br.autoCreate = bool(br.autoCreate, true)
   br.forceOverwrite = bool(br.forceOverwrite, false)
 
-  if (!isObj(c.modules)) c.modules = {}
-  const modules = /** @type {Record<string, unknown>} */ (c.modules)
-  for (const [id, m] of Object.entries(modules)) {
-    if (!isObj(m)) { delete modules[id]; continue }
-    m.enabled = bool(m.enabled, true)
-    m.useBuiltin = bool(m.useBuiltin, false)
-  }
-
   if (!isObj(c.ext)) c.ext = {}
   const ext = /** @type {Record<string, unknown>} */ (c.ext)
-  for (const k of Object.keys(ext)) if (!isObj(ext[k])) delete ext[k] // 传 null = 删掉这个模块的设置
+  for (const k of Object.keys(ext)) if (!isObj(ext[k])) delete ext[k] // 传 null = 删掉这个扩展的设置
 
-  c.safeMode = bool(c.safeMode, false)
   // 花费估算的价格表：手动填了就用手填的（手填的部分覆盖内置价），没填就用内置 DeepSeek 价
   if (!isObj(c.usage)) c.usage = { pricing: {} }
   const usage = /** @type {Record<string, unknown>} */ (c.usage)

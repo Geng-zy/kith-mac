@@ -8,8 +8,6 @@ import { createNoticeRelay, normalizeWorkspace } from '../features/notice.js'
 import { createNoticeComposer } from './notice-compose.js'
 import { createNoticeHandlers } from './notice-handlers.js'
 import { createHerVoice } from '../features/her-voice.js'
-import { createCommunity } from '../core/community.js'
-import { pendingModules, setPendingModules } from '../core/backup.js'
 import { askModel } from '../core/llm.js'
 import { flushUsage } from '../core/usage.js'
 import { currentPersonaText } from '../persona/personas.js'
@@ -23,26 +21,23 @@ import { currentPersonaText } from '../persona/personas.js'
  * @param {import('../../types/kith-core.d.ts').LoggerFactory} deps.logger
  * @param {import('../../types/kith-core.d.ts').Logger} deps.log
  * @param {() => DynamicRecord} deps.getConfig
- * @param {(next: unknown) => DynamicRecord} deps.setConfig
  * @param {ReturnType<typeof import('../chat/hub.js').createHub>} deps.hub
  * @param {ReturnType<typeof import('../channels/manager.js').createChannelManager>} deps.channels
  * @param {{ dispose: () => void }} deps.tasks
  * @param {{ dispose?: () => void }} [deps.qr]
- * @param {ReturnType<typeof import('../core/modules.js').createModules>} deps.mods
+ * @param {import('./builtin-features.js').BuiltinFeatures} deps.mods
  * @param {{ refresh: () => void, dispose: () => void }} deps.bridge
  * @param {ReturnType<typeof import('./mind.js').createMind>} deps.mind
  * @param {() => string} deps.ownerCall
  * @param {(chatId: string, text: string, note?: string, opts?: DynamicRecord) => Promise<unknown>} deps.backgroundText
  * @param {() => { dispose: () => void }} deps.getBackupScheduler
  * @param {{ dispose: () => void }} [deps.disconnectAlerts]
- * @param {string} deps.version
  */
 export function createSafetyAndLifecycle({
   ctx,
   logger,
   log,
   getConfig,
-  setConfig,
   hub,
   channels,
   tasks,
@@ -54,7 +49,6 @@ export function createSafetyAndLifecycle({
   backgroundText,
   getBackupScheduler,
   disconnectAlerts,
-  version,
 }) {
   const isOwnedSession = /** @type {((id: string) => boolean) | undefined} */ (hub.isOwnedSession)
   const chatOfSession = /** @type {((id: string) => string) | undefined} */ (hub.chatOfSession)
@@ -133,22 +127,7 @@ export function createSafetyAndLifecycle({
   }, 'kith: 危险命令确认')
 
   let unloaded = false
-  const community = createCommunity({ mods, getConfig, setConfig, log, version, alive: () => !unloaded })
   const booted = mods.boot()
-  booted.then(() => (unloaded ? [] : community.migrate())).catch((err) => log.warn('搬到社区库的模块处理失败：', err instanceof Error ? err.message : String(err)))
-    .then(async () => {
-      /** @type {string[]} */
-      const left = []
-      for (const id of pendingModules()) {
-        if (unloaded) return
-        const r = await community.install(id)
-        if (!r || (!r.ok && !/自己的文件夹/.test(r.message))) {
-          left.push(id)
-          log.warn(`恢复模块「${id}」没装上，下次启动再试：`, r?.message || '未知错误')
-        }
-      }
-      if (!unloaded) setPendingModules(left)
-    }).catch((err) => log.warn('恢复模块失败：', err instanceof Error ? err.message : String(err)))
 
   booted.then(() => {
     if (unloaded) return
@@ -230,7 +209,6 @@ export function createSafetyAndLifecycle({
     dangerGuard,
     approvalRelay,
     herVoice,
-    community,
     booted,
     workspaceList,
     normalizeWorkspace,

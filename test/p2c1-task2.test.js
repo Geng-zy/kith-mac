@@ -10,7 +10,6 @@ import { TOOL_ALIASES, resolveToolName } from '../src/core/tools.js'
 import { BUILTINS } from '../src/modules/index.js'
 import { QQ_FEATURES } from '../src/channels/qq/features/index.js'
 import { createImageGen } from '../src/features/imagegen.js'
-import { registerModuleRoutes } from '../src/features/module-routes.js'
 
 test('默认配置收紧且死键已移除（含 approvalNotify / webdav / chat.secretary 归一化）', () => {
   assert.equal(DEFAULTS.diary.enabled, false)
@@ -106,62 +105,12 @@ test('voice 提升为 BUILTINS 跨平台模块并脱离 QQ_FEATURES', () => {
   assert.equal(existsSync(new URL('../src/channels/qq/features/voice/index.js', import.meta.url)), false)
 })
 
-test('工具 Schema 去重（无 qq_* 重复定义）且 /modules/tool 兼容 qq_* 分发', async () => {
+test('工具 Schema 去重与 qq_* 别名映射', () => {
   assert.equal(TOOL_ALIASES.qq_draw_image, 'draw_image')
   assert.equal(resolveToolName('qq_song_cover'), 'song_cover')
   assert.equal(resolveToolName('qq_generate_video'), 'generate_video')
   assert.equal(resolveToolName('qq_group_admin'), 'group_admin')
   assert.equal(resolveToolName('draw_image'), 'draw_image')
-
-  /** @type {Map<string, (req: unknown) => Promise<unknown>>} */
-  const routes = new Map()
-  let calledWith = null
-  registerModuleRoutes({
-    route: (path, fn) => routes.set(path, fn),
-    readBody: async () => ({ name: 'qq_draw_image', args: { prompt: 'sea' } }),
-    query: () => ({}),
-    getConfig: () => /** @type {import('../types/kith-core.d.ts').ConfigObject} */ (normalize({ ownerQQ: '10001', allow: { private: ['10001'], groups: [] } })),
-    mods: {
-      dir: () => '/tmp',
-      status: () => [],
-      promptFor: () => '',
-      sync: async () => {},
-      reload: async () => null,
-      create: () => ({ ok: true }),
-      fork: () => ({ ok: true }),
-      commands: () => [],
-      claim: async () => false,
-      panelSource: () => null,
-      buildTools: () => [{
-        name: 'draw_image',
-        description: 'canonical tool',
-        parameters: {},
-        execute: async (args) => { calledWith = args; return { ok: true, message: 'done' } },
-      }],
-    },
-    community: {
-      list: async () => ({}),
-      progress: () => ({}),
-      install: async () => ({}),
-      remove: async () => ({}),
-    },
-    hub: {
-      capture: async (fn) => ({ result: await fn(), sent: [] }),
-      sendText: async () => {},
-      deliver: async () => [],
-      simulateTurn: () => {},
-    },
-    parseCommand: () => null,
-    send: () => {},
-    openFolder: () => ({}),
-    root: '.',
-    apiVersion: 1,
-  })
-  const handler = routes.get('/modules/tool')
-  assert.ok(handler)
-  const out = /** @type {{ ok: boolean, result?: { ok?: boolean, message?: string } }} */ (await handler({}, {}))
-  assert.equal(out.ok, true)
-  assert.deepEqual(calledWith, { prompt: 'sea' })
 })
 
 test('imagegen 本地模式在未开启时不放行；旧 local 字段与 video.provider=local 平滑兼容', async () => {

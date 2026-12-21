@@ -10,9 +10,7 @@ import { join } from 'node:path'
 
 import { paramOf } from '../src/mind/index.js'
 import { createMindAdapter } from '../src/mind-adapter/index.js'
-import { createModuleApi } from '../src/core/module-api.js'
-import { createModuleState } from '../src/core/module-state.js'
-import { defineTool } from '../src/tools/tools.js'
+import { createFeatureApi } from '../src/host/builtin-feature-api.js'
 import { createBiliAuth } from '../src/modules/bili/auth.js'
 import { createBiliClient } from '../src/modules/bili/client.js'
 import biliModule from '../src/modules/bili/index.js'
@@ -56,30 +54,27 @@ function setupBuiltinModule(t, { moduleDef, getConfig, adapter, dataRoot }) {
     else process.env.KITH_DATA_DIR = prevDataDir
   })
 
-  const state = createModuleState()
+  const state = { live: new Map(), routes: new Map(), listeners: new Map(), errors: new Map() }
   const rec = {
+    id: moduleDef.id,
     def: moduleDef,
     stopped: false,
     offs: [],
     tools: [],
     contexts: [],
     rules: [],
-    commands: [],
-    dshTools: [],
     errors: [],
+    startedAt: Date.now(),
     exports: null,
   }
   state.live.set(moduleDef.id, rec)
 
-  const { makeApi } = createModuleApi({
+  const { makeApi } = createFeatureApi({
     state,
     isDisposed: () => false,
     logger: noopLog,
     getConfig,
     setConfig: () => {},
-    version: '2.3.0',
-    API_VERSION: 1,
-    BUILTIN_DIR: '.',
     core: {
       mindFor: (id, source) => adapter.moduleApi(id, source),
       channels: {
@@ -108,14 +103,11 @@ function setupBuiltinModule(t, { moduleDef, getConfig, adapter, dataRoot }) {
       onebot: { call: async () => null },
     },
     ctx: {},
-    lib: () => null,
-    defineTool,
-    routesAtRoot: () => true,
     emit: () => {},
     cleanup: () => {},
   })
 
-  const api = makeApi(moduleDef.id, 'builtin', rec)
+  const api = makeApi(moduleDef.id, rec)
   const exported = moduleDef.setup(api)
   t.after(() => {
     for (const off of rec.offs) {

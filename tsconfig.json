@@ -27,7 +27,6 @@
     "types/**/*.d.ts"
   ],
   "exclude": [
-    "node_modules",
-    "src/modules/_template/**"
+    "node_modules"
   ]
 }

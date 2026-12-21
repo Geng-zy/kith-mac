@@ -13,13 +13,12 @@
  *   startWatchdog: () => void,
  *   qq: { stop: () => void },
  *   log: { info: (...a: unknown[]) => void, debug: (...a: unknown[]) => void },
- *   mods: { sync: () => Promise<unknown> },
  *   hub: { ensureDebugSession: () => Promise<{ created?: boolean }> },
  * }} deps
  */
 export async function applyPanelSave({
   body, getConfig, setConfig, mergeFromPanel,
-  clearReasoningCache, clearVisionCache, startWatchdog, qq, log, mods, hub,
+  clearReasoningCache, clearVisionCache, startWatchdog, qq, log, hub,
 }) {
   const before = getConfig()
   setConfig(mergeFromPanel(before, body))
@@ -29,7 +28,6 @@ export async function applyPanelSave({
   if (!before.enabled && cfg.enabled) startWatchdog()
   if (before.enabled && !cfg.enabled) qq.stop()
   log.info(`设置已保存｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun && !cfg.debug ? '开' : '关'}｜调试 ${cfg.debug ? '开' : '关'}`)
-  await mods.sync().catch(() => {})
   let debugNote = ''
   if (cfg.debug) {
     try {

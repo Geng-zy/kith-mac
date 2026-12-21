@@ -42,8 +42,7 @@ export default {
   version: '1.1.0',
   tab: 'video',
   description: '多后端视频生成（MiniMax / 自定义 HTTP），支持生成前确认与 4 帧质量自检',
-  files: ['modules/video/confirm.js', 'modules/video/providers.js'],
-  /** @param {import('../kith.d.ts').Api} api @param {{ providers?: ReturnType<typeof createVideoProviders> }} [deps] */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api @param {{ providers?: ReturnType<typeof createVideoProviders> }} [deps] */
   setup(api, deps = {}) {
     const { hub } = api.core
     let running = false
@@ -75,7 +74,7 @@ export default {
     const requiresConfirm = (vc) => vc.confirmBeforeGenerate !== false
 
     // 平台发不了文件/视频时不接任务：避免生成十几分钟后才发现发不出去。
-    /** @param {import('../kith.d.ts').Chat} [chat] */
+    /** @param {import('../../../types/kith-features.d.ts').Chat} [chat] */
     const canDeliver = (chat) => {
       try { return !chat?.chatId || api.core.channels?.of?.(chat.chatId)?.caps?.files !== false } catch { return true }
     }
@@ -234,9 +233,9 @@ export default {
         ]
       : []))
 
-    /** @param {string} name @param {import('../kith.d.ts').Chat} chat @param {string} sessionId */
+    /** @param {string} name @param {import('../../../types/kith-features.d.ts').Chat} chat @param {string} sessionId */
     const buildTool = (name, chat, sessionId) => (backendActive() && chat.kind !== 'system' && canDeliver(chat)
-      ? /** @type {import('../kith.d.ts').Tool} */ (defineTool({
+      ? /** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
         name,
         description: '生成一段视频，做好后自动发到当前聊天。开始前先告诉对方要等。' + (freeWill(api.config()) ? '做不做你自己定。' : '只有管理员让你做时才用。'),
         properties: {

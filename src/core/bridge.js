@@ -101,7 +101,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
       if (to && text && text !== '[沉默]') return { ...await ops.send({ target: to, text }), reply: text }
       return { ok: true, reply: text }
     },
-    /** 调某个模块导出的函数：call('memory', 'recall', '香菜')。模块导出了什么看面板「扩展」和 API.md。 @param {{ module?: string, method?: string, args?: unknown }} [o] */
+    /** 调某个内置能力导出的函数，可用能力列表通过 info/kith_status 查看。 @param {{ module?: string, method?: string, args?: unknown }} [o] */
     call: async ({ module, method, args } = {}) => {
       const m = mods.use(String(module || ''))
       if (!m) return { ok: false, message: `模块「${module}」没在跑` }
@@ -149,7 +149,7 @@ export function createBridge({ ctx, getConfig, setConfig, hub, mods, log, versio
       }),
       defineTool({
         name: 'kith_call',
-        description: '调用大肥鱼某个模块导出的函数（高级）。比如 module=memory, method=recall, args=["香菜"] 查她的记忆；module=memory, method=add, args=[{"text":"…"}] 让她记住一件事。模块和函数列表用 kith_status 看，说明在她的数据目录 modules/API.md。',
+        description: '调用大肥鱼某个内置能力导出的函数（高级）。可用能力与状态通过 kith_status 查看。',
         properties: { module: str('模块 id'), method: str('函数名'), args: { type: 'array', items: {}, description: '参数列表' } },
         required: ['module', 'method'],
         execute: async (/** @type {BridgeRec} */ args) => ops.call(/** @type {{ module?: string, method?: string, args?: unknown }} */ (args)),

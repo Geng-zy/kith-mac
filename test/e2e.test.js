@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startMockOneBot } from './helpers/mock-onebot.js'
 import { createFakeDsh } from './helpers/fake-dsh.js'
+import { defineTool } from '../src/core/tools.js'
 
 const OWNER = '10000001'
 const BOT = '20000002'
@@ -48,11 +49,10 @@ async function brain({ preset, text, images, callTool }) {
   if (text.includes('饿了吗？饥饿话题回归')) return '我还没吃饱呢'
   if (text.includes('原有人物口吻回归')) return '我接，明天帮你看看。'
   if (text.includes('摸摸(,,´•ω•)')) return '这一摸我认，被摸完还是饿，还是那句话：我还没吃饱呢'
-  if (text.includes('at+表情测试')) return '<at:10000001> 看这个<sticker:开心>'
-  if (text.includes('热重载探针')) { const r = await callTool('probe73', {}); return r ? '探针:' + r.message : '没有探针工具' }
-  if (text.includes('慢工具测试')) { const r = await callTool('slow74', {}); return r ? '慢工具好了' : '没有慢工具' }
   if (text.includes('排队权限测试0') || text.includes('排队权限测试2')) { const r = await callTool('permprobe90', {}); return r ? String(r.message || '') : '没有探针' }
   if (text.includes('排队权限测试1')) { await sleep(1200); return '第一轮好了' }
+  if (text.includes('慢工具测试')) { const r = await callTool('slow74', {}); return r ? '慢工具好了' : '没有慢工具' }
+  if (text.includes('at+表情测试')) return '<at:10000001> 看这个<sticker:开心>'
   if (text.includes('【空间互动')) { qzonePrompts.push(text); return '哈哈好看' }
   if (/^【(私聊|群聊)/.test(text) && text.includes('戳了戳你')) return '干嘛戳我<poke>'
   if (/^【私聊/.test(text) && text.includes('表情改名测试')) { const m = text.match(/把「(.+?)」/); const r = await callTool('qq_edit_sticker', { sticker: m[1], new_name: '改过的名字', tags: ['开心'] }); return r.message }
@@ -1874,10 +1874,12 @@ test('发文件：「按路径直发」关着时不先按路径试——小文�
 
 test('#52 发文件：模拟测试里只截获，不真的上传', async () => {
   const before = mock.sent('upload_private_file').length + mock.sent('upload_group_file').length
-  const r = (await fake.call('/modules/tool', { name: 'qq_send_file', args: { file: sendFilePath, name: '发个文件.txt' } })).json()
-  assert.equal(r.ok, true)
-  assert.equal(r.result.ok, true, r.result.message)
-  assert.match(JSON.stringify(r.sent), /\[文件\]/)
+  const where = { chat: { chatId: `private:${OWNER}`, kind: 'private', userId: OWNER }, level: 'full', sessionId: 'sim-send-file' }
+  const tool = api.modules.buildTools(where).find((t) => t.name === 'qq_send_file')
+  assert.ok(tool, 'qq_send_file 工具已挂载')
+  const captured = await api.hub.capture(() => tool.execute({ file: sendFilePath, name: '发个文件.txt' }))
+  assert.equal(captured.result.ok, true, captured.result.message)
+  assert.match(JSON.stringify(captured.sent), /\[文件\]/)
   assert.equal(mock.sent('upload_private_file').length + mock.sent('upload_group_file').length, before, '模拟里不能真上传')
 })
 
@@ -1925,7 +1927,7 @@ test('#52 发文件：面板关掉「发文件」后，她就没这个工具了'
 })
 
 
-test('管理员私聊可以查询最新 QQ 资料，关闭资料模块后查询工具撤销', async () => {
+test('管理员私聊可以查询最新 QQ 资料，且仅在私聊规则中暴露 qq_get_profile', async () => {
   const expected = { ...mock.state.selfProfile }
   mock.push(priv(OWNER, text('查看QQ资料测试')))
   const c = await lastCall('查看QQ资料测试')
@@ -1935,16 +1937,6 @@ test('管理员私聊可以查询最新 QQ 资料，关闭资料模块后查询�
   assert.equal(mock.sent('get_stranger_info').at(-1).params.no_cache, true)
   assert.match(fake.variables.get('kith_rules_private')(), /qq_get_profile/)
   assert.doesNotMatch(fake.variables.get('kith_rules_social')(), /qq_get_profile/)
-  try {
-    await fake.call('/save', { modules: { profile: { enabled: false } } })
-    await until(() => !api.modules.use('profile'))
-    assert.doesNotMatch(fake.variables.get('kith_rules_private')(), /qq_get_profile/)
-    mock.push(priv(OWNER, text('查看QQ资料测试 模块关闭')))
-    const unavailable = await lastCall('模块关闭')
-    assert.equal(unavailable.result.message, 'no such tool')
-  } finally {
-    await fake.call('/save', { modules: { profile: { enabled: true } } })
-  }
 })
 
 test('#58 在 DSH 会话窗口里直接打字：这一轮按管理员说的算（重开会话后也一样）', async () => {
@@ -1972,46 +1964,6 @@ test('#58 在 DSH 会话窗口里直接打字：这一轮按管理员说的算�
   assert.equal(api.hub.turnSendersAllOwner(sid), true, '管理员私聊里还有 #90 的安全兜底：这里只可能是管理员说话')
 })
 
-test('模块热重载后：已有会话下一轮会重挂新实例的工具（issue #73）', async () => {
-  const modsDir = join(dataDir, 'modules', 'probe73')
-  mkdirSync(modsDir, { recursive: true })
-  const writeProbe = (v) => writeFileSync(join(modsDir, 'index.mjs'), `export default {
-  id: 'probe73', name: '探针', api: 1,
-  setup(api) {
-    api.tool(({ chat, level }) => level === 'chat' ? [] : [api.defineTool({
-      name: 'probe73', description: '探针', properties: {},
-      execute: async () => ({ ok: true, message: ${JSON.stringify(v)} }),
-    })])
-  },
-}`)
-  // 每轮问一次、等它跑完再看结果。不能把 push 放进轮询里：until 每 50ms 试一次，
-  // 慢机器上会把回合堆成一长串，反而是自己把响应时间拖爆（macOS CI 上就这么红过）。
-  const askOnce = async () => {
-    const n = fake.turns.length
-    mock.push(priv(OWNER, text('热重载探针')))
-    await until(() => fake.turns.length > n, 30000)
-    return String(fake.turns.at(-1).reply || '')
-  }
-  const waitForVersion = async (version, ms = 45000) => {
-    const deadline = Date.now() + ms
-    let last = ''
-    while (Date.now() < deadline) {
-      last = await askOnce()
-      if (last.includes(version)) return last
-      await sleep(1000) // 给 watcher（3 秒一扫）和重挂留出时间，别连珠炮
-    }
-    throw new Error(`等不到 ${version}，最后一次回复：${String(last).slice(0, 120)}`)
-  }
-  writeProbe('v1')
-  // 等模块被 watcher 加载（每 3 秒扫一次），最多 20 秒
-  const first = await waitForVersion('v1')
-  assert.match(first, /v1/)
-  writeProbe('v2') // 改文件触发热重载
-  const second = await waitForVersion('v2')
-  assert.match(second, /v2/, '热重载后会话应重挂新实例的工具，而不是继续用旧闭包')
-  rmSync(modsDir, { recursive: true, force: true })
-})
-
 test('#77 群里 at 标签和表情包同时出现：at 是真 @，表情包单独一条', async () => {
   const up = (await fake.call('/sticker/upload', { data: fakePng(200, 200, 7).toString('base64'), name: '开心' })).json()
   assert.equal(up.ok, true)
@@ -2027,37 +1979,31 @@ test('#77 群里 at 标签和表情包同时出现：at 是真 @，表情包单�
 })
 
 test('慢工具卡住超过 1.5 秒先发一条「正在做」提示，不让管理员干等整轮（issue #74）', async () => {
-  const modsDir = join(dataDir, 'modules', 'slow74')
-  mkdirSync(modsDir, { recursive: true })
-  writeFileSync(join(modsDir, 'index.mjs'), `export default {
-  id: 'slow74', name: '慢工具探针', api: 1,
-  setup(api) {
-    api.tool(({ chat, level }) => level === 'chat' ? [] : [api.defineTool({
-      name: 'slow74', description: '慢工具探针',
-      slow: '还在忙，稍等一会儿～',
-      properties: {},
-      execute: async () => { await new Promise((r) => setTimeout(r, 1800)); return { ok: true, message: '慢的好了' } },
-    })])
-  },
-}`)
-  const before = mock.calls.length
-  const turn = async () => {
+  const off = api.modules.addTool(({ level }) => (level === 'chat' ? [] : [defineTool({
+    name: 'slow74',
+    description: '慢工具探针',
+    slow: '还在忙，稍等一会儿～',
+    properties: {},
+    execute: async () => { await new Promise((r) => setTimeout(r, 1800)); return { ok: true, message: '慢的好了' } },
+  })]))
+  try {
+    const before = mock.calls.length
     const n = fake.turns.length
     mock.push(priv(OWNER, text('慢工具测试')))
     await until(() => fake.turns.length > n, 15000)
-    return fake.turns.at(-1)
+    const t = fake.turns.at(-1)
+    assert.equal(t.reply, '慢工具好了')
+    // 模型回完不等于已发出：等最终回复真的到网关再比先后
+    await until(() => mock.calls.slice(before).some((c) => c.action === 'send_private_msg' && JSON.stringify(c.params.message).includes('慢工具好了')), 8000)
+    const sent = mock.calls.slice(before).filter((c) => c.action === 'send_private_msg').map((c) => c.params.message)
+    const texts = sent.map((m) => (m || []).filter((s) => s.type === 'text').map((s) => s.data.text).join(''))
+    const noticeAt = texts.findIndex((x) => /还在忙/.test(x))
+    const doneAt = texts.findIndex((x) => /慢工具好了/.test(x))
+    assert.ok(noticeAt >= 0, '慢工具卡住时要先发提示：' + JSON.stringify(texts))
+    assert.ok(doneAt > noticeAt, '提示要比最终回复先到：' + JSON.stringify(texts))
+  } finally {
+    off()
   }
-  const t = await until(async () => { const x = await turn(); return x.reply === '慢工具好了' ? x : null }, 25000)
-  assert.equal(t.reply, '慢工具好了')
-  // 模型回完不等于已发出：等最终回复真的到网关再比先后
-  await until(() => mock.calls.slice(before).some((c) => c.action === 'send_private_msg' && JSON.stringify(c.params.message).includes('慢工具好了')), 8000)
-  const sent = mock.calls.slice(before).filter((c) => c.action === 'send_private_msg').map((c) => c.params.message)
-  const texts = sent.map((m) => (m || []).filter((s) => s.type === 'text').map((s) => s.data.text).join(''))
-  const noticeAt = texts.findIndex((x) => /还在忙/.test(x))
-  const doneAt = texts.findIndex((x) => /慢工具好了/.test(x))
-  assert.ok(noticeAt >= 0, '慢工具卡住时要先发提示：' + JSON.stringify(texts))
-  assert.ok(doneAt > noticeAt, '提示要比最终回复先到：' + JSON.stringify(texts))
-  rmSync(modsDir, { recursive: true, force: true })
 })
 
 test('来源章标明说话人：管理员 owner，别人 guest，后台任务 none（#145）', async () => {
@@ -2121,35 +2067,27 @@ test('管理员私聊里这一轮的说话人记录丢了，也按管理员算�
 })
 
 test('上一轮还在跑时排队的新消息，不会让下一轮的「仅管理员」判断失效（#90）', async () => {
-  const modsDir = join(dataDir, 'modules', 'permprobe90')
-  mkdirSync(modsDir, { recursive: true })
-  writeFileSync(join(modsDir, 'index.mjs'), `export default {
-  id: 'permprobe90', name: '权限探针', api: 1,
-  setup(api) {
-    const hub = api.core.hub
-    api.tool(({ level, sessionId }) => level === 'chat' ? [] : [api.defineTool({
-      name: 'permprobe90', description: '权限探针',
-      properties: {},
-      execute: async () => ({ ok: true, message: 'allOwner=' + hub.turnSendersAllOwner(sessionId) + ',hasOwner=' + hub.turnHasOwner(sessionId) }),
-    })])
-  },
-}`)
-  // 先等探针工具装上（模块 watcher 每 3 秒扫一次），期间反复发探测消息
-  const probe = async () => {
-    const n = fake.turns.length
+  const off = api.modules.addTool(({ level, sessionId }) => (level === 'chat' ? [] : [defineTool({
+    name: 'permprobe90',
+    description: '权限探针',
+    properties: {},
+    execute: async () => ({ ok: true, message: 'allOwner=' + api.hub.turnSendersAllOwner(sessionId) + ',hasOwner=' + api.hub.turnHasOwner(sessionId) }),
+  })]))
+  try {
+    const n0 = fake.turns.length
     mock.push(grp('557', OWNER, text('排队权限测试0'), '管理员'))
-    await until(() => fake.turns.length > n, 8000)
-    return String(fake.turns.at(-1).reply || '')
+    await until(() => fake.turns.length > n0, 8000)
+    assert.match(String(fake.turns.at(-1).reply || ''), /allOwner=/)
+    // 上一轮还在跑（brain sleep 1200ms）时来下一条消息，两条都在 557 群里
+    const before = fake.turns.length
+    mock.push(grp('557', OWNER, text('排队权限测试1'), '管理员'))
+    await sleep(800)
+    mock.push(grp('557', OWNER, text('排队权限测试2'), '管理员'))
+    const second = await until(() => fake.turns.slice(before).find((t) => /allOwner=/.test(String(t.reply))), 20000)
+    assert.match(String(second.reply), /allOwner=true/, '排队轮次也要认出管理员：' + second.reply)
+  } finally {
+    off()
   }
-  await until(async () => /allOwner=/.test(await probe()), 20000)
-  // 上一轮还在跑（brain sleep 1200ms）时来下一条消息，两条都在 557 群里
-  const before = fake.turns.length
-  mock.push(grp('557', OWNER, text('排队权限测试1'), '管理员'))
-  await sleep(800)
-  mock.push(grp('557', OWNER, text('排队权限测试2'), '管理员'))
-  const second = await until(() => fake.turns.slice(before).find((t) => /allOwner=/.test(String(t.reply))), 20000)
-  assert.match(String(second.reply), /allOwner=true/, '排队轮次也要认出管理员：' + second.reply)
-  rmSync(modsDir, { recursive: true, force: true })
 })
 
 test('语音里的表情和语音分开发：表情单独补一条文字气泡（开关关掉就不补）', async () => {

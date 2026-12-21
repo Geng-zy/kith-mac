@@ -7,15 +7,14 @@ export default {
   id: 'input-rejection-notice',
   name: '连续输入拒绝提醒',
   version: '1.0.0',
-  api: 1,
   description: '聊天连续被网关拒绝时提醒管理员，不删除历史或自动重试',
-  /** @param {import('../kith.d.ts').Api} api */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api */
   setup(api) {
-    /** @type {WeakMap<import('../kith.d.ts').DshSessionHandle, { count: number, alerted: boolean, event?: Record<string, unknown>, seq?: unknown }>} */
+    /** @type {WeakMap<import('../../../types/kith-features.d.ts').DshSessionHandle, { count: number, alerted: boolean, event?: Record<string, unknown>, seq?: unknown }>} */
     const states = new WeakMap()
     let stopped = false
     let notified = 0
-    const off = api.dsh.on('session/event', (/** @type {import('../kith.d.ts').DshSessionHandle} */ session, /** @type {Record<string, unknown>} */ event) => {
+    const off = api.dsh.on('session/event', (/** @type {import('../../../types/kith-features.d.ts').DshSessionHandle} */ session, /** @type {Record<string, unknown>} */ event) => {
       if (stopped || event?.type !== 'turn/end') return
       const chatId = api.core.hub.chatOfSession?.(session.id) || ''
       const parsed = parseChat(chatId)

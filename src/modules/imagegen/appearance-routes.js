@@ -8,7 +8,7 @@ import { DESCRIBE_SYSTEM, MAX_APPEARANCE } from '../../features/appearance.js'
 import { canUnderstandImages } from '../../core/llm.js'
 
 /**
- * @param {import('../kith.d.ts').Api} api 内置模块 API（route / core.http / config / ask / dsh）
+ * @param {import('../../../types/kith-features.d.ts').FeatureApi} api 内置模块 API（route / core.http / config / ask / dsh）
  * @param {object} o
  * @param {{list: () => unknown[], description: () => string, read: (f: string) => Buffer | null, add: (b: Buffer) => Promise<unknown>, remove: (f: string) => unknown, setPrimary: (f: string) => unknown, setDescription: (d: string, by?: string) => unknown, buffers: (n?: number) => Buffer[]}} o.looks
  * @param {(buf: Buffer) => string} o.mimeOf
@@ -49,7 +49,7 @@ export function registerAppearanceRoutes(api, { looks, mimeOf, canSeeImages }) {
 
 /**
  * 她的画作面板：图库列表、取单张、删除、开文件夹。
- * @param {import('../kith.d.ts').Api} api
+ * @param {import('../../../types/kith-features.d.ts').FeatureApi} api
  * @param {{
  *   listPaintings: (o: { limit?: number }) => Record<string, unknown>,
  *   paintingPath: (file: unknown) => string | null,

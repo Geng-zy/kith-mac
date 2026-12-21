@@ -5,7 +5,7 @@ import { defineTool, str, int } from '../../../../tools/tools.js'
 /**
  * @typedef {Record<string, unknown>} GaRec
  * @typedef {{ get: (gid: unknown, opts?: { fresh?: boolean }) => Promise<string>, peek: (gid: unknown) => string, canManage: (role: string) => boolean, label: (role: string) => string }} GroupRolesSvc
- * @type {{ id: string, platforms: string[], name: string, version: string, api: number, description: string, setup: (api: {
+ * @type {{ id: string, platforms: string[], name: string, version: string, description: string, setup: (api: {
  *   core: {
  *     hub: { selfId?: string | (() => string), turnHasOwner: (sid: string) => boolean, groupName: (gid: string) => Promise<string> },
  *     onebot: { call: (action: string, params: GaRec) => Promise<unknown>, selfId?: () => unknown },
@@ -29,7 +29,6 @@ export default {
   platforms: ['qq'],
   name: '群管',
   version: '1.0.0',
-  api: 1,
   description: '管理员要求时禁言 / 解禁 / 踢人 / 改头衔 / 发公告（qq_group_admin）；告诉她自己在群里有没有管理权限',
   setup(api) {
     const { hub, onebot, groupRoles } = api.core

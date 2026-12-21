@@ -42,13 +42,6 @@
     "evidence": "8 行；0 内部依赖、0 外部依赖；被 src/host.js:35 引用，并经 host.js:710 注入 src/features/panel-misc-routes.js:45（版本说明路由）使用；被 test/pure.test.js:336-340 覆盖（命中/未命中/未知版本返回空串）；全仓 grep 'changelogSection' 只有本文件定义与 3 处调用，无重复实现"
   },
   {
-    "path": "src/core/community.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "296 行（1.6.37 已执行：内联 ZIP 解析搬进 core/zip.js 的 readZipStrict，328 → 296）；严格校验与报错文案保留，test/community.test.js 16/16。"
-  },
-  {
     "path": "src/core/config.js",
     "area": "core",
     "owner": "core-base",
@@ -96,55 +89,6 @@
     "owner": "core-runtime",
     "verdict": "keep",
     "evidence": "60 行；0 内部依赖；被 src/host.js:31 引用；被 test/models-list.test.js 覆盖；导出 3 个（MODEL_KINDS/checkBase/listModels）；文件头 2-3 行写明它与 DSH 聊天模型列表不是一回事，边界清楚"
-  },
-  {
-    "path": "src/core/module-api.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "175 行；内部依赖 2 个（./store.js:3、./module-code.js:4）；仅被 src/core/modules.js:19 引用；无直接测试文件，经 test/module-lifecycle.test.js（14 test）与 test/modules.test.js（25 test）走 modules.js 的公开面覆盖。createModuleApi 收 15 项依赖。接口即文档：src/modules/API.md（410 行）第 95-198 节逐条描述 makeApi 暴露的 api.* 面；4 处 late-binding（note/isDisposed/exportsOf/cleanup）是本文件与 modules.js 的真实耦合面"
-  },
-  {
-    "path": "src/core/module-code.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "128 行；0 内部依赖（纯函数：rewriteImports/scopeCoreForModule/lazyProxy/deepMerge）；被 src/core/modules.js:22（再导出）、src/core/module-api.js:4、src/core/module-registry.js:5 引用。覆盖情况：scopeCoreForModule 由 test/subagent-delegation.test.js:169 直接覆盖（#177 原型链掐断断言，184 行），rewriteImports 经 src/core/module-registry.js:119 fork 由 test/modules.test.js 的「复制内置模块」用例间接覆盖，lazyProxy 无测试（仅 src/core/module-api.js:68 api.lazy 使用）。deepMerge 与 src/core/config.js:264 的第二份实现并存，去重时以本文件为基座。T4（2026-12-01）补 test/core-logger-module-code.test.js 12 条：rewriteImports（相对路径→__lib、keep 保留、动态 import 与 new URL、as 别名、无改动时不插前缀）、scopeCoreForModule（hub 转发与 this 绑定、原始 subagentFor 不下发、runSubagentTurn 换成固定 id 包装、控制面隐藏、getPrototypeOf 为 null、getConfig 只读快照、无 hub 返回空）、lazyProxy、deepMerge（递归/数组替换/危险键）。变异验证 7 个点全部被杀（环形裁剪最初漏网，已加强断言）。"
-  },
-  {
-    "path": "src/core/module-loader.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keepDoc",
-    "evidence": "264 行；内部依赖 1 个（./config.js:7 registerSecretField）；仅被 src/core/modules.js:21 引用；无直接测试文件，热重载与竞态语义经 test/module-lifecycle.test.js（14 test，含「导入途中关闭模块、开启安全模式或停止模块」）和 test/modules.test.js（25 test，热重载/安全模式/替换内置）覆盖。补文档：createModuleLoader 收 28 项依赖袋（第 9 行），revisions/generation/userSeen 的失效顺序（stop 72-86、start 16-50、syncPass 189-229）没有契约文档，只剩 docs/P2-MIGRATION.md 第 1 节记录的「试拆到第 1 步出现 404 竞态、整体回退」"
-  },
-  {
-    "path": "src/core/module-panel.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "134 行；0 运行时 import（第 7 行只有 JSDoc 类型引用 ./module-state.js）；仅被 src/core/modules.js:18 引用；经 test/modules.test.js、test/module-panel-route.test.js 覆盖 emit/claim/filter/buildTools/handle 与面板源码加载；路由形状 /kith/api/ext/<id>/... 与 panel.js 的加载规则写在 src/modules/API.md「面板」节"
-  },
-  {
-    "path": "src/core/module-registry.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keepDoc",
-    "evidence": "162 行；内部依赖 1 个（./module-code.js:5 rewriteImports）；仅被 src/core/modules.js:20 引用；无直接测试文件，status() 的字段被 test/subagent-delegation.test.js 与 test/removed-legacy-paths.test.js 间接断言，模块列表/创建/复制经 test/modules.test.js 覆盖。补文档：status() 返回 31 个字段（id … startedAt，40-84 行）没有字段表，module.json 的 capabilities 读取规则（11-25 行）与 fork 时的 import 改写规则（109-130 行）也没有文字说明"
-  },
-  {
-    "path": "src/core/module-state.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "13 行；0 内部依赖；被 src/core/modules.js:17 引用，并被 src/core/module-panel.js 的 JSDoc 类型引用；无直接测试（不改变 state 结构即无行为）。保留理由：它是打断 api/registry/loader/panel 四个工厂循环 import 的最小共享容器，删除测试过不了——删掉后 6 个 Map 必须回到 modules.js 或各工厂互相 import。实际内容为 6 个 Map（live/errors/routes/listeners/revisions/userSeen）+ generation 计数；docs/P2-MIGRATION.md 第 1 节把 live/errors/routes/listeners/revisions/generation/userSeen/syncing 并列为 8 项共享状态，其中 syncing 实际是 module-loader.js:13 的局部变量，state 里只有 6 个 Map + generation"
-  },
-  {
-    "path": "src/core/modules.js",
-    "area": "core",
-    "owner": "core-modules",
-    "verdict": "keep",
-    "evidence": "199 行（docs/P2-MIGRATION.md:9 记的 186 行已过时）；内部依赖 8 个（store、tools/tools、module-state、module-panel、module-api、module-registry、module-loader、module-code）；被 src/host.js:39、src/core/community.js:16、test/module-lifecycle.test.js:8 引用；测试 4 个文件（module-lifecycle 14 test、modules 25 test、community 16 test、subagent-delegation）。深层接口成立：createModules 收 7 项、返回 30 个键（boot/sync/reload/stop/dispose/status/create/fork/promptFor/panelSource/use/has/running/generation/capabilitiesOf/emit/claim/filter/filterSync/buildTools/listen/contextFor/rules/commands/dshTools/builtinOff/handle/hasRoute/routeAccess/dir），generation 只在 start(31)、startSync(59)、stop(77) 三处自增，唯一出口 src/host.js:381 toolsGeneration，实际比较点在 src/chat/mount.js:62（工具闭包过期即重挂）"
   },
   {
     "path": "src/core/net.js",

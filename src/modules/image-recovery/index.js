@@ -5,7 +5,7 @@ import { isInputRejection } from '../../core/input-rejection.js'
 export { isInputRejection }
 
 /**
- * @typedef {import('../kith.d.ts').DshSessionHandle} SessionHandle
+ * @typedef {import('../../../types/kith-features.d.ts').DshSessionHandle} SessionHandle
  * @typedef {{ type?: string, seq: number, data?: { turn?: unknown, reason?: { kind?: string, error?: { code?: string, message?: string }, failure?: { code?: string, message?: string } }, source?: { kind?: string }, stream?: Array<{ chunk?: { type?: string }, type?: string }> } }} RecoveryEvent
  */
 
@@ -81,7 +81,7 @@ export function rejectedInputPlan(session, events, failure) {
   return { inputs, ranges }
 }
 
-/** @param {import('../kith.d.ts').Api} api @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
+/** @param {import('../../../types/kith-features.d.ts').FeatureApi} api @param {SessionHandle} session @param {RecoveryEvent[]} events @param {RecoveryEvent} failure */
 export async function withdrawRejectedInput(api, session, events, failure) {
   const plan = rejectedInputPlan(session, events, failure)
   if (!plan) return 0
@@ -99,8 +99,8 @@ export async function withdrawRejectedInput(api, session, events, failure) {
 }
 
 /**
- * @param {import('../kith.d.ts').Api} api
- * @param {NonNullable<import('../kith.d.ts').DshHost['sessionQuery']>} query
+ * @param {import('../../../types/kith-features.d.ts').FeatureApi} api
+ * @param {NonNullable<import('../../../types/kith-features.d.ts').DshHost['sessionQuery']>} query
  */
 function inputRecovery(api, query) {
   let stopped = false
@@ -170,12 +170,11 @@ export default {
   id: 'image-recovery',
   name: '图片上下文恢复',
   version: '1.1.0',
-  api: 1,
   description: '图片被拒时保留文字；整轮输入被拒时保留原记录，让新消息继续对话',
-  /** @param {import('../kith.d.ts').Api} api */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api */
   setup(api) {
     const rawQuery = api.dsh.get?.('sessionQuery') ?? api.dsh.sessionQuery
-    const query = /** @type {NonNullable<import('../kith.d.ts').DshHost['sessionQuery']> | null | undefined} */ (rawQuery)
+    const query = /** @type {NonNullable<import('../../../types/kith-features.d.ts').DshHost['sessionQuery']> | null | undefined} */ (rawQuery)
     if (!query || typeof query.observeSession !== 'function') {
       api.log.warn('当前 DSH 缺少会话观察接口，图片上下文恢复未启用。')
       return {}

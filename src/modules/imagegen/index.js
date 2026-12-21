@@ -28,8 +28,7 @@ export default {
   version: '1.0.0',
   description: '画一张图发到聊天里（qq_draw_image）',
   tab: 'imagegen',
-  files: ['features/imagegen.js', 'features/image-shape.js', 'features/paintings.js', 'features/codex-auth.js', 'features/codex-pkce.js', 'features/codex-jwt.js', 'features/codex-image.js', 'features/appearance.js', 'features/local-image.js', 'features/local-image-presets.js'],
-  /** @param {import('../kith.d.ts').Api} api */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api */
   setup(api) {
     const { hub } = api.core
     const localImage = createLocalImage({ log: api.log, getConfig: api.config, mirror: () => String(api.config().song?.pypiMirror || 'auto') })
@@ -39,8 +38,8 @@ export default {
     api.onDispose?.(() => { lifetime.abort(); localImage.dispose(); gen.dispose() })
     const closed = () => lifetime.signal.aborted
 
-    /** @param {(req: import('../kith.d.ts').HttpReq) => Promise<Record<string, unknown>>} fn */
-    const accountAction = (fn) => async (/** @type {import('../kith.d.ts').HttpReq} */ req) => {
+    /** @param {(req: import('../../../types/kith-features.d.ts').HttpReq) => Promise<Record<string, unknown>>} fn */
+    const accountAction = (fn) => async (/** @type {import('../../../types/kith-features.d.ts').HttpReq} */ req) => {
       if (req?.method !== 'POST' || !/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type'] || ''))) return { ok: false, message: '账号操作需要 POST JSON 请求' }
       return fn(req)
     }
@@ -56,7 +55,7 @@ export default {
     api.route('/image/codex/logout', accountAction(async () => Object.assign({ ok: true }, auth.logout())))
 
     /** @param {() => Promise<Record<string, unknown>>} fn */
-    const localAction = (fn) => async (/** @type {import('../kith.d.ts').HttpReq} */ req) => {
+    const localAction = (fn) => async (/** @type {import('../../../types/kith-features.d.ts').HttpReq} */ req) => {
       if (req?.method !== 'POST' || !/^application\/json(?:\s*;|$)/i.test(String(req.headers?.['content-type'] || ''))) return { ok: false, message: '请从生图面板发起操作。' }
       return fn()
     }
@@ -158,8 +157,8 @@ export default {
       },
     })
 
-    /** @param {string} toolName @param {import('../kith.d.ts').Chat} chat @param {string} sessionId */
-    const buildDrawTool = (toolName, chat, sessionId) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../kith.d.ts').Tool} */ (defineTool({
+    /** @param {string} toolName @param {import('../../../types/kith-features.d.ts').Chat} chat @param {string} sessionId */
+    const buildDrawTool = (toolName, chat, sessionId) => (gen.enabled() && chat.kind !== 'system' ? /** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
       name: toolName,
       description: '画一张图并发到当前聊天里。注意：仅查看或评价对方发的图时直接看消息附图，不要调用本工具；仅当需要创作新图或基于参考图改画时才调用。prompt 详细描述画面；可以用 image 参考当前聊天最近收到的图（last）、引用消息里的图（quote）或自己画作的文件名来改画；shape 可按用途选择方图、竖图、横图或宽幅；size 可显式指定常用尺寸（含 2K/4K），不填就沿用 shape / 面板默认。画好会直接发出去，并给你一个画作编号（换头像、收成表情时用这个编号）。回复里用自己的话简单说一句。对方先发图然后让你画这个，用 last。引用带图的消息，用 quote。想重画同一角色时具体描述新的构图，并设置 redraw；局部改图不用 redraw。任务排队时只能说正在画，以成品实际发出为准。',
       properties: {

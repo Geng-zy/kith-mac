@@ -216,7 +216,7 @@ test('聊天流水保留和新开关的配置规范化（#140 #141 #142 #143）'
   for (const k of ['speakUp', 'mood']) assert.equal(k in old, false, k)
   assert.equal('ownerBrief' in old.group, false)
   assert.equal('intervalMin' in old.qzoneSocial, false)
-  assert.deepEqual(Object.keys(old.modules), ['tophub'])
+  assert.equal('modules' in old, false, '旧 modules 配置块归一化后已移除')
   assert.equal(old.mind.embedKey, 'sk-old')
   assert.equal(d.chat.seedHistory, true)
   assert.equal(d.group.ignoreAtOthers, false)

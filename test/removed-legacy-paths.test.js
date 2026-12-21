@@ -23,8 +23,20 @@ test('核心客户端不再包含桌宠 / 抖音 / 小黑盒专用页面', () =>
   assert.equal(src.includes('/panel/pet'), false, 'client.js 不应再调用桌宠专用面板路由')
 })
 
-test('STABLE_ROUTES 不再存在，社区模块统一走 /ext', () => {
-  const src = readFileSync('src/core/modules.js', 'utf8')
-  assert.equal(src.includes('STABLE_ROUTES'), false)
-  assert.match(src, /routesAtRoot\s*=\s*\(id\)\s*=>\s*builtinDefs\.has\(id\)/)
+test('旧模块运行时与社区库后端文件已彻底删除', () => {
+  const removed = [
+    'src/core/modules.js',
+    'src/core/module-api.js',
+    'src/core/module-code.js',
+    'src/core/module-loader.js',
+    'src/core/module-panel.js',
+    'src/core/module-registry.js',
+    'src/core/module-state.js',
+    'src/core/community.js',
+    'src/features/module-routes.js',
+    'src/modules/API.md',
+    'src/modules/kith.d.ts',
+    'src/modules/_template',
+  ]
+  for (const file of removed) assert.equal(existsSync(file), false, `${file} 不应再存在`)
 })

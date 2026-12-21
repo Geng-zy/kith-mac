@@ -64,7 +64,7 @@ async function smallerForAvatar (buf, cfg) {
  *   rule: (fn: (kind: string) => string) => void,
  *   tool: (fn: (o: { chat: ProfChat, sessionId: string }) => unknown[]) => void,
  * }} ProfApi
- * @type {{ id: string, platforms: string[], name: string, version: string, description: string, files: string[], setup: (api: ProfApi, deps?: { fetchAvatar?: Parameters<typeof createQqProfile>[0]['fetchAvatar'], ask?: Parameters<typeof createQqProfile>[0]['ask'] }) => Record<string, unknown> }}
+ * @type {{ id: string, platforms: string[], name: string, version: string, description: string, setup: (api: ProfApi, deps?: { fetchAvatar?: Parameters<typeof createQqProfile>[0]['fetchAvatar'], ask?: Parameters<typeof createQqProfile>[0]['ask'] }) => Record<string, unknown> }}
  */
 export default {
   id: 'profile',
@@ -72,7 +72,6 @@ export default {
   name: '改资料',
   version: '1.2.0',
   description: '管理员私聊时查看自己的 QQ 资料与头像图片（qq_get_profile）、发送当前头像（qq_send_avatar）；按权限修改 QQ 资料',
-  files: ['channels/qq/features/profile/qq-profile.js'], // src 相对路径：fork 时按它复制
   setup(api, { fetchAvatar, ask } = {}) {
     const { hub, onebot } = api.core
     const reader = createQqProfile({ getConfig: api.config, onebot, dsh: api.dsh, log: api.log, fetchAvatar, ask })

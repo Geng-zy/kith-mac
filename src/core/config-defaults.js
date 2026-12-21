@@ -307,11 +307,7 @@ export const DEFAULTS = {
     },
   },
   tabs: {}, // 面板记住的小偏好
-  // 模块：内置的和数据目录 modules/ 里自己写的。{ 模块id: { enabled, useBuiltin } }，没写的算开着
-  // useBuiltin：自己写了同名模块，但想先用回内置的
-  modules: {},
-  safeMode: false, // 安全模式：自己写的模块一个都不加载（排查问题用）
-  ext: {}, // 自己写的模块的设置：{ 模块id: {...} }
+  ext: {}, // 扩展设置预留：{ id: {...} }
   // token 用量与花费：面板「概览」里看。pricing 留空就用内置价目表（DeepSeek 官方价 + 其它厂商按 LiteLLM 价 ×7.2）；
   // 要覆盖就写 { models: { "我的模型": { match: "^my-llm-", in: 2, out: 8, cached: 0.5 } } }（元/百万 tokens）
   usage: { pricing: {} },

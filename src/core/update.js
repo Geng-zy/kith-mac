@@ -7,9 +7,20 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { compareVersions } from './community.js'
 import { fetchWithMirrorFallback, mirrorCandidates } from './github-mirror.js'
 import { safeRelativePath } from './zip.js'
+
+/**
+ * 仅按 x.y.z 比较版本号（忽略预发布后缀，如 1.2.0-beta.1 与 1.2.0 视为同级）。
+ * @param {unknown} a
+ * @param {unknown} b
+ */
+export function compareVersions(a, b) {
+  const x = String(a).split('-')[0].split('.').map(Number)
+  const y = String(b).split('-')[0].split('.').map(Number)
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1
+  return 0
+}
 
 const MAX_RELEASE_BYTES = 50 * 1024 * 1024
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/

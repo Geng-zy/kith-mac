@@ -31,7 +31,7 @@ import { segmentsOf } from '../../channels/qq/convert.js'
  *   every: (ms: number, fn: () => unknown, label: string) => void,
  *   onDispose?: (fn: () => void) => void,
  * }} VoiceApi
- * @type {{ id: string, name: string, version: string, description: string, tab: string, files: string[], setup: (api: VoiceApi) => unknown }}
+ * @type {{ id: string, name: string, version: string, description: string, tab: string, setup: (api: VoiceApi) => unknown }}
  */
 export default {
   id: 'voice',
@@ -39,7 +39,6 @@ export default {
   version: '1.0.0',
   description: '发语音条：把她的话念出来（关掉后想发语音时改发文字）',
   tab: 'voice',
-  files: ['voice/tts.js', 'voice/key-pool.js', 'voice/doubao.js', 'voice/fish.js', 'voice/breeze.js', 'voice/asr.js', 'voice/rvc.js'],
   setup(api) {
     const { hub, onebot, http } = api.core
 

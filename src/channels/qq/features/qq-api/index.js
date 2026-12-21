@@ -236,8 +236,6 @@ export default {
   name: 'QQ 接口',
   version: '1.0.0',
   description: '把 SnowLuma 的 QQ 能力交给她：查群公告、精华、荣誉、群文件，管理员开口时还能撤回、设精华、改群名片等（qq_api_find / qq_api_call）',
-  api: 1,
-  files: ['channels/qq/features/qq-api/actions.js'],
   /** @param {QqApiModuleContext} api */
   setup(api) {
     const { hub, onebot } = api.core

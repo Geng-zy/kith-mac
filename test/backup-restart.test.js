@@ -63,9 +63,8 @@ test('备份 → 恢复 → 重启：配置和人格都读恢复后的版本', a
   const first = await state()
   assert.equal(first.config.ownerName, '恢复前的管理员')
   assert.equal(readFileSync(join(dataDir, 'personas', 'dafeiyu.md'), 'utf8').includes('恢复后的人格'), true)
-  assert.ok(first.modules.some((m) => m.id === 'restore-demo'), '备份里的外部模块要在恢复后重新加载')
-  const ping = await fake.call('/ext/restore-demo/ping')
-  assert.equal(ping.json().pong, true)
+  assert.equal(existsSync(join(dataDir, 'modules', 'restore-demo', 'index.mjs')), true, '备份里的用户文件按原路径恢复到数据目录')
+  assert.equal(first.modules.length, 16, '16 个原生内置能力重启后全部就绪')
 
   // 第一次启动已经把待恢复文件换上；再启动一次模拟重启，不能又读回旧内存
   fake.dispose()

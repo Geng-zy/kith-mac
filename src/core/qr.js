@@ -240,3 +240,81 @@ export function createQrSessionManager({
 
   return { create, poll, get, cancel, list, dispose }
 }
+
+/**
+ * 裁剪扫码会话返回值：绝不把 credential 明文泄露给轮询/列表接口（凭据只通过私有 onConfirmed 回调落盘）。
+ * @param {Record<string, unknown> | null | undefined} snap
+ */
+function sanitizeQrSnapshot(snap) {
+  if (!snap || typeof snap !== 'object') return snap ?? null
+  /** @type {Record<string, unknown>} */
+  const out = { ...snap, hasCredential: Boolean(snap.hasCredential || snap.credential !== undefined) }
+  delete out.credential
+  return out
+}
+
+/**
+ * 给单个能力/渠道封装隔离的 core.qr 视图：只允许管理本能力 provider 名下的扫码会话，阻止跨边界读取或篡改。
+ * @param {Record<string, (...args: unknown[]) => unknown> & { dispose?: () => void } | null | undefined} qr
+ * @param {string} id
+ */
+export function scopeQrForModule(qr, id) {
+  if (!qr || typeof qr !== 'object') return undefined
+  const modId = String(id || '').trim()
+  const ownsProvider = (/** @type {unknown} */ p) => {
+    const s = String(p || '').trim()
+    return Boolean(modId) && (s === modId || s.startsWith(`${modId}:`))
+  }
+  /** @param {string} sid */
+  const assertOwned = (sid) => {
+    const key = String(sid || '').trim()
+    if (!key) throw new Error('缺少扫码会话 id')
+    const existing = /** @type {{ provider?: unknown } | null} */ (qr.get?.(key))
+    if (existing && ownsProvider(existing.provider)) return key
+    throw new Error(`模块「${modId}」无权访问扫码会话 ${key}`)
+  }
+
+  return Object.freeze({
+    create(/** @type {Record<string, unknown>} */ input = {}) {
+      const provider = String(input.provider || modId).trim()
+      if (!ownsProvider(provider)) {
+        throw new Error(`模块「${modId}」无权使用 provider="${provider}" 创建扫码会话`)
+      }
+      /** @type {Record<string, unknown>} */
+      const cleanInput = { ...input, provider }
+      delete cleanInput.id
+      const created = /** @type {Record<string, unknown>} */ (qr.create(cleanInput))
+      return sanitizeQrSnapshot(created)
+    },
+    async poll(/** @type {string} */ sessionId) {
+      const key = assertOwned(sessionId)
+      const res = await /** @type {Promise<Record<string, unknown>>} */ (qr.poll(key))
+      return sanitizeQrSnapshot(res)
+    },
+    get(/** @type {string} */ sessionId) {
+      const key = String(sessionId || '').trim()
+      if (!key) return null
+      const snap = /** @type {Record<string, unknown> | null} */ (qr.get(key))
+      if (!snap || !ownsProvider(snap.provider)) return null
+      return sanitizeQrSnapshot(snap)
+    },
+    cancel(/** @type {string} */ sessionId) {
+      const key = assertOwned(sessionId)
+      const res = /** @type {Record<string, unknown> | null} */ (qr.cancel(key))
+      return sanitizeQrSnapshot(res)
+    },
+    list() {
+      const all = /** @type {Array<Record<string, unknown>>} */ (qr.list() || [])
+      return all.filter((s) => ownsProvider(s.provider)).map(sanitizeQrSnapshot)
+    },
+    dispose() {
+      const all = /** @type {Array<Record<string, unknown>>} */ (qr.list() || [])
+      for (const s of all) {
+        const sid = String(s.id || '')
+        if (sid && ownsProvider(s.provider)) {
+          try { qr.cancel(sid) } catch {}
+        }
+      }
+    },
+  })
+}

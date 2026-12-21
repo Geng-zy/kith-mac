@@ -34,10 +34,6 @@ export const POST_ONLY = new Set([
   // 模型（拿草稿配置试连通性）
   '/model/ping',
   '/provider-models',
-  // 模块（试跑 / 复制 / 工具试调用）
-  '/modules/fork',
-  '/modules/simulate',
-  '/modules/tool',
   // 通知开关与更新检查
   '/notice/toggle',
   '/update/check',

@@ -89,13 +89,7 @@ export default {
   version: '1.0.0',
   tab: 'bili',
   description: 'B 站扫码登录、视频与字幕/弹幕/热评解析、帧视觉理解、截图相册与群聊单队列分享',
-  files: [
-    'modules/bili/auth.js',
-    'modules/bili/client.js',
-    'modules/bili/gallery.js',
-    'modules/bili/share.js',
-  ],
-  /** @param {import('../kith.d.ts').Api} api */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api */
   setup(api) {
     const { hub, http } = api.core
     const clipsDir = api.dataDir('clips')

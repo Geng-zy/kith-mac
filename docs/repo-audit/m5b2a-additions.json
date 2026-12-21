@@ -1,0 +1,23 @@
+[
+  {
+    "path": "types/kith-features.d.ts",
+    "area": "types",
+    "owner": "host-features",
+    "verdict": "keep",
+    "evidence": "388 行，0 运行时依赖；定义原生内置能力公共 TypeScript 契约（最小 22 成员 FeatureApi / BuiltinFeatureDef / FeatureStatusItem / ChatHub / MindApi / DshHost），被 src/host/builtin-feature*.js、src/modules/*/index.js 与 src/channels/qq/features/*/index.js 引用，经 npm run typecheck 与 npm run arch:check 验证 0 错误与 0 反向依赖。"
+  },
+  {
+    "path": "src/host/builtin-feature-api.js",
+    "area": "host",
+    "owner": "host-features",
+    "verdict": "keep",
+    "evidence": "277 行（<= 300 行），内部依赖 2 个（../core/store.js、../core/qr.js）；提供原生内置能力最小 22 成员 FeatureApi 构造（createFeatureApi，停后全量短路守卫）、安全边界隔离（scopeCoreForFeature，#177 原型链斩断与 QR 隔离）与递归防污染 deepMerge；被 src/host/builtin-features.js 引用，由 test/unit/builtin-features.test.js、test/subagent-delegation.test.js、test/core-logger-module-code.test.js、test/l2-channels-qr.test.js 与 test/bili.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/host/builtin-features.js",
+    "area": "host",
+    "owner": "host-features",
+    "verdict": "keep",
+    "evidence": "293 行（<= 300 行），内部依赖 3 个（../modules/index.js、../channels/qq/features/index.js、./builtin-feature-api.js）；静态原生装配 9 个通用能力与 7 个 QQ 平台特性（createBuiltinFeatures、API_VERSION=1），零磁盘扫描与零动态 import，保留 hooks/addTool/addDshTool 扩展接缝；被 src/host.js 与 src/host/channel-wiring.js 引用，由 test/unit/builtin-features.test.js 与 test/e2e.test.js 覆盖验证。"
+  }
+]

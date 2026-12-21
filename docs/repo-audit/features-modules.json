@@ -77,13 +77,6 @@
     "evidence": "58 行、0 个内部依赖。唯一 importer src/host.js:53（import）+ host.js:718（单行调用，12 个注入参数）。3 条端点：/models 由 test/chat-model.test.js 用 fake.call 覆盖；/provider-models 由 test/e2e.test.js 覆盖；/model/ping（第 30 行）在 test/、docs/ 下 0 处 call()。真实逻辑在第 11-19 行 savedEndpoints() 端点归一化与第 49-51 行 sameEndpoint 判定（草稿换地址就不继承已存 Key），是安全相关的凭据作用域规则。文档：docs/ 下 0 处提及 /models、/provider-models、/model/ping 的返回字段。契约欠缺可核对：/models 返回 { ok, list[] }、/model/ping 返回 { ok, ms, text }、/provider-models 透传 listProviderModels 的形状，均无文字说明 → 保留并补这三条路径的返回字段契约文档。"
   },
   {
-    "path": "src/features/module-routes.js",
-    "area": "panel",
-    "owner": "panel-module",
-    "verdict": "keepDoc",
-    "evidence": "126 行、2 个内部依赖（node:fs:3、node:path:4）。唯一 importer src/host.js:60（import）+ host.js:828（调用块 828-831）。15 条端点（最多）：/modules、/modules/reload、/modules/create、/modules/fork、/modules/simulate、/modules/tools、/modules/tool、/modules/panel 由 test/modules.test.js 用 fake.call 覆盖（第 201-209 行为 create 与模板），/modules 另被 test/e2e.test.js 覆盖；/modules/community（第 10 行）、/modules/tutorial（第 13 行）、/modules/community/progress（第 16 行）、/modules/community/install（第 17 行）、/modules/community/remove（第 23 行）、/modules/prompt（第 45 行）、/modules/open（第 46 行）在 test/ 下 0 处 call()。分层证据：第 14 行 readFileSync 直读 docs/MODULE-TUTORIAL.md；第 81、97、117 行 hub.capture、第 87 行 hub.sendText、第 116 行 hub.simulateTurn——panel 直连 chat 层的模拟链路。文档：docs/ 下 0 处提及这 15 条路径 → 保留并补 15 条端点契约文档，把第 57-119 行的模拟链路（63 行）下沉到 features/module-simulate.js。"
-  },
-  {
     "path": "src/features/notice.js",
     "area": "feature",
     "owner": "feature-notice",
@@ -103,13 +96,6 @@
     "owner": "feature-stickers",
     "verdict": "keep",
     "evidence": "388 行（>300）、7 个内部依赖（node:crypto:4、node:fs:5、node:path:6、core/store.js:7、core/image-info.js:8、core/llm.js:9、features/sticker-hash.js:10）。4 处 import：src/core/media.js:8、src/modules/stickers/index.js:5、src/channels/qq/features/diary/sources.js:6、src/channels/qq/features/diary/diary-image.js:5；另被 src/modules/stickers/index.js:18 的 files 清单声明。测试 4 个：test/stickers.test.js、test/sticker-pick.test.js、test/sticker-record.test.js、test/featurestest（test/features.test.js）。职责 ≥2：纯库层 71 行（loadLibrary、stickerPath、matchSticker、pickForReply、pickEvict，第 16-86 行，无 IO 副作用、可纯测）+ 采集存储 374 行（createStickerStore，第 87-460 行：caption 视觉起名 107、nearDuplicate 148、collectInner 161、addFromBufferInner 227、trim 262、remove 284、removeMany 298、captionLibrary 390）。拆成 stickers/library.js（纯库 + 吸收 sticker-hash.js）+ stickers/store.js（采集、去重、限额、QQ 同步）。 B36 已把纯库层（标签/匹配/挑一张/淘汰谁 + 库文件读写）拆成 features/sticker-library.js（83 行），本文件 459 → 388 行，只剩采集与收藏；仍 >300 但职责单一（偷表情 → 收藏到 QQ → 视觉模型起备注 → 同步备注）。 B46 已把「视觉起名」（caption / 进度 / 取消 / 整库补名）拆成 features/sticker-caption.js（177 行），本文件 388 → 252 行，只剩采集与收藏；<300 且职责单一，split 改判 keep。2026-11-30 R2 收尾：并入原 sticker-hash.js（dHash/dHashDistance/toWebP，42 行），只有本文件用。"
-  },
-  {
-    "path": "src/modules/_template/index.mjs",
-    "area": "modules",
-    "owner": "modules-template",
-    "verdict": "keep",
-    "evidence": "57 行、0 个静态内部依赖（内含 __ID__/__NAME__/__TOOL__ 三个占位符）。静态 import 0 处；动态引用 src/core/module-registry.js:103 readFileSync(join(BUILTIN_DIR,'_template','index.mjs'))，第 104 行替换占位符后写入用户模块目录。测试：test/modules.test.js:201-209「新建模块：从模板建，能直接跑」经 /modules/create 触发模板并断言 tools=['my_ext_keywords']（占位符替换生效）。文档：docs/MODULE-TUTORIAL.md:9。删除测试：删掉后 /modules/create 直接失败，判 keep。"
   },
   {
     "path": "src/modules/index.js",
@@ -145,13 +131,6 @@
     "owner": "modules-video",
     "verdict": "keep",
     "evidence": "76 行、3 个内部依赖（node:url:4、tools/tools.js:6、chat/access.js:7）。加载方 src/modules/index.js:6；测试 test/video.test.js:3 直接 import video 与 videoFile，覆盖 videoFile 归一（第 8 行）与工具行为；文档 docs/FEATURES-AND-IMPLEMENTATION.md:43。职责单一：调本地 video 脚本、后台生成后投递。跨层依赖：第 7 行 import chat/access.js（ownerOrFree、freeWill）。"
-  },
-  {
-    "path": "src/modules/kith.d.ts",
-    "area": "modules",
-    "owner": "modules-types",
-    "verdict": "keepDoc",
-    "evidence": "338 行、0 个内部依赖、102 条成员声明。静态 import 0 处；运行时被 src/core/modules.js:35（const TYPES = 'kith.d.ts'）与 src/core/module-registry.js:92 readFileSync 读走，每次启动 installDocs 复制到数据目录。测试：test/ 下 0 处引用本文件（test/module-copy.test.js:26 读的是 src/modules/API.md，不是本文件），类型声明不参与运行时断言。文档：docs/DESIGN.md:17、:31。契约漂移（可逐行核对）：第 298 行声明 core.modules、第 301 行声明 core.setConfig，而 src/core/module-code.js:83 的 hidden 集合（modules、mindFor、setConfig）已把两者从 api.core 上藏掉；模块实际在用的 api.core.tasks 与 api.core.taskRequesters（src/modules/imagegen/index.js、src/modules/song/index.js）、api.core.herVoice（src/modules/song/index.js）在第 284-303 行的 core 声明里没有。→ 保留并同步类型声明与 src/core/module-api.js 的真实面；api.core 是黑名单代理，src/host.js:486 的 core.bridge 与 :501 的 core.dangerGuard 在 createModules 之后加入、对模块自动可见，这一点必须写进说明。"
   },
   {
     "path": "src/features/sticker-library.js",

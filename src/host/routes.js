@@ -13,7 +13,6 @@ import { registerModelRoutes } from '../features/model-routes.js'
 import { registerBackupRoutes } from '../features/backup-routes.js'
 import { registerHostRoutes } from '../features/host-routes.js'
 import { registerMiscRoutes } from '../features/misc-routes.js'
-import { registerModuleRoutes } from '../features/module-routes.js'
 import { createRuntimeInventory } from '../features/runtime-inventory.js'
 import { registerRuntimeRoutes } from '../features/runtime-routes.js'
 import { createLocalInstaller } from '../mind-adapter/install.js'
@@ -26,13 +25,12 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  *   & Parameters<typeof registerBackupRoutes>[0]['route']
  *   & Parameters<typeof registerMiscRoutes>[0]['route']
  *   & Parameters<typeof registerHostRoutes>[0]['route']
- *   & Parameters<typeof registerModuleRoutes>[0]['route']
  *   & Parameters<typeof registerRuntimeRoutes>[0]['route']} AllRouteFn
  * @typedef {import('../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {ReturnType<typeof import('./http.js').createHttpKit>} HttpKit
  * @typedef {Parameters<typeof registerKnowledgeRoutes>[0]['knowledge']} KnowledgeDep
  * @typedef {NonNullable<Parameters<typeof registerBackupRoutes>[0]['remote']>} RemoteBackupDeps
- * @typedef {Parameters<typeof registerPanelRoutes>[0] & Parameters<typeof registerMindRoutes>[0] & Parameters<typeof registerModelRoutes>[0] & Parameters<typeof registerMiscRoutes>[0] & Parameters<typeof registerModuleRoutes>[0] & Parameters<typeof registerHostRoutes>[0]} SubRouteDeps
+ * @typedef {Parameters<typeof registerPanelRoutes>[0] & Parameters<typeof registerMindRoutes>[0] & Parameters<typeof registerModelRoutes>[0] & Parameters<typeof registerMiscRoutes>[0] & Parameters<typeof registerHostRoutes>[0]} SubRouteDeps
  * @param {object} d
  * @param {AllRouteFn} d.route 单条路由注册（带 effect）
  * @param {HttpKit} d.http createHttpKit 的产物：{ send, readBody, readRaw, query }
@@ -100,9 +98,6 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['avatarInfo']} d.avatarInfo
  * @param {SubRouteDeps['mimeOf']} d.mimeOf
  * @param {SubRouteDeps['ensureDir']} d.ensureDir
- * @param {SubRouteDeps['community']} d.community
- * @param {SubRouteDeps['parseCommand']} d.parseCommand
- * @param {SubRouteDeps['apiVersion']} d.apiVersion
  */
 export function registerAllRoutes(d) {
   const {
@@ -216,13 +211,6 @@ export function registerAllRoutes(d) {
   })
 
   registerHostRoutes({ route, ctx, getConfig })
-
-
-  // ---------- 模块（面板「扩展」页） ----------
-  registerModuleRoutes({
-    route, readBody: readBodyU, query: queryU, getConfig, mods, community: d.community, hub, parseCommand: d.parseCommand,
-    send: sendU, openFolder, root: d.root, apiVersion: d.apiVersion,
-  })
 
   // ---------- 运行环境盘点与安全治理 ----------
   const runtimeInventory = createRuntimeInventory({

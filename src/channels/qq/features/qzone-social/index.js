@@ -6,7 +6,7 @@ import { wantsQzonePost } from '../diary/qzone.js'
 /**
  * @typedef {Parameters<typeof createQzoneSocial>[0]} QzoneSocialDeps
  * @type {{
- *   id: string, name: string, version: string, description: string, tab: string, files: string[],
+ *   id: string, name: string, version: string, description: string, tab: string,
  *   setup: (api: {
  *     core: { hub: QzoneSocialDeps['hub'], onebot: QzoneSocialDeps['onebot'] },
  *     config: QzoneSocialDeps['getConfig'],
@@ -23,7 +23,6 @@ export default {
   version: '1.0.0',
   description: '逛好友的 QQ 空间点赞评论，回复自己说说下的评论',
   tab: 'diary',
-  files: ['channels/qq/features/qzone-social/social.js', 'channels/qq/qzone-web.js', 'channels/qq/qzone-parse.js', 'channels/qq/qzone-session.js', 'channels/qq/qzone-ops.js'],
   setup(api) {
     const { hub, onebot } = api.core
     const social = createQzoneSocial({ getConfig: api.config, onebot, hub, mind: api.mind, log: api.log })

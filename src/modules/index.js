@@ -1,4 +1,4 @@
-// 内置模块清单（按启动顺序）。每个模块的说明见各自文件开头；写法和接口见 API.md。
+// 9 个通用原生内置能力清单（按启动顺序），由 src/host/builtin-features.js 静态装配。
 
 import stickers from './stickers/index.js'
 import voice from './voice/index.js'

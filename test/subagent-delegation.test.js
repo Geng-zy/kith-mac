@@ -165,11 +165,11 @@ test('后台开关：config.subagentBackground 打开后才允许无管理员活
   assert.equal(s.calls.length, 1)
 })
 
-test('模块可见的 core：委派原始入口被遮蔽，原型链也摸不回去（三审 #177）', async (t) => {
-  const { scopeCoreForModule } = await import('../src/core/modules.js')
+test('内置能力可见的 core：委派原始入口被遮蔽，原型链也摸不回去（三审 #177）', async (t) => {
+  const { scopeCoreForFeature } = await import('../src/host/builtin-feature-api.js')
   const s = setup(t)
   const core = { hub: s.hub }
-  const scoped = scopeCoreForModule(core, 'phone')
+  const scoped = scopeCoreForFeature(core, 'phone')
 
   // 模块拿到的入口能用：固定 phone 身份，走宿主判定
   const out = await scoped.hub.runSubagentTurn('手机逛逛', '手机逛逛', '任务书')

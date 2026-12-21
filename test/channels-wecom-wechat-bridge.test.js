@@ -12,7 +12,7 @@ import { createWeChatClawBotAdapter } from '../src/channels/wechat-clawbot/index
 import { createBridgeAdapter } from '../src/channels/bridge/index.js'
 import { encryptWecomAes } from '../src/channels/shared/webhook-crypto.js'
 import { createQrSessionManager } from '../src/core/qr.js'
-import { scopeQrForModule } from '../src/core/module-code.js'
+import { scopeQrForModule } from '../src/core/qr.js'
 import { normalize, publicConfig } from '../src/core/config.js'
 import { redact } from '../src/core/redact.js'
 import { registerConfigSecrets } from '../src/host/config-reactions.js'

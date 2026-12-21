@@ -38,7 +38,7 @@ import { createDiaryArchive } from './archive.js'
  *   route: (path: string, fn: (req: unknown, res: unknown) => Promise<unknown>, opts?: { access?: string }) => void,
  *   onDispose: (fn: () => void) => void,
  * }} DiaryApi
- * @type {{ id: string, platforms: string[], name: string, version: string, description: string, tab: string, files: string[], setup: (api: DiaryApi) => unknown }}
+ * @type {{ id: string, platforms: string[], name: string, version: string, description: string, tab: string, setup: (api: DiaryApi) => unknown }}
  */
 export default {
   id: 'diary',
@@ -47,7 +47,6 @@ export default {
   version: '1.0.0',
   description: '每天自己写几条 QQ 空间说说；管理员私聊里能让她发说说（qq_send_qzone）',
   tab: 'diary',
-  files: ['channels/qq/features/diary/qzone.js', 'channels/qq/qzone-web.js', 'channels/qq/qzone-parse.js', 'channels/qq/qzone-session.js', 'channels/qq/qzone-ops.js', 'channels/qq/features/diary/qzone-audience.js', 'channels/qq/features/diary/diary-image.js'],
   setup(api) {
     const { hub, onebot, http } = api.core
     const panelAction = (/** @type {(req: DiaryModRec & { method?: string, headers?: Record<string, string> }) => Promise<unknown>} */ run) => async (/** @type {unknown} */ req) => {

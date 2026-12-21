@@ -79,7 +79,7 @@ export function registerConfigSecrets(cfg) {
  * @param {{ resetInbox: () => void, resetAccount: () => void, state: () => string, stop: () => void, restart: () => void, start: () => void }} deps.qq
  * @param {() => { refresh: () => void } | null} deps.getBridge
  * @param {() => { mind?: { self?: { change: (patch: { what: string, content: string, why: string }, meta: { by: string }) => void } }, resetEmbedCooldown?: () => void } | null} deps.getMind
- * @param {() => { sync: () => Promise<unknown>, emit: (ev: string, ...args: unknown[]) => void } | null} deps.getMods
+ * @param {() => { emit: (ev: string, ...args: unknown[]) => void } | null} deps.getMods
  * @param {() => void} deps.scheduleBackup
  * @param {{ warn: (...a: unknown[]) => void, debug: (...a: unknown[]) => void }} deps.log
  */
@@ -162,11 +162,7 @@ export function applyConfigTransitions({
     }
   }
 
-  const mods = getMods()
-  if (mods && (JSON.stringify(before.modules) !== JSON.stringify(cfg.modules) || before.safeMode !== cfg.safeMode)) {
-    mods.sync().catch(() => {})
-  }
-  mods?.emit('config', cfg, before)
+  getMods()?.emit('config', cfg, before)
   const beforeBackup = /** @type {{ remote?: unknown } | undefined} */ (before.backup)
   const afterBackup = /** @type {{ remote?: unknown } | undefined} */ (cfg.backup)
   if (JSON.stringify(beforeBackup?.remote) !== JSON.stringify(afterBackup?.remote)) scheduleBackup()

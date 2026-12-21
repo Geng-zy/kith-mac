@@ -29,14 +29,13 @@ const errMsg = (error) => (error instanceof Error ? error.message : String(error
  *   startWatchdog: () => void,
  *   qq: { ready: () => boolean },
  *   log: { info: (...a: unknown[]) => void },
- *   mods: { commands: () => unknown },
  *   hub: { ensureDebugSession: () => Promise<unknown> },
  * }} PanelCoreDeps
  * @param {PanelCoreDeps} deps
  */
 export function registerPanelCoreRoutes({
   route, readBody, query, getConfig, setConfig, overview, usageReport, applyPanelSave, mergeFromPanel,
-  clearReasoningCache, clearVisionCache, startWatchdog, qq, log, mods, hub,
+  clearReasoningCache, clearVisionCache, startWatchdog, qq, log, hub,
 }) {
   /** @type {Promise<Record<string, unknown>> | null} */
   let pendingOverview = null
@@ -67,7 +66,6 @@ export function registerPanelCoreRoutes({
       startWatchdog,
       qq,
       log,
-      mods,
       hub,
     })
     pendingOverview = null
@@ -193,7 +191,7 @@ export function registerPanelRoutes(d) {
     route: d.route, readBody: d.readBody, query: d.query, getConfig: d.getConfig, setConfig: d.setConfig,
     overview: d.overview, usageReport: d.usageReport, applyPanelSave: d.applyPanelSave, mergeFromPanel: d.mergeFromPanel,
     clearReasoningCache: d.clearReasoningCache, clearVisionCache: d.clearVisionCache, startWatchdog: d.startWatchdog,
-    qq: d.qq, log: d.log, mods: d.mods, hub: d.hub,
+    qq: d.qq, log: d.log, hub: d.hub,
   })
   registerPanelMiscRoutes({
     route: d.route, readBody: d.readBody, query: d.query, logger: d.logger, mods: d.mods,

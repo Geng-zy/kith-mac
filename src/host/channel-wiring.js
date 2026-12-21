@@ -5,13 +5,13 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createChannelManager } from '../channels/manager.js'
 import { createPlatformChannels, getPlatformMeta } from '../channels/registry.js'
-import { scopeQrForModule } from '../core/module-code.js'
+import { scopeQrForModule } from '../core/qr.js'
 import { modelReasoning, modelVision } from '../core/llm.js'
 import { createDisconnectAlerts } from './disconnect-alert.js'
 
 /** @typedef {Record<string, unknown>} DynamicRecord */
 /** @typedef {ReturnType<typeof import('../chat/hub.js').createHub>} HostHub */
-/** @typedef {ReturnType<typeof import('../core/modules.js').createModules>} HostMods */
+/** @typedef {import('./builtin-features.js').BuiltinFeatures} HostMods */
 
 /**
  * 创建并接线多平台渠道管理器、兼容 onebot 表面与模型能力缓存。

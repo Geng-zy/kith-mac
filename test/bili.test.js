@@ -5,12 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { encodeQrSvgDataUrl } from '../src/core/qr-svg.js'
-import { defineTool } from '../src/tools/tools.js'
 
 import { createQrSessionManager } from '../src/core/qr.js'
-import { scopeCoreForModule } from '../src/core/module-code.js'
-import { createModuleApi } from '../src/core/module-api.js'
-import { createModuleState } from '../src/core/module-state.js'
+import { createFeatureApi, scopeCoreForFeature } from '../src/host/builtin-feature-api.js'
 import { DEFAULTS } from '../src/core/config-defaults.js'
 import { normalize } from '../src/core/config-normalize.js'
 import { moduleOfTool } from '../src/core/usage-pricing.js'
@@ -98,7 +95,7 @@ test('bili/auth 扫码状态流转、core.qr 凭据脱敏、0o600 落盘与自�
     }
 
     const qrRoot = createQrSessionManager({ now: () => clock })
-    const core = scopeCoreForModule({ hub: {}, qr: qrRoot, getConfig: () => ({}) }, 'bili')
+    const core = scopeCoreForFeature({ hub: {}, qr: qrRoot, getConfig: () => ({}) }, 'bili')
     const auth = createBiliAuth({
       authFile,
       fetchImpl: /** @type {typeof globalThis.fetch} */ (mockFetch),
@@ -486,17 +483,17 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
       let cfg = { freedom: true, bili: { enabled: true, allowGroups: true, ownerOnly: false, shareThrottleSec: 0, visualUnderstand: true } }
       let understandCalls = 0
 
-      const state = createModuleState()
+      const state = { live: new Map(), routes: new Map(), listeners: new Map(), errors: new Map() }
       const vuRec = {
-        def: { id: 'video-understand', api: 1, name: 'video-understand', defaults: {} },
+        id: 'video-understand',
+        def: { id: 'video-understand', name: 'video-understand', setup: () => {} },
         stopped: false,
         offs: [],
         tools: [],
         contexts: [],
         rules: [],
-        commands: [],
-        dshTools: [],
         errors: [],
+        startedAt: Date.now(),
         exports: {
           understand: async (p) => {
             understandCalls += 1
@@ -505,30 +502,27 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
         },
       }
       const biliRec = {
+        id: 'bili',
         def: biliModule,
         stopped: false,
         offs: [],
         tools: [],
         contexts: [],
         rules: [],
-        commands: [],
-        dshTools: [],
         errors: [],
+        startedAt: Date.now(),
         exports: null,
       }
       state.live.set('video-understand', vuRec)
       state.live.set('bili', biliRec)
 
       const sentSegs = []
-      const { makeApi } = createModuleApi({
+      const { makeApi } = createFeatureApi({
         state,
         isDisposed: () => false,
         logger: noopLog,
         getConfig: () => cfg,
         setConfig: () => {},
-        version: '1.7.50',
-        API_VERSION: 1,
-        BUILTIN_DIR: '.',
         core: {
           channels: {
             features: () => ({ platform: 'qq', chatId: 'qq:private:1', caps: { images: true } }),
@@ -558,14 +552,11 @@ test('bili 模块宿主集成：配置标准化、POST 守卫、video-understand
           onebot: { call: async () => null },
         },
         ctx: {},
-        lib: () => null,
-        defineTool,
-        routesAtRoot: (id) => id === 'bili',
         emit: () => {},
         cleanup: () => {},
       })
 
-      const api = makeApi('bili', 'builtin', biliRec)
+      const api = makeApi('bili', biliRec)
       const exported = biliModule.setup(api)
       assert.equal(exported.status().active, true)
 

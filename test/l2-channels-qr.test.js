@@ -15,23 +15,21 @@ import { getPlatformCatalog, getPlatformMeta } from '../src/channels/registry.js
 import { createQqAdapter } from '../src/channels/qq/adapter.js'
 import { createTelegramAdapter } from '../src/channels/telegram/index.js'
 import { createQrSessionManager } from '../src/core/qr.js'
-import { scopeCoreForModule } from '../src/core/module-code.js'
-import { createModuleApi } from '../src/core/module-api.js'
-import { createModuleState } from '../src/core/module-state.js'
+import { API_VERSION } from '../src/host/builtin-features.js'
+import { createFeatureApi, scopeCoreForFeature } from '../src/host/builtin-feature-api.js'
 import { isPrivilegedQqTool } from '../src/chat/privileged-tools.js'
 import { moduleOfTool } from '../src/core/usage-pricing.js'
 import imagegenModule from '../src/modules/imagegen/index.js'
 import songModule from '../src/modules/song/index.js'
 import groupAdminModule from '../src/channels/qq/features/group-admin/index.js'
-import { defineTool } from '../src/tools/tools.js'
 
 const log = { info() {}, warn() {}, debug() {}, error() {}, child() { return this } }
 
-test('core.qr 通过 scopeCoreForModule 实现跨模块隔离与 credential 脱敏，dispose 只清理本模块会话', async () => {
+test('core.qr 通过 scopeCoreForFeature 实现跨能力隔离与 credential 脱敏，dispose 只清理本能力会话', async () => {
   const qr = createQrSessionManager()
   const hub = { deliver: async () => {}, sendText: async () => {} }
-  const biliCore = scopeCoreForModule({ hub, qr, getConfig: () => ({}) }, 'bili')
-  const otherCore = scopeCoreForModule({ hub, qr, getConfig: () => ({}) }, 'other')
+  const biliCore = scopeCoreForFeature({ hub, qr, getConfig: () => ({}) }, 'bili')
+  const otherCore = scopeCoreForFeature({ hub, qr, getConfig: () => ({}) }, 'other')
 
   let callbackCred = null
   const sBili = biliCore.qr.create({
@@ -105,59 +103,47 @@ test('L2 能力矩阵保留原有 15 项 CAPS 并扩展 features / can / require
   assert.equal(catalog.some((c) => c.id === 'telegram' && c.authType === 'bot-token'), true)
 })
 
-test('createModuleApi 向扩展暴露 api.features / api.can / api.require 且保持 API_VERSION=1', () => {
+test('createFeatureApi 向内置能力暴露 api.can / api.require 且保持 API_VERSION=1', () => {
   const channels = createChannels({ getMeta: getPlatformMeta })
   channels.add(createTelegramAdapter({ getConfig: () => ({ platforms: { telegram: {} } }), log }))
 
-  const state = createModuleState()
+  const state = { live: new Map(), routes: new Map(), listeners: new Map(), errors: new Map() }
   const rec = {
-    def: { id: 'probe', api: 1, name: 'probe', defaults: {} },
+    id: 'probe',
+    def: { id: 'probe', name: 'probe', setup: () => {} },
     stopped: false,
     offs: [],
     tools: [],
     contexts: [],
     rules: [],
-    commands: [],
-    dshTools: [],
     errors: [],
+    startedAt: Date.now(),
     exports: null,
   }
   state.live.set('probe', rec)
 
-  const { makeApi } = createModuleApi({
+  const { makeApi } = createFeatureApi({
     state,
     isDisposed: () => false,
     logger: log,
-    getConfig: () => ({ ext: {} }),
+    getConfig: () => ({}),
     setConfig: () => {},
-    version: '1.7.50',
-    API_VERSION: 1,
-    BUILTIN_DIR: '.',
     core: {
       channels,
       hub: {
         deliver: async () => {},
         sendText: async () => {},
-        sendImage: async () => {},
-        sendSegments: async () => {},
-        sendFile: async () => {},
-        sendVoiceFile: async () => {},
-        runSystemTurn: async () => {},
       },
       ask: async () => '',
-      onebot: { call: async () => null },
     },
     ctx: {},
-    lib: () => null,
-    defineTool,
-    routesAtRoot: () => false,
     emit: () => {},
     cleanup: () => {},
   })
 
-  const api = makeApi('probe', 'user', rec)
-  assert.equal(api.apiVersion, 1)
-  assert.equal(api.features('telegram:private:1')?.platform, 'telegram')
+  const api = makeApi('probe', rec)
+  assert.equal(API_VERSION, 1)
+  assert.equal(api.core.channels.features('telegram:private:1')?.platform, 'telegram')
   assert.equal(api.can('telegram:private:1', 'markdown'), true)
   assert.equal(api.can('telegram:private:1', 'poke'), false)
   assert.throws(() => api.require('telegram:private:1', 'poke'), (err) => err?.name === 'FeatureUnavailableError')

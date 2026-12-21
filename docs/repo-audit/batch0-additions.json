@@ -49,13 +49,6 @@
     "evidence": "78 行；心智核心的领域说明（身体/情绪/关系/记忆/人格/自我/动机/内心），与 src/mind/index.js 的 6 个导出对应。"
   },
   {
-    "path": "src/modules/API.md",
-    "area": "doc",
-    "owner": "modules",
-    "verdict": "keep",
-    "evidence": "410 行；模块 API 契约文档，对应 src/core/module-api.js 的 API_VERSION 与 api 能力面；被 docs/MODULE-TUTORIAL.md 引用。"
-  },
-  {
     "path": "personas/dafeiyu.md",
     "area": "config",
     "owner": "persona",

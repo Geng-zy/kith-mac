@@ -11,7 +11,6 @@ import { homedir } from 'node:os'
 import { loadConfig, mergeFromPanel, ownerAuthorizationRevision, publicConfig, saveConfig } from './core/config.js'
 import { createLogger } from './core/logger.js'
 import { LEGACY_PLATFORM, parsePerson, shortRef } from './channels/index.js'
-import { QQ_FEATURES } from './channels/qq/features/index.js'
 import { createHub, workspaceDirOf } from './chat/hub.js'
 import { moveWorkspace, realWorkspace } from './core/workspace-move.js'
 import { createGroupRoles } from './chat/group-roles.js'
@@ -26,7 +25,7 @@ import { changelogSection } from './core/changelog.js'
 import { isPeak, nextChange } from './core/offpeak.js'
 import { commandList, createMutes, parseCommand, runCommand } from './chat/commands.js'
 import { currentPersonaText, deletePersona, listPersonas, readPersona, savePersona, seedPersonas } from './persona/personas.js'
-import { API_VERSION, createModules } from './core/modules.js'
+import { API_VERSION, createBuiltinFeatures } from './host/builtin-features.js'
 import * as backupApi from './core/backup.js'
 import { downloadWebdavBackup, listWebdavBackups, pushBackup } from './core/backup-push.js'
 import { createBridge } from './core/bridge.js'
@@ -35,7 +34,6 @@ import { createQrSessionManager } from './core/qr.js'
 import { songVenvDirsForRoot } from './core/runtime-manifest.js'
 import { ensureRuntimeMigrated } from './core/runtime-migrate.js'
 import { probeFfmpegStatus } from './core/tools-managed.js'
-import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
 import { createWebTools } from './features/web-tools.js'
 import { createMind } from './host/mind.js'
@@ -64,7 +62,7 @@ const PREFIX = '/kith/api'
 /** @typedef {import('../types/kith-core.d.ts').ConfigObject & import('../types/kith-chat.d.ts').HubConfig & import('./host/overview.js').OverviewConfig & { cost?: { offPeakHolidays?: string[] }, bridge: { dshTools?: boolean, http?: boolean, token?: string, allowTargets?: string } & DynamicRecord } & DynamicRecord} HostConfig */
 
 /**
- * Cordis 插件入口：装配配置、渠道、心智核心、聊天中枢、内置/社区模块及按需面板接口。
+ * Cordis 插件入口：装配配置、渠道、心智核心、聊天中枢、原生内置能力及按需面板接口。
  * @param {HostDshCtx} ctx
  */
 export function apply(ctx) {
@@ -86,7 +84,7 @@ export function apply(ctx) {
   let mind = null
   /** @type {ReturnType<typeof createHub> | null} */
   let hub = null
-  /** @type {ReturnType<typeof createModules> | null} */
+  /** @type {ReturnType<typeof createBuiltinFeatures> | null} */
   let mods = null
   /** @type {ReturnType<typeof createBridge> | null} */
   let bridge = null
@@ -220,14 +218,14 @@ export function apply(ctx) {
       backgroundText, listProviderModels, listModels, askModel, shortRef, parsePerson, legacyPlatform: LEGACY_PLATFORM,
       readPersona, savePersona, listPersonas, deletePersona, dataDir, trashDir, mimeOf, ensureDir,
       avatarFile: avatar.file, avatarInfo: avatar.info,
-      workspaceList: safety?.workspaceList, normalizeWorkspace: safety?.normalizeWorkspace, community: safety?.community, parseCommand, apiVersion: API_VERSION,
+      workspaceList: safety?.workspaceList, normalizeWorkspace: safety?.normalizeWorkspace,
       listWebdavBackups, downloadWebdavBackup,
     }),
   })
 
-  /** @type {Parameters<typeof createModules>[0]['core'] & DynamicRecord} */
+  /** @type {Parameters<typeof createBuiltinFeatures>[0]['core'] & DynamicRecord} */
   const core = {
-    hub: /** @type {Parameters<typeof createModules>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, qr, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
+    hub: /** @type {Parameters<typeof createBuiltinFeatures>[0]['core']['hub']} */ (/** @type {unknown} */ (hub)), onebot, channels, platforms: channels, qr, groupRoles, mutes, logger, bridge: undefined, tasks, taskRequesters,
     root: ROOT,
     ask: (/** @type {Record<string, unknown>} */ opts) => askModel(ctx, { cfg: getConfig(), text: String(opts.text || ''), ...opts }),
     listModels, defaultModel: () => defaultModel(ctx, { model: {} }), http: webMount.http,
@@ -235,12 +233,11 @@ export function apply(ctx) {
     herVoice: { tell: (/** @type {DynamicRecord} */ o) => safety?.herVoice.tell(o) },
     personas: { list: listPersonas, read: readPersona, current: () => currentPersonaText(String(/** @type {{ current?: unknown }} */ (cfg.persona).current || '')) },
     getConfig, setConfig,
-    mindFor: (/** @type {string} */ moduleId, /** @type {string} */ source) => (mind ? /** @type {ReturnType<NonNullable<Parameters<typeof createModules>[0]['core']['mindFor']>>} */ (/** @type {unknown} */ (mind.moduleApi(moduleId, source))) : null),
+    mindFor: (/** @type {string} */ moduleId, /** @type {string} */ source) => (mind ? /** @type {ReturnType<NonNullable<Parameters<typeof createBuiltinFeatures>[0]['core']['mindFor']>>} */ (/** @type {unknown} */ (mind.moduleApi(moduleId, source))) : null),
   }
-  mods = createModules({
-    ctx: /** @type {Parameters<typeof createModules>[0]['ctx']} */ (ctx),
+  mods = createBuiltinFeatures({
+    ctx: /** @type {Parameters<typeof createBuiltinFeatures>[0]['ctx']} */ (ctx),
     core, getConfig, setConfig, logger, version: VERSION,
-    builtins: /** @type {Parameters<typeof createModules>[0]['builtins']} */ ([...BUILTINS, ...QQ_FEATURES]),
   })
   try { qq?.setOutboxBarrier?.((chatId) => /** @type {NonNullable<typeof hub>} */ (hub).whenTurnIdle(chatId)) } catch (err) { log.debug('注入补发闸失败：', err instanceof Error ? err.message : String(err)) }
   bridge = createBridge({
@@ -251,12 +248,11 @@ export function apply(ctx) {
     overview: () => /** @type {ReturnType<Parameters<typeof createBridge>[0]['overview']>} */ (overview ? overview() : Promise.resolve({ onebot: { state: 'stopped', login: null }, config: { enabled: false, dryRun: true } })),
   })
   core.bridge = bridge
-  core.modules = mods
 
   safety = createSafetyAndLifecycle({
-    ctx, logger, log, getConfig, setConfig, hub, channels, tasks, qr, mods, bridge, mind, ownerCall,
+    ctx, logger, log, getConfig, hub, channels, tasks, qr, mods, bridge, mind, ownerCall,
     backgroundText, getBackupScheduler: () => /** @type {{ dispose: () => void }} */ (backupScheduler),
-    disconnectAlerts: channelRuntime.disconnectAlerts, version: VERSION,
+    disconnectAlerts: channelRuntime.disconnectAlerts,
   })
   core.dangerGuard = safety.dangerGuard
 
@@ -278,7 +274,7 @@ export function apply(ctx) {
   log.info(`Kith v${VERSION} 已加载｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun ? '开' : '关'}｜工作区 ${workspaceDirOf(cfg)}`)
 
   return {
-    hub, onebot, getConfig, setConfig, logger, modules: mods, bridge, ready: safety.booted,
+    hub, onebot, getConfig, setConfig, logger, modules: mods, features: mods, bridge, ready: safety.booted,
     get stickers() { return use('stickers') },
     get qzone() { return use('diary') },
     get mind() { return mind },

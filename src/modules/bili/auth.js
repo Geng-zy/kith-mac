@@ -225,7 +225,7 @@ export function createBiliAuth({
 
   /**
    * 通过 core.qr 发起 B 站 Web 扫码登录会话（凭据绝不出现在扫码快照中，只在 onConfirmed 落盘）。
-   * @param {{ qrManager: NonNullable<import('../kith.d.ts').Api['core']['qr']> }} opts
+   * @param {{ qrManager: NonNullable<import('../../../types/kith-features.d.ts').FeatureApi['core']['qr']> }} opts
    */
   async function startQrLogin({ qrManager }) {
     if (!qrManager || typeof qrManager.create !== 'function') {

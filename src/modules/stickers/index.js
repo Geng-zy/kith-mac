@@ -16,15 +16,14 @@ export default {
   version: '1.0.0',
   description: '偷表情、回复时按情绪配表情、她自己改名删图；关掉后不发也不收表情',
   tab: 'stickers',
-  files: ['features/stickers.js', 'features/sticker-library.js', 'channels/qq/features/stickers-qq.js'],
-  /** @param {import('../kith.d.ts').Api} api */
+  /** @param {import('../../../types/kith-features.d.ts').FeatureApi} api */
   setup(api) {
     const { hub, onebot, http } = api.core
     const qqStickerHooks = createQqStickerHooks({ onebot, log: api.log })
     const store = createStickerStore({ dsh: api.dsh, getConfig: api.config, log: api.log, qq: qqStickerHooks, downloadSegment: (/** @type {{ data?: Record<string, unknown> }} */ seg) => segmentBytes(/** @type {Parameters<typeof segmentBytes>[0]} */ (seg), onebot, { maxBytes: 5 * 1024 * 1024, allowLocal: false }), shouldSyncQQ: (/** @type {string} */ chatId) => parseChat(chatId)?.platform === 'qq', readMarket: qqStickerHooks.readMarket, nativeSegment: qqStickerHooks.nativeSegment })
     const qqStickers = createQqStickerBridge({ onebot, store, getConfig: api.config, log: api.log })
     const qqFeature = createQqStickerFeature({ api, store, bridge: qqStickers })
-    /** @param {import('../kith.d.ts').Chat} chat */
+    /** @param {import('../../../types/kith-features.d.ts').Chat} chat */
     const isQqChat = (chat) => parseChat(chat.chatId)?.platform === 'qq'
 
     api.tool(({ chat, level, sessionId }) => {
@@ -32,7 +31,7 @@ export default {
       const current = chat.chatId
       const tools = [
         // 表情包关着就不挂「发表情」（整理表情库的工具照样留着）
-        ...(api.config().stickers.enabled ? [/** @type {import('../kith.d.ts').Tool} */ (defineTool({
+        ...(api.config().stickers.enabled ? [/** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
           name: 'qq_send_sticker',
           description: '在当前 QQ 聊天里发一张表情包。name 写表情的名字或情绪（如「委屈」「开心」「早晚安」），会在表情库里模糊匹配。一般直接在回复里写 <sticker:名字> 就行，这个工具用于回复之外单独补发。',
           properties: { name: str('表情名字或情绪关键词') },
@@ -51,7 +50,7 @@ export default {
             return { ok: ['delivered', 'simulated', 'queued'].includes(status), message: messages[status] || status }
           },
         }))] : []),
-        /** @type {import('../kith.d.ts').Tool} */ (defineTool({
+        /** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
           name: 'qq_list_stickers',
           description: '看看表情库里有哪些表情（名字和标签），挑表情前可以先看。非管理员只能看到数量，名字和标签只给管理员看。',
           properties: { query: str('可选，按名字/标签筛选') },
@@ -63,7 +62,7 @@ export default {
             return { ok: true, count: items.length, message: hit.length ? hit.map((i) => `${i.name || '未命名'}${i.tags?.length ? '（' + i.tags.join('/') + '）' : ''}`).join('、') : '没有符合的表情', items: hit.map((i) => ({ name: i.name, tags: i.tags })) }
           },
         })),
-        /** @type {import('../kith.d.ts').Tool} */ (defineTool({
+        /** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
           name: 'qq_edit_sticker',
           description: '整理表情库：给一张表情改名字、改标签，或者删掉。名字不贴切、别人建议改名、标签不对的时候用；不喜欢、重复、发不出去的表情可以删。sticker 写现在的名字或标签（模糊匹配）。',
           properties: {
@@ -91,7 +90,7 @@ export default {
       ]
       if (isQqChat(chat)) tools.push(...qqFeature.tools({ chat, level, sessionId }))
       // 管理员私聊（完整权限）才能往库里加图
-      if (level === 'full') tools.push(/** @type {import('../kith.d.ts').Tool} */ (defineTool({
+      if (level === 'full') tools.push(/** @type {import('../../../types/kith-features.d.ts').Tool} */ (defineTool({
         name: 'qq_add_sticker',
         description: '把一张图片收进表情库并收藏到 QQ。source 是本地图片路径或图片网址；name 是不超过 12 个字的备注。',
         properties: { source: str('本地路径或 http(s) 地址'), name: str('备注（≤12 字）'), tags: { type: 'array', items: { type: 'string' }, description: '标签，如 开心/委屈' } },

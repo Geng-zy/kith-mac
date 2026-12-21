@@ -138,7 +138,6 @@ export interface ConfigObject extends UnknownRecord {
   approvalNotify: boolean
   approvalViaQQ: boolean
   freedom: boolean
-  safeMode: boolean
   model: {
     vision: 'auto' | 'on' | 'off'
     visionModel: ModelSpec
@@ -176,7 +175,6 @@ export interface ConfigObject extends UnknownRecord {
   browser: UnknownRecord
   cost: UnknownRecord
   backup: UnknownRecord
-  modules: Record<string, { enabled?: boolean, useBuiltin?: boolean } & UnknownRecord>
   ext: Record<string, UnknownRecord>
   usage: { pricing: Record<string, UnknownRecord> } & UnknownRecord
   bridge: UnknownRecord
