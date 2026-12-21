@@ -26,7 +26,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { id: 'mind', label: '心智与人格', icon: 'mind', pages: [
     { id: 'mind', label: '状态与日记', search: '她现在 心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体 念头与行动 内心 日记 生活日志 生活线索 持续关心 欲望 动力 犯懒 主动找 权限 申请' },
-    { id: 'memory', label: '记忆与知识', search: '记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 知识库 资料 笔记 Markdown scope 文件' },
+    { id: 'memory', label: '记忆与知识', search: '记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 视觉记忆 短视频 关键帧 知识库 资料 笔记 Markdown scope 文件' },
     { id: 'people', label: '关系', search: '人物 亲近 信任 喜欢 亲密 激情 承诺 老梗 群 关系星图 惦记 跨平台' },
     { id: 'selfmind', label: '人格与自我', search: '人格卡 人设 头像 名字 小名 称呼 性格 特质 本来的样子 习惯 版本 退回 自我故事 价值观 爱好 影子模式' },
     { id: 'mindsettings', label: '心智参数', search: '参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 思考深度 周末 午睡 小憩 作息 主动关心 生活线索 每日上限 破冰 熟人 B站 自主' },
@@ -36,7 +36,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { id: 'qq', label: '会话', icon: 'chat', pages: [
     { id: 'access', label: '权限与白名单', search: '白名单 管理员 群管 改资料 QQ 命令 好友申请 生图白名单 授权 通知' },
-    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发 唤醒词' },
+    { id: 'group', label: '回复规则', search: '群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入' },
     { id: 'model', label: '聊天模型', search: 'AI 大模型 视觉 看图 图片 思考强度 长会话压缩' },
   ] },
   { id: 'media', label: '创作与媒体', icon: 'sparkles', pages: [
@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { id: 'bili', label: 'Bilibili', modules: ['bili'], search: 'B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享' },
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
-    { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI' },
+    { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI' },
     { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
@@ -115,7 +115,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['qq-secretary', '群聊秘书闸', '便宜模型 判断 接话 主模型'],
     ['qq-merge', '连发合并', '多条消息 等待 攒消息'],
     ['qq-history', '跨群阅读与会话上下文', '跨群 看别的群 历史 接上聊天 扩展线索'],
-    ['qq-reply-output', '回复正文与超时', '思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限'],
+    ['qq-reply-output', '回复正文与超时', '思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限 撤回 撤回消息 识趣回应 正在输入'],
     ['qq-interject', '群聊插话与限制', '主动接话 插嘴 频率 冷却 群限制'],
     ['qq-brakes', '安全刹车', '限速 互聊 防刷屏'],
     ['qq-group-overrides', '按群单独设置', '单独一个群 主动插话'],
@@ -136,6 +136,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['memory-entries', '她记得的事', '经历 搜索记忆 记忆列表'],
     ['memory-privacy', '私聊隐私', '跨会话 片段 保护 保密 共享'],
     ['memory-vectors', '向量检索与精排', 'embedding BGE-M3 rerank 精排 向量重算 相似 本地 离线'],
+    ['memory-visual', '视觉记忆', '视觉记忆 看图 图片记忆 短视频 关键帧 空间配图 每日上限'],
     ['memory-chat-log', '聊天流水保留', '原话 保存几天 流水'],
     ['memory-dreams', '最近的梦', '做梦 睡眠 整理'],
     ['knowledge-files', '知识库文件', '资料 笔记 Markdown 知识 scope'],
@@ -159,6 +160,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
   runtime: [
     ['security-remote', '远端管理', '反代 可信代理 主机名 外部访问'],
     ['security-download', 'SSRF 防护', '内网 下载 安全策略'],
+    ['security-web', '联网搜索与读网页', '联网搜索 读网页 web_search web_read SearXNG 热点 天气 查证'],
     ['security-browser', 'DSH 侧边浏览器', '浏览器 侧边栏 Ego 共享 独立窗口'],
     ['mind-local-model', '本地小模型', '一键安装 本地念头 MLX Python'],
     ['local-ffmpeg', 'FFmpeg 工具管理', 'Apple Silicon 托管 安装 下载 探测'],

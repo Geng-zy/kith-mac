@@ -12,6 +12,22 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v3.1.0 · Milestone 3 全感官平台层、本地生图升级与现实世界感知（M3-A ~ M3-D2 整期验收）
+
+- **变更范围**：
+  - **M3-A（`7e0d0032`）**：根治 QQ 合并转发 4 大 Bug（群聊未 `@` 懒展开缓存、引用合并转发摘要、多协议与嵌套转发兼容、私聊记忆同步）；新增撤回消息纯内存短期感知（`chat.recallReaction: 'tactful' | 'ignore'`）、私聊对方「正在输入」`input_status` 防抢话顺延、群旧引用 `get_msg` 补查、JSON/XML 卡片增强解析；顺手修复远程向量 401/402/403 30 分钟冷却、QQ 空间空说说列表误报与启动 `inferTraits` 模型路由容错；
+  - **M3-B（`51208237`）**：Schema v5 `visual_memories` 端到端闭环（`mind.visualMemoryDailyCap` 默认 30/天）；QQ 入站短视频 SSRF 校验 + 25 MB 限流下载 + 托管 FFmpeg 抽 2–3 关键帧看懂并自动清理临时目录；聊天非表情包图/短视频后台视觉摘要沉淀；QQ 空间好友动态配图感知与 `qzone_image` 记忆；心智工作记忆严格按 `window` 隔离召回；
+  - **M3-C1（`29bfb136`）**：本地生图引擎升级 —— `truststore` 系统根证书注入根治 `SSL: UNEXPECTED_EOF_WHILE_READING`；接入 4 种下载源（`auto` / `hf-mirror` / `modelscope` / `huggingface`）；升级 16GB 友好多模型预设（`z-image-turbo-4bit` / `flux2-klein-4bit` / `qwen-image-2.1-4bit`）并平滑兼容老用户 Qwen 2.1 权重；支持自定义模型、本机 `.safetensors` LoRA、参考图改画优雅降级与步数联动；
+  - **M3-C2（`992f9aba`）**：前端「视觉创作 → 生图」工作台全面对接 M3-C1 后端能力（多预设下拉、下载源切换、自定义模型与 LoRA 折叠区、部署/试画前自动保存草稿、自动步数联动与非改画提示）；
+  - **M3-D1（`e8847021`）**：零依赖 24 节气（1900–2100 Meeus 算法）+ Node 24 内置 ICU 农历传统节日与常见公历节日接入 `【此刻】`（兼容 `describeNow()`、平日 0 额外 token）；新增只读 `web_search` / `web_read` 工具（独立开关 `web.*`、SSRF 含 IPv6/凭据/跨跳重定向拦截、MIME 与 512 KiB 限制、等长 ASCII 小写抗 ReDoS HTML 解析、随机 nonce 防提示词注入围栏、按会话每分钟节流）；
+  - **M3-D2（本批收官）**：
+    - Task 0：修复 M3-C2 三处前端交互边界（LoRA 路径实时校验与部署/试画前拦截、`loraScale` 留空编辑不误写 `0` 且失焦恢复 `1.0`、自定义模型保存前预校验与 `latest === null` 严格拦截试画）并补齐回归单测；
+    - Task 1：面板补齐 `chat.recallReaction`（「会话 → 回复规则」）、`mind.visualMemoryDailyCap`（「心智与人格 → 记忆与知识 → 视觉记忆」）、`web.*`（「系统 → 安全与本地运行 → 联网搜索与读网页」）及 `⌥ K` 全局搜索关键词；
+    - Task 2 & 3：同步 `state.live.json`、重编译 `client/client.js`、四视口（亮/暗 × 宽/窄）实拍复核与基线更新、同步文档并正式发布 `v3.1.0`。
+- **门禁与测试**：`build:client`、`typecheck`（0 error / 0 any / 0 @ts-*）、`oxlint`（0 error / 0 warning）、`arch:check`（0 violation）、`check`、`inventory`（待审 0）、`ui-shot.mjs`（`group,memory,runtime,visual` 断言 + 亮/暗 × 宽/窄四视口 0 溢出 + WCAG AA `>= 4.5:1` 达标）、`caffeinate -dimsu npm test`（全量 fast 单测 + 全量 110 项 E2E）与 `npm run verify -- --skip-remote` 100% 通过。
+
+---
+
 ## v3.0.0 · Milestone 2 深度拟人化与自主生活（M2-A1 / M2-A2 / M2-B1 / M2-B2 / M2-C1 / M2-C2 / M2-D 整期验收）
 
 - **变更范围**：

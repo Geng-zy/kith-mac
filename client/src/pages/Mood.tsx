@@ -320,6 +320,12 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
           </div>
         ) : null}
       </Card>
+      <Card fold="memory-visual" title="视觉记忆" desc="后台为聊天收到的图片、短视频关键帧与 QQ 空间好友配图生成简短中文摘要，并严格按当前会话隔离存储。">
+        <Row label="每日视觉记忆上限" hint="范围 0–200，默认 30；设为 0 仅停止后台视觉记忆入库，不影响聊天当轮正常看图与短视频抽帧">
+          {f.num('mind.visualMemoryDailyCap', { min: 0, max: 200, step: 1, defaultValue: 30, ariaLabel: '每日视觉记忆上限' })}
+          <span className="ab-muted">条 / 天</span>
+        </Row>
+      </Card>
       <Card fold="memory-chat-log" title="聊天流水保留" desc="聊天中枢自己的近几天流水（空间日记等功能会看今天的）。她的完整经历在心智核心里，和这个无关。">
         <Row label="聊天流水留多久" hint="超过的按天移到废纸篓（不直接删）；-1 = 一直留；0 = 只留今天">
           {f.num('memory.keepChatlogDays', { min: -1, max: 3650 })}

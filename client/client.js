@@ -632,7 +632,7 @@ window.__ModuleLoader__.load({
       ] },
       { id: "mind", label: "心智与人格", icon: "mind", pages: [
         { id: "mind", label: "状态与日记", search: "她现在 心情 情绪 精力 困 饿 投喂 睡觉 叫醒 身体 念头与行动 内心 日记 生活日志 生活线索 持续关心 欲望 动力 犯懒 主动找 权限 申请" },
-        { id: "memory", label: "记忆与知识", search: "记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 知识库 资料 笔记 Markdown scope 文件" },
+        { id: "memory", label: "记忆与知识", search: "记忆 梦 遗忘 隐私 私聊 保密 跨会话 分享 向量 精排 视觉记忆 短视频 关键帧 知识库 资料 笔记 Markdown scope 文件" },
         { id: "people", label: "关系", search: "人物 亲近 信任 喜欢 亲密 激情 承诺 老梗 群 关系星图 惦记 跨平台" },
         { id: "selfmind", label: "人格与自我", search: "人格卡 人设 头像 名字 小名 称呼 性格 特质 本来的样子 习惯 版本 退回 自我故事 价值观 爱好 影子模式" },
         { id: "mindsettings", label: "心智参数", search: "参数 记性 遗忘 改写 情绪 后台预算 时区 年龄 生日 思考深度 周末 午睡 小憩 作息 主动关心 生活线索 每日上限 破冰 熟人 B站 自主" }
@@ -642,7 +642,7 @@ window.__ModuleLoader__.load({
       ] },
       { id: "qq", label: "会话", icon: "chat", pages: [
         { id: "access", label: "权限与白名单", search: "白名单 管理员 群管 改资料 QQ 命令 好友申请 生图白名单 授权 通知" },
-        { id: "group", label: "回复规则", search: "群聊 私聊 插话 连发 合并 转发 唤醒词" },
+        { id: "group", label: "回复规则", search: "群聊 私聊 插话 连发 合并 转发 唤醒词 撤回 正在输入" },
         { id: "model", label: "聊天模型", search: "AI 大模型 视觉 看图 图片 思考强度 长会话压缩" }
       ] },
       { id: "media", label: "创作与媒体", icon: "sparkles", pages: [
@@ -651,7 +651,7 @@ window.__ModuleLoader__.load({
         { id: "bili", label: "Bilibili", modules: ["bili"], search: "B站 哔哩哔哩 扫码 登录 BV 弹幕 截图 相册 群分享" }
       ] },
       { id: "system", label: "系统", icon: "settings", pages: [
-        { id: "runtime", label: "安全与本地运行", search: "安全防护 SSRF 内网 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI" },
+        { id: "runtime", label: "安全与本地运行", search: "安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python 本地接口 脚本 FFmpeg SD SoVITS ComfyUI" },
         { id: "extensions", label: "扩展与模块", search: "已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式" },
         { id: "backup", label: "备份与恢复", search: "换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆" },
         { id: "logs", label: "日志", search: "诊断 报错" },
@@ -716,7 +716,7 @@ window.__ModuleLoader__.load({
         ["qq-secretary", "群聊秘书闸", "便宜模型 判断 接话 主模型"],
         ["qq-merge", "连发合并", "多条消息 等待 攒消息"],
         ["qq-history", "跨群阅读与会话上下文", "跨群 看别的群 历史 接上聊天 扩展线索"],
-        ["qq-reply-output", "回复正文与超时", "思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限"],
+        ["qq-reply-output", "回复正文与超时", "思考 内心 外泄 回复防漏 严格正文 每段都发 回合时限 撤回 撤回消息 识趣回应 正在输入"],
         ["qq-interject", "群聊插话与限制", "主动接话 插嘴 频率 冷却 群限制"],
         ["qq-brakes", "安全刹车", "限速 互聊 防刷屏"],
         ["qq-group-overrides", "按群单独设置", "单独一个群 主动插话"],
@@ -737,6 +737,7 @@ window.__ModuleLoader__.load({
         ["memory-entries", "她记得的事", "经历 搜索记忆 记忆列表"],
         ["memory-privacy", "私聊隐私", "跨会话 片段 保护 保密 共享"],
         ["memory-vectors", "向量检索与精排", "embedding BGE-M3 rerank 精排 向量重算 相似 本地 离线"],
+        ["memory-visual", "视觉记忆", "视觉记忆 看图 图片记忆 短视频 关键帧 空间配图 每日上限"],
         ["memory-chat-log", "聊天流水保留", "原话 保存几天 流水"],
         ["memory-dreams", "最近的梦", "做梦 睡眠 整理"],
         ["knowledge-files", "知识库文件", "资料 笔记 Markdown 知识 scope"]
@@ -760,6 +761,7 @@ window.__ModuleLoader__.load({
       runtime: [
         ["security-remote", "远端管理", "反代 可信代理 主机名 外部访问"],
         ["security-download", "SSRF 防护", "内网 下载 安全策略"],
+        ["security-web", "联网搜索与读网页", "联网搜索 读网页 web_search web_read SearXNG 热点 天气 查证"],
         ["security-browser", "DSH 侧边浏览器", "浏览器 侧边栏 Ego 共享 独立窗口"],
         ["mind-local-model", "本地小模型", "一键安装 本地念头 MLX Python"],
         ["local-ffmpeg", "FFmpeg 工具管理", "Apple Silicon 托管 安装 下载 探测"],
@@ -1402,18 +1404,31 @@ window.__ModuleLoader__.load({
             onChange: (e) => setDraft(setPath(draft, path, e.target.value))
           }
         ),
-        num: (path, props) => /* @__PURE__ */ import_react3.default.createElement(
-          "input",
-          {
-            className: "ab-input sm",
-            type: "number",
-            min: props && props.min,
-            max: props && props.max,
-            step: props && props.step || 1,
-            value: numInputVal(getPath(draft, path)),
-            onChange: (e) => setDraft(setPath(draft, path, e.target.value === "" ? "" : Number(e.target.value)))
-          }
-        ),
+        num: (path, props) => {
+          const current2 = getPath(draft, path);
+          const displayVal = current2 === void 0 && props?.defaultValue !== void 0 ? props.defaultValue : numInputVal(current2);
+          return /* @__PURE__ */ import_react3.default.createElement(
+            "input",
+            {
+              className: "ab-input sm",
+              type: "number",
+              inputMode: props?.inputMode || "numeric",
+              "aria-label": props?.ariaLabel,
+              min: props && props.min,
+              max: props && props.max,
+              step: props && props.step || 1,
+              value: displayVal,
+              onChange: (e) => setDraft(setPath(draft, path, e.target.value === "" ? "" : Number(e.target.value))),
+              onBlur: (e) => {
+                if (props?.defaultValue === void 0) return;
+                const raw = e.target.value.trim();
+                if (!raw || !Number.isFinite(Number(raw))) {
+                  setDraft(setPath(draft, path, props.defaultValue));
+                }
+              }
+            }
+          );
+        },
         percent: (path) => /* @__PURE__ */ import_react3.default.createElement(Range, { min: 0, max: 100, value: pct(getPath(draft, path)), onChange: (v) => setDraft(setPath(draft, path, v / 100)), fmt: (v) => v + "%" }),
         range: (path, min, max, step, fmt) => {
           const raw = getPath(draft, path);
@@ -3069,7 +3084,10 @@ window.__ModuleLoader__.load({
         },
         /* @__PURE__ */ import_react15.default.createElement(Row, { label: "会话 ID", hint: "如 qq:group:123456 或 telegram:group:-100…" }, /* @__PURE__ */ import_react15.default.createElement("input", { className: "ab-input wide", value: secChat, placeholder: "渠道:group:群号", onChange: (e) => setSecChat(e.target.value) })),
         secLog === null ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-small" }, "填会话 ID 后点刷新") : secLog.length === 0 ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-small" }, "还没有记录") : /* @__PURE__ */ import_react15.default.createElement("div", null, /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-small ab-mb-2" }, `累计：放行 ${secStats.allowed || 0}，不接 ${secStats.blocked || 0}；本页最近 ${secLog.length} 次`), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-scroll-table" }, /* @__PURE__ */ import_react15.default.createElement("table", { className: "ab-table" }, /* @__PURE__ */ import_react15.default.createElement("tbody", null, secLog.toReversed().map((x, i) => /* @__PURE__ */ import_react15.default.createElement("tr", { key: i }, /* @__PURE__ */ import_react15.default.createElement("td", null, new Date(x.at).toLocaleString()), /* @__PURE__ */ import_react15.default.createElement("td", null, x.allowed ? "放行" : "不接"), /* @__PURE__ */ import_react15.default.createElement("td", { className: "ab-muted" }, x.reason)))))), secStats.days && Object.keys(secStats.days).length ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-mt-3" }, /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-small" }, "按天"), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-scroll-table" }, /* @__PURE__ */ import_react15.default.createElement("table", { className: "ab-table" }, /* @__PURE__ */ import_react15.default.createElement("tbody", null, Object.entries(secStats.days).slice(0, 7).map(([day, n]) => /* @__PURE__ */ import_react15.default.createElement("tr", { key: day }, /* @__PURE__ */ import_react15.default.createElement("td", null, day), /* @__PURE__ */ import_react15.default.createElement("td", null, `放行 ${n.allowed || 0}`), /* @__PURE__ */ import_react15.default.createElement("td", null, `不接 ${n.blocked || 0}`))))))) : null)
-      ), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-merge", title: "连发合并", right: f.sw("merge.enabled"), desc: "人常常一口气发好几句。打开后ta会等对方说完再一起回，而不是一句一回。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "对方停顿多久算说完" }, f.range("merge.waitSec", 0.5, 10, 0.5, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多等多久", hint: "对方一直在发也最多等这么久" }, f.range("merge.maxSec", 2, 30, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里停顿多久算一段", hint: "群里大家你一句我一句，多等一会儿把一段话攒齐再回；ta回上一段的时候，新消息也会先攒着" }, f.range("merge.groupWaitSec", 1, 20, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里最多等多久" }, f.range("merge.groupMaxSec", 3, 60, 1, (v) => v + " 秒"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-history", title: "跨群阅读与会话上下文" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "能不能看别的群", hint: "只读白名单里的群，一次最多 50 条，管理员随时能看。开到「群里也行」后，ta在 A 群的回答全群都看得到，里面可能有不在 B 群的人；读到的内容也会留在这个会话里。" }, f.choices("group.crossRead", [{ value: "off", label: "关", desc: "只看当前聊天" }, { value: "private", label: "私聊可以", desc: "管理员，以及私聊里问的人本身在那个群（默认）" }, { value: "group", label: "群里也行", desc: "再加上群里问的人都在那个群" }])), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "新会话先补看聊天记录", hint: "会话第一次开口时先读最近几条，接得上话。默认开" }, f.sw("chat.seedHistory")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "提取群聊长期记忆", hint: "默认关闭：只保留短期会话上下文，不把群友发言自动提炼成长期记忆；也可在下方「按群单独设置」对指定群单独开启" }, f.sw("group.memoryExtract")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "给扩展提供近期私聊线索", hint: "默认关闭。开启后，已安装扩展的提示词钩子可收到当前管理员私聊的近期原话，用于授权的历史资料检索。" }, f.sw("chat.shareRecentWithModules"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-reply-output", title: "回复正文与超时" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "每段都发", hint: "一轮里她分几段说，就发几条。私聊多半是闲聊，连着说的几句常常各说各的，关着只发最后一段，看起来就像只回了一个话题；干活时前面多是「我先去查」这类过程话，开着会啰嗦。默认关" }, f.sw("chat.everyStep")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "回复防漏", hint: "过滤明显混进回复的思考和草稿，保留围栏中的代码" }, f.sw("chat.thinkingGuard")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "严格正文标记", hint: "只发送完整标记内的正文。缺失时尝试重写一次" }, f.sw("chat.replyMarker")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "话写在思考里也捞出来", hint: "她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关" }, f.sw("chat.rescueFromThinking")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "不要说的台词", hint: "一行一条。她整条回复都是这些台词时会改成「嗯」或「啊？」；正常句子里出现不会乱删。" }, f.list("chat.clicheFilters", { placeholder: "一行一条，例如：这句话稳" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "一轮最多等多久（分钟）", hint: "模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30" }, f.num("chat.turnTimeoutMinutes", { min: 0, max: 180 }))), /* @__PURE__ */ import_react15.default.createElement(MemberFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(TitleFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-brakes", title: "安全刹车", desc: "只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "连着接话几次", hint: "她会自己判断该不该停，这里只是兜底：没人叫她时最多连着接几次。0 = 不接话" }, f.range("group.engagedMax", 0, 10, 1, (v) => v + " 次")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多说几次" }, f.range("group.burstMax", 1, 20, 1, (v) => v + " 次"), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "/"), f.range("group.burstWindowSec", 30, 600, 30, (v) => Math.round(v / 6) / 10 + " 分钟"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-interject", title: "群聊插话与限制", desc: "没人叫她的时候插不插话由她自己：看她的性格（爱社交那一项）、此刻的心情和精力、群里在聊的和她记得的事、她的爱好有多相关、在场的人和她多亲近；看完群里在聊什么，她也可以决定不说话。睡没睡由她的身体管，不用设静默时段。整体多爱接话、每小时最多几次在「设置 → 社会认知与关系」里调。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "冷却", hint: "两次主动插话至少隔多久" }, f.range("group.cooldownSec", 0, 600, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群冷清时不插话", hint: "最近几分钟内消息少于这个数就不插" }, f.num("group.minRecentMessages", { min: 0 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "条 / "), f.num("group.activeWindowSec", { min: 30 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "秒")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-note ab-mt-2" }, "ta被叫到或插上话以后算「加入了话题」：话题还和ta相关、ta 3 分钟内说过话，就会接着聊下去（每次看完群里新说的一段再回），不受冷却限制；话题跑偏或者ta选择不说话就退出。")), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-group-overrides", title: "按群单独设置", desc: "填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。" }, Object.keys(overrides).length === 0 ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-mb-2" }, "还没有单独设置的群。") : Object.entries(overrides).map(([gid, o]) => /* @__PURE__ */ import_react15.default.createElement(Row, { key: gid, label: "群 " + gid }, /* @__PURE__ */ import_react15.default.createElement("input", { className: "ab-input sm", type: "number", min: 0, max: 100, value: pct(o.interjectChance ?? draft.group.interjectChance), onChange: (e) => setDraft(setPath(draft, "group.overrides", { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } })) }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "% 插话"), /* @__PURE__ */ import_react15.default.createElement(
+      ), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-merge", title: "连发合并", right: f.sw("merge.enabled"), desc: "人常常一口气发好几句。打开后ta会等对方说完再一起回，而不是一句一回。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "对方停顿多久算说完" }, f.range("merge.waitSec", 0.5, 10, 0.5, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多等多久", hint: "对方一直在发也最多等这么久" }, f.range("merge.maxSec", 2, 30, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里停顿多久算一段", hint: "群里大家你一句我一句，多等一会儿把一段话攒齐再回；ta回上一段的时候，新消息也会先攒着" }, f.range("merge.groupWaitSec", 1, 20, 1, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群里最多等多久" }, f.range("merge.groupMaxSec", 3, 60, 1, (v) => v + " 秒"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-history", title: "跨群阅读与会话上下文" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "能不能看别的群", hint: "只读白名单里的群，一次最多 50 条，管理员随时能看。开到「群里也行」后，ta在 A 群的回答全群都看得到，里面可能有不在 B 群的人；读到的内容也会留在这个会话里。" }, f.choices("group.crossRead", [{ value: "off", label: "关", desc: "只看当前聊天" }, { value: "private", label: "私聊可以", desc: "管理员，以及私聊里问的人本身在那个群（默认）" }, { value: "group", label: "群里也行", desc: "再加上群里问的人都在那个群" }])), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "新会话先补看聊天记录", hint: "会话第一次开口时先读最近几条，接得上话。默认开" }, f.sw("chat.seedHistory")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "提取群聊长期记忆", hint: "默认关闭：只保留短期会话上下文，不把群友发言自动提炼成长期记忆；也可在下方「按群单独设置」对指定群单独开启" }, f.sw("group.memoryExtract")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "给扩展提供近期私聊线索", hint: "默认关闭。开启后，已安装扩展的提示词钩子可收到当前管理员私聊的近期原话，用于授权的历史资料检索。" }, f.sw("chat.shareRecentWithModules"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-reply-output", title: "回复正文与超时" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "每段都发", hint: "一轮里她分几段说，就发几条。私聊多半是闲聊，连着说的几句常常各说各的，关着只发最后一段，看起来就像只回了一个话题；干活时前面多是「我先去查」这类过程话，开着会啰嗦。默认关" }, f.sw("chat.everyStep")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "回复防漏", hint: "过滤明显混进回复的思考和草稿，保留围栏中的代码" }, f.sw("chat.thinkingGuard")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "严格正文标记", hint: "只发送完整标记内的正文。缺失时尝试重写一次" }, f.sw("chat.replyMarker")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "话写在思考里也捞出来", hint: "她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关" }, f.sw("chat.rescueFromThinking")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "不要说的台词", hint: "一行一条。她整条回复都是这些台词时会改成「嗯」或「啊？」；正常句子里出现不会乱删。" }, f.list("chat.clicheFilters", { placeholder: "一行一条，例如：这句话稳" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "对方撤回消息时", hint: "撤回原文仅在短期内存中保留（不落盘、严格按会话隔离）；识趣回应会对轻松口误偶发轻调侃，错别字或敏感内容则体面装作没看见" }, f.select("chat.recallReaction", [
+        { value: "tactful", label: "识趣回应（轻松内容偶发调侃，错字/敏感装没看见）" },
+        { value: "ignore", label: "完全忽略（一律装作没看见）" }
+      ], { width: 380, defaultValue: "tactful", ariaLabel: "对方撤回消息时" })), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "一轮最多等多久（分钟）", hint: "模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30" }, f.num("chat.turnTimeoutMinutes", { min: 0, max: 180 }))), /* @__PURE__ */ import_react15.default.createElement(MemberFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(TitleFilter, { draft, setDraft }), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-brakes", title: "安全刹车", desc: "只防失控（比如和别的机器人聊停不下来）：ta在一个群里短时间说太多就歇一会儿；别人 @ ta、引用 ta、喊 ta 名字或追问 ta 不算主动接话，不会被刹车拦。平时碰不到。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "连着接话几次", hint: "她会自己判断该不该停，这里只是兜底：没人叫她时最多连着接几次。0 = 不接话" }, f.range("group.engagedMax", 0, 10, 1, (v) => v + " 次")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "最多说几次" }, f.range("group.burstMax", 1, 20, 1, (v) => v + " 次"), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "/"), f.range("group.burstWindowSec", 30, 600, 30, (v) => Math.round(v / 6) / 10 + " 分钟"))), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-interject", title: "群聊插话与限制", desc: "没人叫她的时候插不插话由她自己：看她的性格（爱社交那一项）、此刻的心情和精力、群里在聊的和她记得的事、她的爱好有多相关、在场的人和她多亲近；看完群里在聊什么，她也可以决定不说话。睡没睡由她的身体管，不用设静默时段。整体多爱接话、每小时最多几次在「设置 → 社会认知与关系」里调。" }, /* @__PURE__ */ import_react15.default.createElement(Row, { label: "冷却", hint: "两次主动插话至少隔多久" }, f.range("group.cooldownSec", 0, 600, 10, (v) => v + " 秒")), /* @__PURE__ */ import_react15.default.createElement(Row, { label: "群冷清时不插话", hint: "最近几分钟内消息少于这个数就不插" }, f.num("group.minRecentMessages", { min: 0 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "条 / "), f.num("group.activeWindowSec", { min: 30 }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "秒")), /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-note ab-mt-2" }, "ta被叫到或插上话以后算「加入了话题」：话题还和ta相关、ta 3 分钟内说过话，就会接着聊下去（每次看完群里新说的一段再回），不受冷却限制；话题跑偏或者ta选择不说话就退出。")), /* @__PURE__ */ import_react15.default.createElement(Card, { fold: "qq-group-overrides", title: "按群单独设置", desc: "填 0：这个群里她不主动插话（被叫到还是会回）；填 100：这个群每条消息都给她看一眼（说不说还是她自己定，花钱多）。其他数值不起作用——插不插由她自己定。" }, Object.keys(overrides).length === 0 ? /* @__PURE__ */ import_react15.default.createElement("div", { className: "ab-muted ab-mb-2" }, "还没有单独设置的群。") : Object.entries(overrides).map(([gid, o]) => /* @__PURE__ */ import_react15.default.createElement(Row, { key: gid, label: "群 " + gid }, /* @__PURE__ */ import_react15.default.createElement("input", { className: "ab-input sm", type: "number", min: 0, max: 100, value: pct(o.interjectChance ?? draft.group.interjectChance), onChange: (e) => setDraft(setPath(draft, "group.overrides", { ...overrides, [gid]: { ...o, interjectChance: Number(e.target.value) / 100 } })) }), /* @__PURE__ */ import_react15.default.createElement("span", { className: "ab-muted" }, "% 插话"), /* @__PURE__ */ import_react15.default.createElement(
         Switch,
         {
           title: "提取群记忆",
@@ -3196,6 +3214,58 @@ window.__ModuleLoader__.load({
       }
       return out;
     }
+    var REPO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+    var PATH_TRAVERSAL_RE = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
+    function hasControlChars(s) {
+      for (let i = 0; i < s.length; i++) {
+        const code = s.charCodeAt(i);
+        if (code <= 31 || code === 127) return true;
+      }
+      return false;
+    }
+    function isValidLocalPath(raw) {
+      const s = String(raw || "").trim();
+      if (!s || s.length > 1024) return false;
+      if (hasControlChars(s) || PATH_TRAVERSAL_RE.test(s) || s.startsWith("-")) return false;
+      return s.startsWith("/");
+    }
+    function isValidLoraPath(raw) {
+      const s = String(raw || "").trim();
+      return isValidLocalPath(s) && /\.safetensors$/i.test(s);
+    }
+    function validateLoraPaths(paths) {
+      const valid = [];
+      const invalid = [];
+      for (const raw of paths) {
+        const clean = String(raw || "").trim();
+        if (!clean) continue;
+        if (isValidLoraPath(clean)) valid.push(clean);
+        else invalid.push(clean);
+      }
+      return { valid, invalid };
+    }
+    function parseLoraScaleInput(raw) {
+      const s = String(raw ?? "").trim();
+      if (!s) return null;
+      const n = Number(s);
+      if (!Number.isFinite(n)) return null;
+      return Math.max(0, Math.min(2, n));
+    }
+    function validateCustomModel(source, raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "请先填写自定义模型的仓库 ID 或本机权重目录。";
+      if (source === "local") {
+        return isValidLocalPath(s) ? "" : "本机权重目录需为绝对路径（以 / 开头），且不能包含 ..、控制字符或以 - 开头。";
+      }
+      if (s.length > 200 || !REPO_ID_RE.test(s)) {
+        return "仓库 ID 需为 owner/repo 格式（以字母或数字开头，不能以 - 开头或包含非法字符）。";
+      }
+      const [owner, repo] = s.split("/");
+      if (!owner || !repo || owner === "." || owner === ".." || repo === "." || repo === "..") {
+        return "仓库 ID 需为有效的 owner/repo 格式。";
+      }
+      return "";
+    }
     var VALID_PRESET_IDS = ["z-image-turbo-4bit", "flux2-klein-4bit", "qwen-image-2.1-4bit", "custom"];
     var VALID_DOWNLOAD_SOURCES = ["auto", "hf-mirror", "modelscope", "huggingface"];
     var VALID_CUSTOM_SOURCES = ["huggingface", "modelscope", "local"];
@@ -3308,19 +3378,31 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = (0, import_react16.useState)("");
       const [preview, setPreview] = (0, import_react16.useState)("");
       const [notice, setNotice] = (0, import_react16.useState)(null);
+      const statusSeqRef = (0, import_react16.useRef)(0);
       const [loraText, setLoraText] = (0, import_react16.useState)(() => (draft.imageGen.loraPaths || []).join("\n"));
       const loraSyncedRef = (0, import_react16.useRef)((draft.imageGen.loraPaths || []).join("\n"));
       const [loraOpen, setLoraOpen] = (0, import_react16.useState)(() => (draft.imageGen.loraPaths || []).length > 0);
       const prevLoraWarnRef = (0, import_react16.useRef)(false);
+      const initialLoraScale = typeof draft.imageGen.loraScale === "number" && Number.isFinite(draft.imageGen.loraScale) ? draft.imageGen.loraScale : 1;
+      const [loraScaleText, setLoraScaleText] = (0, import_react16.useState)(() => String(initialLoraScale));
+      const loraScaleSyncedRef = (0, import_react16.useRef)(initialLoraScale);
+      const [customModelTouched, setCustomModelTouched] = (0, import_react16.useState)(false);
       const externalLora = (draft.imageGen.loraPaths || []).join("\n");
       (0, import_react16.useEffect)(() => {
         if (externalLora === loraSyncedRef.current) return;
         loraSyncedRef.current = externalLora;
         setLoraText(externalLora);
       }, [externalLora]);
+      const externalLoraScale = typeof draft.imageGen.loraScale === "number" && Number.isFinite(draft.imageGen.loraScale) ? draft.imageGen.loraScale : 1;
+      (0, import_react16.useEffect)(() => {
+        if (externalLoraScale === loraScaleSyncedRef.current) return;
+        loraScaleSyncedRef.current = externalLoraScale;
+        setLoraScaleText(String(externalLoraScale));
+      }, [externalLoraScale]);
       const fetchStatus = async (signal) => {
+        const seq = ++statusSeqRef.current;
         const next = await get("/image/local/status", { signal }).catch(() => null);
-        if (signal?.aborted || !next || next.aborted) return null;
+        if (signal?.aborted || seq !== statusSeqRef.current || !next || next.aborted) return null;
         if (typeof next.supported === "boolean") {
           setStatus(next);
         } else if (!status) {
@@ -3365,9 +3447,24 @@ window.__ModuleLoader__.load({
         }
         setPresetTouched(false);
         const latest = await fetchStatus();
-        return { ok: true, latest: latest || status };
+        return { ok: true, latest };
       };
+      const c = draft.imageGen;
+      const customSource = c.customSource || "huggingface";
+      const customBaseModel = c.customBaseModel || "z-image-turbo";
+      const loraList = Array.isArray(c.loraPaths) ? c.loraPaths : [];
+      const loraCheck = validateLoraPaths(loraList);
+      const hasInvalidLora = loraCheck.invalid.length > 0;
+      const customModelErr = view.effectivePreset === "custom" ? validateCustomModel(customSource, c.customModel) : "";
+      const showCustomModelErr = Boolean(customModelErr && (customModelTouched || String(c.customModel || "").trim().length > 0));
       const runAction = async (action) => {
+        if (hasInvalidLora) {
+          const msg = "存在格式不合法的 LoRA 路径（需为绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾），请修正后再继续。";
+          setLoraOpen(true);
+          setNotice({ text: msg, err: true });
+          toast(msg, "err");
+          return;
+        }
         setNotice(null);
         setBusy(action);
         try {
@@ -3375,13 +3472,19 @@ window.__ModuleLoader__.load({
           if (!synced.ok) return;
           const latest = synced.latest;
           if (action === "test") {
-            if (latest && !latest.ready) {
+            if (!latest) {
+              const msg = "无法读取本地生图状态，请稍后重试或先检查部署状态。";
+              setNotice({ text: msg, err: true });
+              toast(msg, "err");
+              return;
+            }
+            if (!latest.ready) {
               const msg = "当前所选模型尚未部署完成，请先点击「一键部署」。";
               setNotice({ text: msg, err: true });
               toast(msg, "err");
               return;
             }
-            if (latest && (latest.loraCount ?? 0) > 0 && latest.loraValid === false) {
+            if ((latest.loraCount ?? 0) > 0 && latest.loraValid === false) {
               const msg = "部分 LoRA 路径不存在或不是有效的 .safetensors 文件，请检查后再试画。";
               setNotice({ text: msg, err: true });
               toast(msg, "err");
@@ -3410,8 +3513,15 @@ window.__ModuleLoader__.load({
         }
       };
       const handleDeployClick = async () => {
-        if (view.effectivePreset === "custom" && !String(draft.imageGen.customModel || "").trim()) {
-          const msg = "请先填写自定义模型的仓库 ID 或本机权重目录。";
+        if (view.effectivePreset === "custom" && customModelErr) {
+          setCustomModelTouched(true);
+          setNotice({ text: customModelErr, err: true });
+          toast(customModelErr, "err");
+          return;
+        }
+        if (hasInvalidLora) {
+          const msg = "存在格式不合法的 LoRA 路径（需为绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾），请修正后再部署。";
+          setLoraOpen(true);
           setNotice({ text: msg, err: true });
           toast(msg, "err");
           return;
@@ -3424,11 +3534,8 @@ window.__ModuleLoader__.load({
         }
         await runAction("install");
       };
-      const c = draft.imageGen;
-      const customSource = c.customSource || "huggingface";
-      const customBaseModel = c.customBaseModel || "z-image-turbo";
-      const loraList = Array.isArray(c.loraPaths) ? c.loraPaths : [];
-      const showLoraWarn = Boolean(status && (status.loraCount ?? 0) > 0 && status.loraValid === false && loraList.length > 0);
+      const showBackendLoraWarn = Boolean(status && (status.loraCount ?? 0) > 0 && status.loraValid === false && loraList.length > 0);
+      const showLoraWarn = hasInvalidLora || showBackendLoraWarn;
       (0, import_react16.useEffect)(() => {
         if (showLoraWarn && !prevLoraWarnRef.current) setLoraOpen(true);
         prevLoraWarnRef.current = showLoraWarn;
@@ -3481,15 +3588,19 @@ window.__ModuleLoader__.load({
           {
             className: "ab-input ab-local-wide-input",
             type: "text",
+            "aria-label": "自定义模型仓库 ID 或本地目录",
             spellCheck: false,
             autoCorrect: "off",
             autoCapitalize: "none",
+            "aria-invalid": showCustomModelErr ? "true" : "false",
+            "aria-describedby": showCustomModelErr ? "ab-local-custom-model-err" : void 0,
             value: c.customModel || "",
             placeholder: customModelPlaceholder(customSource),
+            onBlur: () => setCustomModelTouched(true),
             onChange: (e) => setDraft(setPath(draft, "imageGen.customModel", e.target.value))
           }
         )
-      ), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "模型架构", hint: "决定推理入口与默认步数，需与自定义权重的底座一致" }, /* @__PURE__ */ import_react16.default.createElement(
+      ), showCustomModelErr ? /* @__PURE__ */ import_react16.default.createElement("div", { id: "ab-local-custom-model-err", className: "ab-note warn ab-small ab-mb-2", role: "alert" }, customModelErr) : null, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "模型架构", hint: "决定推理入口与默认步数，需与自定义权重的底座一致" }, /* @__PURE__ */ import_react16.default.createElement(
         Select,
         {
           value: customBaseModel,
@@ -3511,9 +3622,12 @@ window.__ModuleLoader__.load({
           {
             className: "ab-input ab-textarea-sm ab-textarea-mono",
             rows: 2,
+            "aria-label": "LoRA 文件路径",
             spellCheck: false,
             autoCorrect: "off",
             autoCapitalize: "none",
+            "aria-invalid": showLoraWarn ? "true" : "false",
+            "aria-describedby": showLoraWarn ? "ab-local-lora-err" : void 0,
             value: loraText,
             placeholder: "/Users/yourname/loras/anime-style.safetensors",
             onChange: (e) => {
@@ -3524,14 +3638,18 @@ window.__ModuleLoader__.load({
               setDraft(setPath(draft, "imageGen.loraPaths", parsed));
             }
           }
-        )), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "LoRA 强度", hint: "控制画风融合权重（0–2，默认 1.0）" }, /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-flex ab-w-full" }, /* @__PURE__ */ import_react16.default.createElement(
+        )), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "LoRA 强度", hint: "控制画风融合权重（0–2，默认 1.0；清空失焦后恢复默认 1.0）" }, /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-flex ab-w-full" }, /* @__PURE__ */ import_react16.default.createElement(
           Range,
           {
             min: 0,
             max: 2,
             step: 0.05,
             value: loraScale,
-            onChange: (v) => setDraft(setPath(draft, "imageGen.loraScale", v)),
+            onChange: (v) => {
+              loraScaleSyncedRef.current = v;
+              setLoraScaleText(String(v));
+              setDraft(setPath(draft, "imageGen.loraScale", v));
+            },
             fmt: (v) => v.toFixed(2)
           }
         ), /* @__PURE__ */ import_react16.default.createElement(
@@ -3540,18 +3658,31 @@ window.__ModuleLoader__.load({
             className: "ab-input sm",
             type: "number",
             inputMode: "decimal",
+            "aria-label": "LoRA 强度",
             min: 0,
             max: 2,
             step: 0.05,
-            value: loraScale,
+            value: loraScaleText,
             onChange: (e) => {
-              const parsed = Number(e.target.value);
-              if (Number.isFinite(parsed)) {
-                setDraft(setPath(draft, "imageGen.loraScale", Math.max(0, Math.min(2, parsed))));
+              const raw = e.target.value;
+              setLoraScaleText(raw);
+              const parsed = parseLoraScaleInput(raw);
+              if (parsed !== null) {
+                loraScaleSyncedRef.current = parsed;
+                setDraft(setPath(draft, "imageGen.loraScale", parsed));
+              }
+            },
+            onBlur: () => {
+              const parsed = parseLoraScaleInput(loraScaleText);
+              const resolved = parsed === null ? 1 : parsed;
+              loraScaleSyncedRef.current = resolved;
+              setLoraScaleText(String(resolved));
+              if (resolved !== loraScale) {
+                setDraft(setPath(draft, "imageGen.loraScale", resolved));
               }
             }
           }
-        ))), showLoraWarn ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note warn ab-small ab-mt-1", role: "alert" }, "检测到部分 LoRA 文件不存在、为符号链接或不是 .safetensors 常规文件，请核对路径后再试画或保存。") : null)
+        ))), hasInvalidLora ? /* @__PURE__ */ import_react16.default.createElement("div", { id: "ab-local-lora-err", className: "ab-note warn ab-small ab-mt-1", role: "alert" }, `以下 LoRA 路径格式不合法（需为以 / 开头的绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾）：${loraCheck.invalid.slice(0, 3).join("、")}${loraCheck.invalid.length > 3 ? ` 等 ${loraCheck.invalid.length} 项` : ""}`) : showBackendLoraWarn ? /* @__PURE__ */ import_react16.default.createElement("div", { id: "ab-local-lora-err", className: "ab-note warn ab-small ab-mt-1", role: "alert" }, "检测到部分 LoRA 文件不存在、为符号链接或不是 .safetensors 常规文件，请核对路径后再试画或保存。") : null)
       ), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "部署状态" }, /* @__PURE__ */ import_react16.default.createElement("span", { role: "status" }, statusLabel), view.matchesServerModel && (status?.reusedModel || status?.reusedPython) ? /* @__PURE__ */ import_react16.default.createElement("span", { className: "ab-muted ab-small" }, status.reusedModel && status.reusedPython ? "复用已有模型和环境" : status.reusedModel ? "复用已有模型" : "复用已有环境") : null, view.downloadLabel && !status?.running ? /* @__PURE__ */ import_react16.default.createElement("span", { className: "ab-muted ab-small" }, `待下载 ${view.downloadLabel}`) : null, view.hasUnsavedLocalChanges && !status?.running ? /* @__PURE__ */ import_react16.default.createElement("span", { className: "ab-badge warn" }, "未保存（点部署或试画将自动保存）") : null), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "运行环境", hint: "已有文件会复用。新环境装在 ~/Kith/imagegen，部署或试画前会自动保存当前本地生图配置。" }, /* @__PURE__ */ import_react16.default.createElement(
         Btn,
         {
@@ -3569,7 +3700,7 @@ window.__ModuleLoader__.load({
           onClick: () => runAction("test")
         },
         busy === "test" ? "正在试画…" : "试画一张"
-      )), feedbackText ? /* @__PURE__ */ import_react16.default.createElement("div", { className: feedbackIsErr ? "ab-note err ab-small ab-local-notice ab-pre-wrap" : "ab-note ab-small ab-local-notice ab-pre-wrap", role: "status" }, feedbackText) : null, preview ? /* @__PURE__ */ import_react16.default.createElement("img", { className: "ab-img-preview ab-my-2", src: "data:image/png;base64," + preview, alt: "本地生图试画结果" }) : null, /* @__PURE__ */ import_react16.default.createElement(
+      )), feedbackText ? /* @__PURE__ */ import_react16.default.createElement("div", { className: feedbackIsErr ? "ab-note err ab-small ab-local-notice ab-pre-wrap" : "ab-note ab-small ab-local-notice ab-pre-wrap", role: feedbackIsErr ? "alert" : "status" }, feedbackText) : null, preview ? /* @__PURE__ */ import_react16.default.createElement("img", { className: "ab-img-preview ab-my-2", src: "data:image/png;base64," + preview, alt: "本地生图试画结果" }) : null, /* @__PURE__ */ import_react16.default.createElement(
         Row,
         {
           label: "生成步数",
@@ -3581,6 +3712,7 @@ window.__ModuleLoader__.load({
             className: "ab-input ab-local-steps-input",
             type: "number",
             inputMode: "numeric",
+            "aria-label": "生成步数",
             min: 0,
             max: 50,
             step: 1,
@@ -3779,9 +3911,10 @@ window.__ModuleLoader__.load({
       const [localStatus, setLocalStatus] = (0, import_react16.useState)(null);
       const [localPresetTouched, setLocalPresetTouched] = (0, import_react16.useState)(false);
       const savedImageGen = st?.config?.imageGen;
+      const savedImageGenSig = JSON.stringify(savedImageGen ?? null);
       (0, import_react16.useEffect)(() => {
         setLocalPresetTouched(false);
-      }, [savedImageGen, draft.imageGen.provider]);
+      }, [savedImageGenSig, draft.imageGen.provider]);
       const loadStatus = () => get("/image/status").then((r) => {
         if (r && r.ok !== false) {
           setLastImageError(r.lastError || null);
@@ -3870,7 +4003,7 @@ window.__ModuleLoader__.load({
         { value: "512x512", label: "512 × 512", desc: "小图，更快" },
         { value: "2048x2048", label: "2K · 2048 × 2048", desc: "2K 方图" },
         { value: "4096x4096", label: "4K · 4096 × 4096", desc: "4K 方图" }
-      ].filter((size) => !isLocal || Number(size.value.split("x")[0]) <= 1024), { width: 230 })) : null, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "固定风格", hint: "每次画都会加在描述前面" }, f.text("imageGen.stylePrompt", { size: "wide", placeholder: "例如：日系二次元，柔和光线，蓝白配色" })), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "允许参考图改画", hint: "默认开启，只接受当前聊天收到的图、引用图或图库文件名；Codex 订阅会走图片编辑端点" }, f.sw("imageGen.img2img")), isLocal && c.img2img !== false && localView && !localView.supportsEdit ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-small ab-mb-2" }, "当前本地模型仅支持文生图，收到参考图时将自动按文生图处理；如需参考图改画可切回 Qwen Image 2.1。") : null, !isCustom && !isCodex && !isLocal ? /* @__PURE__ */ import_react16.default.createElement(Row, { label: "允许按需生成 GIF", hint: "接口需支持 GIF。明确说“动图”或“动起来”时才用，普通画图保持静态；默认生成约 1.6 秒短循环，可能更慢、更费额度。" }, f.sw("imageGen.allowGif", { title: "允许按需生成 GIF" })) : null, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "让ta画完自己看一眼", hint: "开着才把画好的图传给ta看（模型不支持看图时自动不传）；关掉就只回一句「画好了」，不传图" }, f.sw("imageGen.seeOwn")), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "连通性测试", hint: "会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度" }, /* @__PURE__ */ import_react16.default.createElement(Btn, { small: true, disabled: testingImage || !readyNow, onClick: testImage }, testingImage ? "试画中…" : "试画一张"), /* @__PURE__ */ import_react16.default.createElement("span", { className: readyNow ? "ab-badge" : "ab-muted ab-small" }, readyNow ? "配置就绪" : "还缺端点配置"), imageTest ? /* @__PURE__ */ import_react16.default.createElement("span", { className: "ab-muted ab-small" }, imageTest.message || (imageTest.ok ? "成功" : "失败")) : null), imageTest?.image ? /* @__PURE__ */ import_react16.default.createElement("img", { className: "ab-img-preview ab-mt-2", src: "data:image/png;base64," + imageTest.image, alt: "生图测试结果" }) : null, lastImageError ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-mt-2" }, `上次失败（${new Date(lastImageError.at).toLocaleString()}，${lastImageError.provider || "未知服务"}）：${lastImageError.message}`, /* @__PURE__ */ import_react16.default.createElement(Btn, { small: true, kind: "ghost", onClick: async () => {
+      ].filter((size) => !isLocal || Number(size.value.split("x")[0]) <= 1024), { width: 230 })) : null, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "固定风格", hint: "每次画都会加在描述前面" }, f.text("imageGen.stylePrompt", { size: "wide", placeholder: "例如：日系二次元，柔和光线，蓝白配色" })), /* @__PURE__ */ import_react16.default.createElement(Row, { label: "允许参考图改画", hint: "默认开启，只接受当前聊天收到的图、引用图或图库文件名；Codex 订阅会走图片编辑端点" }, f.sw("imageGen.img2img")), isLocal && c.img2img !== false && localView && !localView.supportsEdit ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-small ab-mb-2" }, "当前本地模型仅支持文生图，收到参考图时将自动按文生图处理；如需参考图改画可切回 Qwen Image 2.1。") : null, !isCustom && !isCodex && !isLocal ? /* @__PURE__ */ import_react16.default.createElement(Row, { label: "允许按需生成 GIF", hint: "接口需支持 GIF。明确说“动图”或“动起来”时才用，普通画图保持静态；默认生成约 1.6 秒短循环，可能更慢、更费额度。" }, f.sw("imageGen.allowGif", { title: "允许按需生成 GIF" })) : null, /* @__PURE__ */ import_react16.default.createElement(Row, { label: "让ta画完自己看一眼", hint: "开着才把画好的图传给ta看（模型不支持看图时自动不传）；关掉就只回一句「画好了」，不传图" }, f.sw("imageGen.seeOwn")), isLocal ? null : /* @__PURE__ */ import_react16.default.createElement(Row, { label: "连通性测试", hint: "会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度" }, /* @__PURE__ */ import_react16.default.createElement(Btn, { small: true, disabled: testingImage || !readyNow, onClick: testImage }, testingImage ? "试画中…" : "试画一张"), /* @__PURE__ */ import_react16.default.createElement("span", { className: readyNow ? "ab-badge" : "ab-muted ab-small" }, readyNow ? "配置就绪" : "还缺端点配置"), imageTest ? /* @__PURE__ */ import_react16.default.createElement("span", { className: "ab-muted ab-small" }, imageTest.message || (imageTest.ok ? "成功" : "失败")) : null), !isLocal && imageTest?.image ? /* @__PURE__ */ import_react16.default.createElement("img", { className: "ab-img-preview ab-mt-2", src: "data:image/png;base64," + imageTest.image, alt: "生图测试结果" }) : null, lastImageError ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-mt-2" }, `上次失败（${new Date(lastImageError.at).toLocaleString()}，${lastImageError.provider || "未知服务"}）：${lastImageError.message}`, /* @__PURE__ */ import_react16.default.createElement(Btn, { small: true, kind: "ghost", onClick: async () => {
         await post("/image/status/clear");
         setLastImageError(null);
       } }, "清除")) : null, isCustom ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-mt-3" }, "例子：地址填 https://image.pollinations.ai/prompt/", "{prompt}", "，再加 model=flux-anime、width=1080、height=1920、nologo=true 四个参数，GET 就会请求 …/prompt/<提示词>?model=flux-anime&width=1080&…") : null, !c.enabled ? /* @__PURE__ */ import_react16.default.createElement("div", { className: "ab-note ab-mt-3" }, isLocal ? "部署完成后，打开右上角开关并保存。" : "填好接口信息后，打开右上角开关并保存。") : null), isLocal ? null : /* @__PURE__ */ import_react16.default.createElement(ImageFallbacks, { draft, setDraft }), /* @__PURE__ */ import_react16.default.createElement(AppearanceCard, { draft, toast }), /* @__PURE__ */ import_react16.default.createElement(PaintGallery, { draft, setDraft, toast }));
@@ -5202,7 +5335,7 @@ window.__ModuleLoader__.load({
       return /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react23.default.createElement(MindMemory, { toast, privacy }), /* @__PURE__ */ import_react23.default.createElement(Card, { fold: "memory-vectors", title: "向量检索与精排", desc: "向量可用来找措辞不同但意思相近的记忆。切换方式并保存后，旧记忆会在睡眠整理时分批重算。" }, /* @__PURE__ */ import_react23.default.createElement(Row, { label: "向量后端" }, f.select("mind.embedBackend", [
         { value: "remote", label: "兼容接口", desc: "用设置的接口计算向量" },
         { value: "local", label: "离线中文模型", desc: "在本机计算，暂停远程精排" }
-      ])), offline ? /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-muted ab-small" }, vp?.backend !== "local" ? "保存设置后切换到离线模型。" : vp.error || "本机模型 bge-small-zh-v1.5 已就绪。") : null, !offline ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "向量服务密钥", hint: "只存在本机，不会显示出来。按意思想起相近的事（向量）和下方精排都用它" }, f.secret("mind.embedKey")) : null, !offline && ms ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "向量模型", hint: "现在用的：" + String(ms["memory.embedModel"] || "—") + "。换了以后，旧记忆她每晚睡觉时分批重新算" }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react23.default.createElement(ModelPicker, { kind: "embedding", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.embedModel"] || ""), onPick: (m) => pickMind("memory.embedModel", m) }))) : null, !offline && ms && typeof ms["memory.rerank"] === "boolean" ? /* @__PURE__ */ import_react23.default.createElement(Row, { className: "ab-param-row", label: "启用精排", hint: "候选记忆较多时用交叉编码器重新排序；请求失败或超时会沿用原排序，离线中文模型模式会自动暂停远程精排。" }, /* @__PURE__ */ import_react23.default.createElement(Switch, { label: "启用精排", on: Boolean(ms["memory.rerank"]), disabled: savingRerank, onChange: setRerank })) : null, !offline && ms ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "精排模型", hint: "现在用的：" + String(ms["memory.rerankModel"] || "—") + (ms["memory.rerank"] ? "" : "（上方精排开关未开）") }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react23.default.createElement(ModelPicker, { kind: "rerank", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.rerankModel"] || ""), onPick: (m) => pickMind("memory.rerankModel", m) }))) : null, vp && vp.backend === backend && vp.total ? /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-muted ab-small ab-mt-2" }, (vp.done ?? 0) >= vp.total ? "全部 " + vp.total + " 条记忆都算好了（" + (vp.model || "") + "）。" : "已经按意思算好 " + (vp.done ?? 0) + " / " + vp.total + " 条（" + (vp.model || "") + "）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。") : null), /* @__PURE__ */ import_react23.default.createElement(Card, { fold: "memory-chat-log", title: "聊天流水保留", desc: "聊天中枢自己的近几天流水（空间日记等功能会看今天的）。她的完整经历在心智核心里，和这个无关。" }, /* @__PURE__ */ import_react23.default.createElement(Row, { label: "聊天流水留多久", hint: "超过的按天移到废纸篓（不直接删）；-1 = 一直留；0 = 只留今天" }, f.num("memory.keepChatlogDays", { min: -1, max: 3650 }))));
+      ])), offline ? /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-muted ab-small" }, vp?.backend !== "local" ? "保存设置后切换到离线模型。" : vp.error || "本机模型 bge-small-zh-v1.5 已就绪。") : null, !offline ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "向量服务密钥", hint: "只存在本机，不会显示出来。按意思想起相近的事（向量）和下方精排都用它" }, f.secret("mind.embedKey")) : null, !offline && ms ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "向量模型", hint: "现在用的：" + String(ms["memory.embedModel"] || "—") + "。换了以后，旧记忆她每晚睡觉时分批重新算" }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react23.default.createElement(ModelPicker, { kind: "embedding", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.embedModel"] || ""), onPick: (m) => pickMind("memory.embedModel", m) }))) : null, !offline && ms && typeof ms["memory.rerank"] === "boolean" ? /* @__PURE__ */ import_react23.default.createElement(Row, { className: "ab-param-row", label: "启用精排", hint: "候选记忆较多时用交叉编码器重新排序；请求失败或超时会沿用原排序，离线中文模型模式会自动暂停远程精排。" }, /* @__PURE__ */ import_react23.default.createElement(Switch, { label: "启用精排", on: Boolean(ms["memory.rerank"]), disabled: savingRerank, onChange: setRerank })) : null, !offline && ms ? /* @__PURE__ */ import_react23.default.createElement(Row, { label: "精排模型", hint: "现在用的：" + String(ms["memory.rerankModel"] || "—") + (ms["memory.rerank"] ? "" : "（上方精排开关未开）") }, /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-flex-1" }, /* @__PURE__ */ import_react23.default.createElement(ModelPicker, { kind: "rerank", keyFrom: "mind", toast, baseUrl: String(ms["memory.embedUrl"] || ""), apiKey: mc.embedKey, value: String(ms["memory.rerankModel"] || ""), onPick: (m) => pickMind("memory.rerankModel", m) }))) : null, vp && vp.backend === backend && vp.total ? /* @__PURE__ */ import_react23.default.createElement("div", { className: "ab-muted ab-small ab-mt-2" }, (vp.done ?? 0) >= vp.total ? "全部 " + vp.total + " 条记忆都算好了（" + (vp.model || "") + "）。" : "已经按意思算好 " + (vp.done ?? 0) + " / " + vp.total + " 条（" + (vp.model || "") + "）。换过向量模型或刚填密钥时，剩下的她每晚睡觉时分批算，没算到的照常按字找。") : null), /* @__PURE__ */ import_react23.default.createElement(Card, { fold: "memory-visual", title: "视觉记忆", desc: "后台为聊天收到的图片、短视频关键帧与 QQ 空间好友配图生成简短中文摘要，并严格按当前会话隔离存储。" }, /* @__PURE__ */ import_react23.default.createElement(Row, { label: "每日视觉记忆上限", hint: "范围 0–200，默认 30；设为 0 仅停止后台视觉记忆入库，不影响聊天当轮正常看图与短视频抽帧" }, f.num("mind.visualMemoryDailyCap", { min: 0, max: 200, step: 1, defaultValue: 30, ariaLabel: "每日视觉记忆上限" }), /* @__PURE__ */ import_react23.default.createElement("span", { className: "ab-muted" }, "条 / 天"))), /* @__PURE__ */ import_react23.default.createElement(Card, { fold: "memory-chat-log", title: "聊天流水保留", desc: "聊天中枢自己的近几天流水（空间日记等功能会看今天的）。她的完整经历在心智核心里，和这个无关。" }, /* @__PURE__ */ import_react23.default.createElement(Row, { label: "聊天流水留多久", hint: "超过的按天移到废纸篓（不直接删）；-1 = 一直留；0 = 只留今天" }, f.num("memory.keepChatlogDays", { min: -1, max: 3650 }))));
     }
 
     // client/src/pages/Security.tsx
@@ -5211,6 +5344,20 @@ window.__ModuleLoader__.load({
       const f = useField(draft, setDraft);
       const mode = draft.security && draft.security.ssrfMode || "strict";
       const browserOn = (draft.browser && draft.browser.useDshSidebar) === true;
+      const webCfg = draft.web || { enabled: true, searchUrl: "", maxResults: 5, timeoutSec: 10 };
+      const webOn = webCfg.enabled !== false;
+      const rawSearchUrl = String(webCfg.searchUrl || "").trim();
+      const searchUrlErr = (() => {
+        if (!rawSearchUrl) return "";
+        try {
+          const u = new URL(rawSearchUrl);
+          if (u.protocol !== "http:" && u.protocol !== "https:") return "仅支持 http:// 或 https:// 开头的公网地址。";
+          if (u.username || u.password) return "不支持在搜索地址中携带用户名或密码凭据。";
+          return "";
+        } catch {
+          return "自定义搜索地址格式不合法，保存时将被忽略并回落内置搜索。";
+        }
+      })();
       return /* @__PURE__ */ import_react24.default.createElement("div", { className: "ab-grid" }, /* @__PURE__ */ import_react24.default.createElement(
         Card,
         {
@@ -5235,6 +5382,44 @@ window.__ModuleLoader__.load({
         )),
         mode === "strict" ? /* @__PURE__ */ import_react24.default.createElement("div", { className: "ab-note" }, "严格：解析结果里只要有一个地址落在内网段（10./127./169.254./172.16-31/192.168./100.64-127/fd00::/8 等）就拒绝。最安全；但如果你的代理 DNS 会给公网域名塞一条 IPv6 假地址，正常图片也会被拦下来。") : /* @__PURE__ */ import_react24.default.createElement("div", { className: "ab-note warn" }, "宽松：只有解析结果全部是内网才拒绝。适合本机开着 fake-ip 代理、DNS 会给公网域名同时返回公网地址和 IPv6 ULA（fd00::/8）的情况。代价是「公网 + 内网混合返回」的域名会被放行 —— 别在服务器上开。"),
         /* @__PURE__ */ import_react24.default.createElement("div", { className: "ab-muted ab-small ab-mt-2" }, "严格模式下图片老是下不来时，先查一下这个域名是不是解析出了内网地址：nslookup -type=AAAA multimedia.nt.qq.com.cn")
+      ), /* @__PURE__ */ import_react24.default.createElement(
+        Card,
+        {
+          fold: "security-web",
+          title: "联网搜索与读网页",
+          right: /* @__PURE__ */ import_react24.default.createElement(
+            Switch,
+            {
+              title: "启用联网搜索与读网页",
+              on: webOn,
+              onChange: (v) => setDraft(setPath(draft, "web.enabled", v))
+            }
+          ),
+          desc: "开启后为允许使用工具的会话提供纯只读的 web_search 与 web_read，用于查证实时热点、天气或网页正文；所有请求强制经过 SSRF 护栏、体积与频控限制，并附带防提示词注入边界。"
+        },
+        webOn ? /* @__PURE__ */ import_react24.default.createElement(import_react24.default.Fragment, null, /* @__PURE__ */ import_react24.default.createElement(
+          Row,
+          {
+            label: "自定义搜索地址（可选）",
+            hint: "留空使用内置免 Key 轻量搜索；仅支持公网 HTTP/HTTPS 地址（如自建 SearXNG JSON 接口），受 SSRF 防护约束"
+          },
+          /* @__PURE__ */ import_react24.default.createElement(
+            "input",
+            {
+              className: "ab-input wide",
+              type: "url",
+              "aria-label": "自定义搜索地址",
+              "aria-invalid": searchUrlErr ? "true" : "false",
+              "aria-describedby": searchUrlErr ? "ab-web-search-url-err" : void 0,
+              spellCheck: false,
+              autoCorrect: "off",
+              autoCapitalize: "none",
+              placeholder: "https://searx.example.com/search",
+              value: webCfg.searchUrl || "",
+              onChange: (e) => setDraft(setPath(draft, "web.searchUrl", e.target.value))
+            }
+          )
+        ), searchUrlErr ? /* @__PURE__ */ import_react24.default.createElement("div", { id: "ab-web-search-url-err", className: "ab-note warn ab-small ab-mb-2", role: "alert" }, searchUrlErr) : null, /* @__PURE__ */ import_react24.default.createElement(Row, { label: "最大结果数", hint: "单次联网搜索最多返回的条数（1–8，默认 5）" }, f.num("web.maxResults", { min: 1, max: 8, step: 1, defaultValue: 5, ariaLabel: "最大结果数" }), /* @__PURE__ */ import_react24.default.createElement("span", { className: "ab-muted" }, "条")), /* @__PURE__ */ import_react24.default.createElement(Row, { label: "请求超时（秒）", hint: "单次搜索或读取网页的最长等待时间（3–25 秒，默认 10 秒）" }, f.num("web.timeoutSec", { min: 3, max: 25, step: 1, defaultValue: 10, ariaLabel: "请求超时（秒）" }), /* @__PURE__ */ import_react24.default.createElement("span", { className: "ab-muted" }, "秒"))) : /* @__PURE__ */ import_react24.default.createElement("div", { className: "ab-note" }, "已关闭：不会向任何会话暴露 web_search 与 web_read 工具。")
       ), /* @__PURE__ */ import_react24.default.createElement(
         Card,
         {

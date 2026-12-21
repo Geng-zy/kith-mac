@@ -53,17 +53,30 @@ export function useField(draft: KithConfig, setDraft: DraftSetter) {
         onChange={(e) => setDraft(setPath(draft, path, e.target.value))}
       />
     ),
-    num: (path: string, props?: { min?: number; max?: number; step?: number }) => (
-      <input
-        className="ab-input sm"
-        type="number"
-        min={props && props.min}
-        max={props && props.max}
-        step={(props && props.step) || 1}
-        value={numInputVal(getPath(draft, path))}
-        onChange={(e) => setDraft(setPath(draft, path, e.target.value === '' ? '' : Number(e.target.value)))}
-      />
-    ),
+    num: (path: string, props?: { min?: number; max?: number; step?: number; defaultValue?: number; ariaLabel?: string; inputMode?: 'numeric' | 'decimal' }) => {
+      const current = getPath(draft, path)
+      const displayVal = current === undefined && props?.defaultValue !== undefined ? props.defaultValue : numInputVal(current)
+      return (
+        <input
+          className="ab-input sm"
+          type="number"
+          inputMode={props?.inputMode || 'numeric'}
+          aria-label={props?.ariaLabel}
+          min={props && props.min}
+          max={props && props.max}
+          step={(props && props.step) || 1}
+          value={displayVal}
+          onChange={(e) => setDraft(setPath(draft, path, e.target.value === '' ? '' : Number(e.target.value)))}
+          onBlur={(e) => {
+            if (props?.defaultValue === undefined) return
+            const raw = e.target.value.trim()
+            if (!raw || !Number.isFinite(Number(raw))) {
+              setDraft(setPath(draft, path, props.defaultValue))
+            }
+          }}
+        />
+      )
+    },
     percent: (path: string) => (
       <Range min={0} max={100} value={pct(getPath(draft, path))} onChange={(v) => setDraft(setPath(draft, path, v / 100))} fmt={(v) => v + '%'} />
     ),
@@ -89,7 +102,7 @@ export function useField(draft: KithConfig, setDraft: DraftSetter) {
     list: (path: string, props?: { placeholder?: string; numbers?: boolean }) => (
       <ListArea value={strList(getPath(draft, path))} placeholder={props && props.placeholder} numbers={props && props.numbers} onChange={(v) => setDraft(setPath(draft, path, v))} />
     ),
-    select: <T extends string | number = string>(path: string, options: SelectOption<T>[], props?: { width?: number; placeholder?: string; defaultValue?: T }) => {
+    select: <T extends string | number = string>(path: string, options: SelectOption<T>[], props?: { width?: number; placeholder?: string; defaultValue?: T; ariaLabel?: string }) => {
       const { defaultValue, ...rest } = props || {}
       return (
         <Select<T> value={(getPath(draft, path) ?? defaultValue ?? '') as T} options={options} onChange={(v) => setDraft(setPath(draft, path, v))} {...rest} />

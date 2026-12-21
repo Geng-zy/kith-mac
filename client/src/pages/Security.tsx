@@ -12,6 +12,20 @@ export function Security({ st: _st, draft, setDraft }: {
   const f = useField(draft, setDraft)
   const mode = (draft.security && draft.security.ssrfMode) || 'strict'
   const browserOn = (draft.browser && draft.browser.useDshSidebar) === true
+  const webCfg = draft.web || { enabled: true, searchUrl: '', maxResults: 5, timeoutSec: 10 }
+  const webOn = webCfg.enabled !== false
+  const rawSearchUrl = String(webCfg.searchUrl || '').trim()
+  const searchUrlErr = (() => {
+    if (!rawSearchUrl) return ''
+    try {
+      const u = new URL(rawSearchUrl)
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '仅支持 http:// 或 https:// 开头的公网地址。'
+      if (u.username || u.password) return '不支持在搜索地址中携带用户名或密码凭据。'
+      return ''
+    } catch {
+      return '自定义搜索地址格式不合法，保存时将被忽略并回落内置搜索。'
+    }
+  })()
   return (
     <div className="ab-grid">
       <Card
@@ -43,6 +57,56 @@ export function Security({ st: _st, draft, setDraft }: {
         <div className="ab-muted ab-small ab-mt-2">
           严格模式下图片老是下不来时，先查一下这个域名是不是解析出了内网地址：nslookup -type=AAAA multimedia.nt.qq.com.cn
         </div>
+      </Card>
+      <Card
+        fold="security-web"
+        title="联网搜索与读网页"
+        right={(
+          <Switch
+            title="启用联网搜索与读网页"
+            on={webOn}
+            onChange={(v) => setDraft(setPath(draft, 'web.enabled', v))}
+          />
+        )}
+        desc="开启后为允许使用工具的会话提供纯只读的 web_search 与 web_read，用于查证实时热点、天气或网页正文；所有请求强制经过 SSRF 护栏、体积与频控限制，并附带防提示词注入边界。"
+      >
+        {webOn ? (
+          <>
+            <Row
+              label="自定义搜索地址（可选）"
+              hint="留空使用内置免 Key 轻量搜索；仅支持公网 HTTP/HTTPS 地址（如自建 SearXNG JSON 接口），受 SSRF 防护约束"
+            >
+              <input
+                className="ab-input wide"
+                type="url"
+                aria-label="自定义搜索地址"
+                aria-invalid={searchUrlErr ? 'true' : 'false'}
+                aria-describedby={searchUrlErr ? 'ab-web-search-url-err' : undefined}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                placeholder="https://searx.example.com/search"
+                value={webCfg.searchUrl || ''}
+                onChange={(e) => setDraft(setPath(draft, 'web.searchUrl', e.target.value))}
+              />
+            </Row>
+            {searchUrlErr ? (
+              <div id="ab-web-search-url-err" className="ab-note warn ab-small ab-mb-2" role="alert">
+                {searchUrlErr}
+              </div>
+            ) : null}
+            <Row label="最大结果数" hint="单次联网搜索最多返回的条数（1–8，默认 5）">
+              {f.num('web.maxResults', { min: 1, max: 8, step: 1, defaultValue: 5, ariaLabel: '最大结果数' })}
+              <span className="ab-muted">条</span>
+            </Row>
+            <Row label="请求超时（秒）" hint="单次搜索或读取网页的最长等待时间（3–25 秒，默认 10 秒）">
+              {f.num('web.timeoutSec', { min: 3, max: 25, step: 1, defaultValue: 10, ariaLabel: '请求超时（秒）' })}
+              <span className="ab-muted">秒</span>
+            </Row>
+          </>
+        ) : (
+          <div className="ab-note">已关闭：不会向任何会话暴露 web_search 与 web_read 工具。</div>
+        )}
       </Card>
       <Card
         fold="security-remote"

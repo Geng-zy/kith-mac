@@ -261,6 +261,12 @@ export function Group({ draft, setDraft, go }: { draft: KithConfig; setDraft: Dr
         <Row label="严格正文标记" hint="只发送完整标记内的正文。缺失时尝试重写一次">{f.sw('chat.replyMarker')}</Row>
         <Row label="话写在思考里也捞出来" hint="她偶尔把要说的话全写在思考里，正文是空的，这一轮就什么都发不出去。打开后从思考里找她自己定稿的那段，找不到就不发。默认关">{f.sw('chat.rescueFromThinking')}</Row>
         <Row label="不要说的台词" hint="一行一条。她整条回复都是这些台词时会改成「嗯」或「啊？」；正常句子里出现不会乱删。">{f.list('chat.clicheFilters', { placeholder: '一行一条，例如：这句话稳' })}</Row>
+        <Row label="对方撤回消息时" hint="撤回原文仅在短期内存中保留（不落盘、严格按会话隔离）；识趣回应会对轻松口误偶发轻调侃，错别字或敏感内容则体面装作没看见">
+          {f.select<'tactful' | 'ignore'>('chat.recallReaction', [
+            { value: 'tactful', label: '识趣回应（轻松内容偶发调侃，错字/敏感装没看见）' },
+            { value: 'ignore', label: '完全忽略（一律装作没看见）' },
+          ], { width: 380, defaultValue: 'tactful', ariaLabel: '对方撤回消息时' })}
+        </Row>
         <Row label="一轮最多等多久（分钟）" hint="模型或工具卡住时，超过这么多分钟就强制放开，后面的消息正常开新一轮；不然会一直哑着。填 0 不兜底。默认 30">{f.num('chat.turnTimeoutMinutes', { min: 0, max: 180 })}</Row>
       </Card>
       <MemberFilter draft={draft} setDraft={setDraft} />

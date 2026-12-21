@@ -160,4 +160,48 @@ test('ImageGen.tsx 与 client/src/lib/localImage.ts 满足严格类型零 any、
   assert.match(imageGenSrc, /\/image\/local\/status/, '同步查询本地生图状态')
   assert.match(imageGenSrc, /当前本地模型仅支持文生图/, '非改画模型开启参考图时给出温和非阻断提示')
   assert.match(imageGenSrc, /已自动兼容你本机之前下载的 Qwen Image 2\.1 权重/, '展示老用户兼容提示')
+  assert.match(imageGenSrc, /validateLoraPaths/, 'LoRA 路径需做前端实时校验')
+  assert.match(imageGenSrc, /validateCustomModel/, '自定义模型部署前需做格式预校验')
+  assert.match(imageGenSrc, /if\s*\(!latest\)/, '试画前若状态读取失败（latest === null）不得跳过就绪拦截')
+})
+
+test('M3-C2 边界回归：LoRA 路径实时校验、loraScale 留空不跳 0、customModel 预校验', async () => {
+  const mod = await loadLocalImageHelper()
+
+  // 1) LoRA 路径校验：合法绝对 .safetensors 通过；相对路径 / 路径穿越 / 控制字符 / 非 safetensors 拦截
+  const checked = mod.validateLoraPaths([
+    '/Users/me/loras/anime.safetensors',
+    'relative/anime.safetensors',
+    '/Users/me/../etc/passwd.safetensors',
+    '/Users/me/loras/bad.ckpt',
+    '/Users/me/loras/ctrl\u0000.safetensors',
+    '-flag.safetensors',
+  ])
+  assert.deepEqual(checked.valid, ['/Users/me/loras/anime.safetensors'])
+  assert.equal(checked.invalid.length, 5)
+  assert.equal(mod.isValidLoraPath('/Users/me/loras/style.SAFETENSORS'), true)
+  assert.equal(mod.isValidLoraPath('~/loras/style.safetensors'), false)
+
+  // 2) loraScale 输入解析：留空返回 null（不误写 0），合法数值夹紧到 [0, 2]
+  assert.equal(mod.parseLoraScaleInput(''), null)
+  assert.equal(mod.parseLoraScaleInput('   '), null)
+  assert.equal(mod.parseLoraScaleInput('abc'), null)
+  assert.equal(mod.parseLoraScaleInput('0'), 0)
+  assert.equal(mod.parseLoraScaleInput('1.25'), 1.25)
+  assert.equal(mod.parseLoraScaleInput('-0.5'), 0)
+  assert.equal(mod.parseLoraScaleInput('3.8'), 2)
+
+  // 3) customModel 按来源预校验：HF/魔搭要求 owner/repo 且不能以 - 开头；本机目录要求绝对路径且无 ..
+  assert.equal(mod.validateCustomModel('huggingface', 'filipstrand/Z-Image-Turbo-mflux-4bit'), '')
+  assert.equal(mod.validateCustomModel('modelscope', 'OsaurusAI/Z-Image-Turbo-mflux-4bit'), '')
+  assert.notEqual(mod.validateCustomModel('huggingface', ''), '')
+  assert.notEqual(mod.validateCustomModel('huggingface', '-evil/repo'), '')
+  assert.notEqual(mod.validateCustomModel('modelscope', 'owner/-repo'), '')
+  assert.notEqual(mod.validateCustomModel('huggingface', 'only-one-segment'), '')
+  assert.notEqual(mod.validateCustomModel('modelscope', 'a/b/c'), '')
+
+  assert.equal(mod.validateCustomModel('local', '/Users/me/models/my-mflux'), '')
+  assert.notEqual(mod.validateCustomModel('local', 'relative/dir'), '')
+  assert.notEqual(mod.validateCustomModel('local', '/Users/me/../escape'), '')
+  assert.notEqual(mod.validateCustomModel('local', '/Users/me/bad\npath'), '')
 })

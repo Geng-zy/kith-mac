@@ -519,6 +519,7 @@ export interface KithConfig {
     replyMarker: boolean
     shareRecentWithModules: boolean
     turnTimeoutMinutes: number
+    recallReaction?: 'tactful' | 'ignore'
     clicheFilters: string[]
     compaction?: { triggerRatio: number; keepRatio: number }
     secretary: ChatSecretaryConfig
@@ -532,7 +533,15 @@ export interface KithConfig {
   ext: Record<string, Record<string, unknown>>
   usage: { pricing: Record<string, unknown> }
   bridge: { dshTools: boolean; http: boolean; token: string; allowTargets: string; tokenSet?: boolean }
-  mind: { embedBackend: string; embedKey: string; embedKeySet?: boolean; embedUrl?: string; embedModel?: string }
+  mind: {
+    embedBackend: string
+    embedKey: string
+    embedKeySet?: boolean
+    embedUrl?: string
+    embedModel?: string
+    visualMemoryDailyCap?: number
+  }
+  web?: WebConfig
   alerts?: {
     disconnect?: {
       enabled: boolean
@@ -547,6 +556,13 @@ export interface KithConfig {
   }
   update?: { mirror?: { mode: string; customUrl: string } }
   bili?: BiliConfig
+}
+
+export interface WebConfig {
+  enabled: boolean
+  searchUrl: string
+  maxResults: number
+  timeoutSec: number
 }
 
 export interface BiliConfig {

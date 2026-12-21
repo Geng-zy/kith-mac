@@ -464,11 +464,11 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   const idsOf = (pageId, subTab) => [...panel.visibleSectionsFor(pageId, st, subTab)].map(([id]) => id)
 
   // runtime Hub
-  assert.deepEqual(idsOf('runtime', 'security'), ['security-remote', 'security-download', 'security-browser'])
+  assert.deepEqual(idsOf('runtime', 'security'), ['security-remote', 'security-download', 'security-web', 'security-browser'])
   assert.deepEqual(idsOf('runtime', 'localModel'), ['mind-local-model'])
   assert.deepEqual(idsOf('runtime', 'local'), ['local-ffmpeg', 'local-interface'])
   // 不传 subTab（用于全局搜索）返回所有已启用分区
-  assert.equal(idsOf('runtime').length, 6)
+  assert.equal(idsOf('runtime').length, 7)
 
   // mind Hub
   assert.deepEqual(idsOf('mind', 'now'), ['mind-feelings'])
@@ -481,7 +481,7 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   }
 
   // memory Hub
-  assert.deepEqual(idsOf('memory', 'memory'), ['memory-entries', 'memory-privacy', 'memory-vectors', 'memory-chat-log', 'memory-dreams'])
+  assert.deepEqual(idsOf('memory', 'memory'), ['memory-entries', 'memory-privacy', 'memory-vectors', 'memory-visual', 'memory-chat-log', 'memory-dreams'])
   assert.deepEqual(idsOf('memory', 'knowledge'), ['knowledge-files'])
 
   // audio Hub

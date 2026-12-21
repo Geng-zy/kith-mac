@@ -19,7 +19,10 @@ import {
   buildPresetOptions,
   customModelPlaceholder,
   parseLoraPathsInput,
+  parseLoraScaleInput,
   resolveSelectedLocalView,
+  validateCustomModel,
+  validateLoraPaths,
   type SelectedLocalView,
 } from '../lib/localImage'
 
@@ -45,10 +48,15 @@ function BuiltinLocalImage({
   const [busy, setBusy] = useState('')
   const [preview, setPreview] = useState('')
   const [notice, setNotice] = useState<{ text: string; err: boolean } | null>(null)
+  const statusSeqRef = useRef(0)
   const [loraText, setLoraText] = useState(() => (draft.imageGen.loraPaths || []).join('\n'))
   const loraSyncedRef = useRef((draft.imageGen.loraPaths || []).join('\n'))
   const [loraOpen, setLoraOpen] = useState(() => (draft.imageGen.loraPaths || []).length > 0)
   const prevLoraWarnRef = useRef(false)
+  const initialLoraScale = typeof draft.imageGen.loraScale === 'number' && Number.isFinite(draft.imageGen.loraScale) ? draft.imageGen.loraScale : 1
+  const [loraScaleText, setLoraScaleText] = useState(() => String(initialLoraScale))
+  const loraScaleSyncedRef = useRef(initialLoraScale)
+  const [customModelTouched, setCustomModelTouched] = useState(false)
 
   const externalLora = (draft.imageGen.loraPaths || []).join('\n')
   useEffect(() => {
@@ -57,9 +65,17 @@ function BuiltinLocalImage({
     setLoraText(externalLora)
   }, [externalLora])
 
+  const externalLoraScale = typeof draft.imageGen.loraScale === 'number' && Number.isFinite(draft.imageGen.loraScale) ? draft.imageGen.loraScale : 1
+  useEffect(() => {
+    if (externalLoraScale === loraScaleSyncedRef.current) return
+    loraScaleSyncedRef.current = externalLoraScale
+    setLoraScaleText(String(externalLoraScale))
+  }, [externalLoraScale])
+
   const fetchStatus = async (signal?: AbortSignal) => {
+    const seq = ++statusSeqRef.current
     const next = await get<ImageLocalStatusResponse>('/image/local/status', { signal }).catch(() => null)
-    if (signal?.aborted || !next || next.aborted) return null
+    if (signal?.aborted || seq !== statusSeqRef.current || !next || next.aborted) return null
     if (typeof next.supported === 'boolean') {
       setStatus(next)
     } else if (!status) {
@@ -106,10 +122,26 @@ function BuiltinLocalImage({
     }
     setPresetTouched(false)
     const latest = await fetchStatus()
-    return { ok: true, latest: latest || status }
+    return { ok: true, latest }
   }
 
+  const c = draft.imageGen
+  const customSource: LocalImageCustomSource = c.customSource || 'huggingface'
+  const customBaseModel: LocalImageBaseModel = c.customBaseModel || 'z-image-turbo'
+  const loraList = Array.isArray(c.loraPaths) ? c.loraPaths : []
+  const loraCheck = validateLoraPaths(loraList)
+  const hasInvalidLora = loraCheck.invalid.length > 0
+  const customModelErr = view.effectivePreset === 'custom' ? validateCustomModel(customSource, c.customModel) : ''
+  const showCustomModelErr = Boolean(customModelErr && (customModelTouched || String(c.customModel || '').trim().length > 0))
+
   const runAction = async (action: 'install' | 'test') => {
+    if (hasInvalidLora) {
+      const msg = '存在格式不合法的 LoRA 路径（需为绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾），请修正后再继续。'
+      setLoraOpen(true)
+      setNotice({ text: msg, err: true })
+      toast(msg, 'err')
+      return
+    }
     setNotice(null)
     setBusy(action)
     try {
@@ -117,13 +149,19 @@ function BuiltinLocalImage({
       if (!synced.ok) return
       const latest = synced.latest
       if (action === 'test') {
-        if (latest && !latest.ready) {
+        if (!latest) {
+          const msg = '无法读取本地生图状态，请稍后重试或先检查部署状态。'
+          setNotice({ text: msg, err: true })
+          toast(msg, 'err')
+          return
+        }
+        if (!latest.ready) {
           const msg = '当前所选模型尚未部署完成，请先点击「一键部署」。'
           setNotice({ text: msg, err: true })
           toast(msg, 'err')
           return
         }
-        if (latest && (latest.loraCount ?? 0) > 0 && latest.loraValid === false) {
+        if ((latest.loraCount ?? 0) > 0 && latest.loraValid === false) {
           const msg = '部分 LoRA 路径不存在或不是有效的 .safetensors 文件，请检查后再试画。'
           setNotice({ text: msg, err: true })
           toast(msg, 'err')
@@ -153,8 +191,15 @@ function BuiltinLocalImage({
   }
 
   const handleDeployClick = async () => {
-    if (view.effectivePreset === 'custom' && !String(draft.imageGen.customModel || '').trim()) {
-      const msg = '请先填写自定义模型的仓库 ID 或本机权重目录。'
+    if (view.effectivePreset === 'custom' && customModelErr) {
+      setCustomModelTouched(true)
+      setNotice({ text: customModelErr, err: true })
+      toast(customModelErr, 'err')
+      return
+    }
+    if (hasInvalidLora) {
+      const msg = '存在格式不合法的 LoRA 路径（需为绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾），请修正后再部署。'
+      setLoraOpen(true)
       setNotice({ text: msg, err: true })
       toast(msg, 'err')
       return
@@ -174,11 +219,8 @@ function BuiltinLocalImage({
     await runAction('install')
   }
 
-  const c = draft.imageGen
-  const customSource: LocalImageCustomSource = c.customSource || 'huggingface'
-  const customBaseModel: LocalImageBaseModel = c.customBaseModel || 'z-image-turbo'
-  const loraList = Array.isArray(c.loraPaths) ? c.loraPaths : []
-  const showLoraWarn = Boolean(status && (status.loraCount ?? 0) > 0 && status.loraValid === false && loraList.length > 0)
+  const showBackendLoraWarn = Boolean(status && (status.loraCount ?? 0) > 0 && status.loraValid === false && loraList.length > 0)
+  const showLoraWarn = hasInvalidLora || showBackendLoraWarn
   useEffect(() => {
     if (showLoraWarn && !prevLoraWarnRef.current) setLoraOpen(true)
     prevLoraWarnRef.current = showLoraWarn
@@ -260,14 +302,23 @@ function BuiltinLocalImage({
             <input
               className="ab-input ab-local-wide-input"
               type="text"
+              aria-label="自定义模型仓库 ID 或本地目录"
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="none"
+              aria-invalid={showCustomModelErr ? 'true' : 'false'}
+              aria-describedby={showCustomModelErr ? 'ab-local-custom-model-err' : undefined}
               value={c.customModel || ''}
               placeholder={customModelPlaceholder(customSource)}
+              onBlur={() => setCustomModelTouched(true)}
               onChange={(e) => setDraft(setPath(draft, 'imageGen.customModel', e.target.value))}
             />
           </Row>
+          {showCustomModelErr ? (
+            <div id="ab-local-custom-model-err" className="ab-note warn ab-small ab-mb-2" role="alert">
+              {customModelErr}
+            </div>
+          ) : null}
           <Row label="模型架构" hint="决定推理入口与默认步数，需与自定义权重的底座一致">
             <Select<LocalImageBaseModel>
               value={customBaseModel}
@@ -297,9 +348,12 @@ function BuiltinLocalImage({
             <textarea
               className="ab-input ab-textarea-sm ab-textarea-mono"
               rows={2}
+              aria-label="LoRA 文件路径"
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="none"
+              aria-invalid={showLoraWarn ? 'true' : 'false'}
+              aria-describedby={showLoraWarn ? 'ab-local-lora-err' : undefined}
               value={loraText}
               placeholder="/Users/yourname/loras/anime-style.safetensors"
               onChange={(e) => {
@@ -311,35 +365,56 @@ function BuiltinLocalImage({
               }}
             />
           </Row>
-          <Row label="LoRA 强度" hint="控制画风融合权重（0–2，默认 1.0）">
+          <Row label="LoRA 强度" hint="控制画风融合权重（0–2，默认 1.0；清空失焦后恢复默认 1.0）">
             <div className="ab-flex ab-w-full">
               <Range
                 min={0}
                 max={2}
                 step={0.05}
                 value={loraScale}
-                onChange={(v) => setDraft(setPath(draft, 'imageGen.loraScale', v))}
+                onChange={(v) => {
+                  loraScaleSyncedRef.current = v
+                  setLoraScaleText(String(v))
+                  setDraft(setPath(draft, 'imageGen.loraScale', v))
+                }}
                 fmt={(v) => v.toFixed(2)}
               />
               <input
                 className="ab-input sm"
                 type="number"
                 inputMode="decimal"
+                aria-label="LoRA 强度"
                 min={0}
                 max={2}
                 step={0.05}
-                value={loraScale}
+                value={loraScaleText}
                 onChange={(e) => {
-                  const parsed = Number(e.target.value)
-                  if (Number.isFinite(parsed)) {
-                    setDraft(setPath(draft, 'imageGen.loraScale', Math.max(0, Math.min(2, parsed))))
+                  const raw = e.target.value
+                  setLoraScaleText(raw)
+                  const parsed = parseLoraScaleInput(raw)
+                  if (parsed !== null) {
+                    loraScaleSyncedRef.current = parsed
+                    setDraft(setPath(draft, 'imageGen.loraScale', parsed))
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = parseLoraScaleInput(loraScaleText)
+                  const resolved = parsed === null ? 1 : parsed
+                  loraScaleSyncedRef.current = resolved
+                  setLoraScaleText(String(resolved))
+                  if (resolved !== loraScale) {
+                    setDraft(setPath(draft, 'imageGen.loraScale', resolved))
                   }
                 }}
               />
             </div>
           </Row>
-          {showLoraWarn ? (
-            <div className="ab-note warn ab-small ab-mt-1" role="alert">
+          {hasInvalidLora ? (
+            <div id="ab-local-lora-err" className="ab-note warn ab-small ab-mt-1" role="alert">
+              {`以下 LoRA 路径格式不合法（需为以 / 开头的绝对路径、不含 .. 或控制字符，且以 .safetensors 结尾）：${loraCheck.invalid.slice(0, 3).join('、')}${loraCheck.invalid.length > 3 ? ` 等 ${loraCheck.invalid.length} 项` : ''}`}
+            </div>
+          ) : showBackendLoraWarn ? (
+            <div id="ab-local-lora-err" className="ab-note warn ab-small ab-mt-1" role="alert">
               检测到部分 LoRA 文件不存在、为符号链接或不是 .safetensors 常规文件，请核对路径后再试画或保存。
             </div>
           ) : null}
@@ -378,7 +453,7 @@ function BuiltinLocalImage({
       </Row>
 
       {feedbackText ? (
-        <div className={feedbackIsErr ? 'ab-note err ab-small ab-local-notice ab-pre-wrap' : 'ab-note ab-small ab-local-notice ab-pre-wrap'} role="status">
+        <div className={feedbackIsErr ? 'ab-note err ab-small ab-local-notice ab-pre-wrap' : 'ab-note ab-small ab-local-notice ab-pre-wrap'} role={feedbackIsErr ? 'alert' : 'status'}>
           {feedbackText}
         </div>
       ) : null}
@@ -393,6 +468,7 @@ function BuiltinLocalImage({
           className="ab-input ab-local-steps-input"
           type="number"
           inputMode="numeric"
+          aria-label="生成步数"
           min={0}
           max={50}
           step={1}
@@ -671,9 +747,10 @@ export function ImageGen({ st, draft, setDraft, save, toast }: {
   const [localStatus, setLocalStatus] = useState<ImageLocalStatusResponse | null>(null)
   const [localPresetTouched, setLocalPresetTouched] = useState(false)
   const savedImageGen = st?.config?.imageGen
+  const savedImageGenSig = JSON.stringify(savedImageGen ?? null)
   useEffect(() => {
     setLocalPresetTouched(false)
-  }, [savedImageGen, draft.imageGen.provider])
+  }, [savedImageGenSig, draft.imageGen.provider])
   const loadStatus = () => get<ImageStatusResponse>('/image/status').then((r) => {
     if (r && r.ok !== false) { setLastImageError(r.lastError || null); setStatusErr('') } else setStatusErr(r?.message || '读不到生图状态')
   }).catch((e: unknown) => setStatusErr('连不上插件：' + errMsg(e)))
@@ -822,12 +899,14 @@ export function ImageGen({ st, draft, setDraft, save, toast }: {
         ) : null}
         {!isCustom && !isCodex && !isLocal ? <Row label="允许按需生成 GIF" hint="接口需支持 GIF。明确说“动图”或“动起来”时才用，普通画图保持静态；默认生成约 1.6 秒短循环，可能更慢、更费额度。">{f.sw('imageGen.allowGif', { title: '允许按需生成 GIF' })}</Row> : null}
         <Row label="让ta画完自己看一眼" hint="开着才把画好的图传给ta看（模型不支持看图时自动不传）；关掉就只回一句「画好了」，不传图">{f.sw('imageGen.seeOwn')}</Row>
-        <Row label="连通性测试" hint="会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度">
-          <Btn small={true} disabled={testingImage || !readyNow} onClick={testImage}>{testingImage ? '试画中…' : '试画一张'}</Btn>
-          <span className={readyNow ? 'ab-badge' : 'ab-muted ab-small'}>{readyNow ? '配置就绪' : '还缺端点配置'}</span>
-          {imageTest ? <span className="ab-muted ab-small">{imageTest.message || (imageTest.ok ? '成功' : '失败')}</span> : null}
-        </Row>
-        {imageTest?.image ? <img className="ab-img-preview ab-mt-2" src={'data:image/png;base64,' + imageTest.image} alt="生图测试结果" /> : null}
+        {isLocal ? null : (
+          <Row label="连通性测试" hint="会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度">
+            <Btn small={true} disabled={testingImage || !readyNow} onClick={testImage}>{testingImage ? '试画中…' : '试画一张'}</Btn>
+            <span className={readyNow ? 'ab-badge' : 'ab-muted ab-small'}>{readyNow ? '配置就绪' : '还缺端点配置'}</span>
+            {imageTest ? <span className="ab-muted ab-small">{imageTest.message || (imageTest.ok ? '成功' : '失败')}</span> : null}
+          </Row>
+        )}
+        {!isLocal && imageTest?.image ? <img className="ab-img-preview ab-mt-2" src={'data:image/png;base64,' + imageTest.image} alt="生图测试结果" /> : null}
         {lastImageError ? (
           <div className="ab-note ab-mt-2">
             {`上次失败（${new Date(lastImageError.at).toLocaleString()}，${lastImageError.provider || '未知服务'}）：${lastImageError.message}`}

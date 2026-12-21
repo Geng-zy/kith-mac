@@ -6,10 +6,10 @@
 
 **Full-featured multi-platform AI companion plugin for Apple Silicon macOS and DeepSeek Harness (`desktop` / `web` / `headless`).**
 
-8 on-demand chat platforms · Shared SQLite v5 + FTS5 mind · Autonomous life & proactive care · Doubao v3 / Fish / Edge TTS · Bilibili · Video understanding & generation · Local MLX / MFLUX · Node 24 zero runtime dependencies
+8 on-demand chat platforms · Shared SQLite v5 + visual memory · Chinese solar terms & safe web search · 16GB MFLUX multi-preset imagegen · Doubao v3 / Fish / Edge TTS · Bilibili · Node 24 zero runtime dependencies
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-2045%20passing-0f766e?style=flat-square)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-2113%20passing-0f766e?style=flat-square)](#development--testing)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
 [![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#development--testing)
@@ -53,7 +53,7 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 
 | Platform | Transport & Auth | Key Capabilities | Config Location |
 | --- | --- | --- | --- |
-| **QQ** | OneBot v11 WS / HTTP (SnowLuma, NapCat, LLOneBot) | Private/group chat, quotes, forward expansion, voice, files, reactions, group admin, profile, **Qzone diary & social** | `Platforms → QQ` (unified Connection + Qzone tabs) |
+| **QQ** | OneBot v11 WS / HTTP (SnowLuma, NapCat, LLOneBot) | Private/group chat, deep quote lookup, full forward expansion, tactful recall awareness, typing debounce, short-video keyframes, JSON/XML cards, voice/files, reactions, group admin, **Qzone diary & visual social** | `Platforms → QQ` (unified Connection + Qzone tabs) |
 | **Telegram** | Bot API long polling (no public port) | Private/group/topics (threads), Markdown, quote replies, multipart image upload, `uncertain` no-resend guard | `Platforms → Telegram` |
 | **Feishu / Lark** | PBBP2 binary WebSocket / encrypted Webhook | Private/group `@` detection, quotes, Markdown, image/file transfer, Lark domain switch | `Platforms → Feishu / Lark` |
 | **QQ Official Bot** | Gateway WebSocket / Ed25519 Webhook | C2C & group `@` interactions, monotonic `msg_seq`, sandbox mode, Markdown, files/images, strict `op=13` signature check | `Platforms → QQ Official Bot` |
@@ -65,7 +65,8 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 - Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform canonical tool names (`draw_image`, `song_cover`, `generate_video`, `group_admin`, with legacy `qq_*` aliases supported in the module simulator), and graceful degradation across platforms.
 
 ### 2. Long-Term Mind (SQLite Schema v5), Autonomous Life & Cross-Platform Identity
-- **SQLite Schema v5 & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; adds `life_threads`, `shared_lore`, `inner_journal`, and `visual_memories` tables alongside partial expression indexes, nested `SAVEPOINT` with LIFO `onRollback` vector cache restoration, and `TRUNCATE`/`PASSIVE` WAL checkpoints; supports safe **"Fresh Start" (`mind.resetMemory`)** in **System → Backup & Restore** with automatic pre-reset SQLite snapshots while preserving persona, connections, and settings.
+- **SQLite Schema v5, Visual Memory & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; persists `life_threads`, `shared_lore`, `inner_journal`, and `visual_memories` (chat images, FFmpeg short-video keyframes, and Qzone friend images, default 30/day cap, strictly scoped per window) alongside partial expression indexes, nested `SAVEPOINT` with LIFO `onRollback`, and `TRUNCATE`/`PASSIVE` WAL checkpoints; supports safe **"Fresh Start" (`mind.resetMemory`)** in **System → Backup & Restore** with automatic pre-reset SQLite snapshots.
+- **Real-World Calendar & Safe Web Grounding**: Zero-dependency Meeus astronomical solar longitude calculation (24 Chinese solar terms, 1900–2100) + Node 24 ICU Chinese lunar festivals (accurate 29th/30th New Year's Eve) & solar holidays naturally injected into context with 0 extra tokens on ordinary days; built-in read-only `web_search` & `web_read` tools (`web.enabled`) supporting SearXNG or key-free Bing/DuckDuckGo fallback with strict SSRF guards, MIME/512 KiB caps, ReDoS-safe parsing, random-nonce prompt-injection fences, and per-session rate limiting.
 - **Hybrid Search & Associative Recall**: Queries of `>= 3` code points route through `episodes_fts` (FTS5) with associative recall and detail retention; `rows(ids)` uses a single cached `json_each(?)` statement; supports remote or bundled offline Chinese embeddings + rerank, and configurable 180-day `perception` pruning.
 - **Humanized Circadian Rhythm, Emotions, Personality & 3-Tier Privacy**: Weekend sleep shift, afternoon naps, active-chat `stayUp`, and time-aware meals; 12 decaying/blended emotions with sleep softening; 19-trait reversible personality evolution, interactive relationship constellation graph, and strict 3-tier relation/memory privacy isolation.
 - **Off-Screen Autonomous Life & Proactive Care**: Zero-remote-cost local MLX (or deterministic fallback) autonomous Bilibili browsing (`motivation.autonomousBili`), shareable autonomous paintings/covers with anti-repetition, panel-managed **Life Journal** & **Open Life Threads**, concrete outreach with backoff, `set_reminder` / `close_reminder`, and opt-in `motivation.proactiveSocial` sharing (default off, zero private leaks).
@@ -78,7 +79,7 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 
 ### 4. Multi-Engine Voice, ImageGen, Stickers & RVC Song Covers
 - **TTS & ASR**: **Doubao / Volcano v3** (Seed-TTS 1.0/2.0 matching & presets), **Fish Audio** (multi-key pool & balance check), **Breeze**, **Edge-TTS** (reusing existing `Applio/.venv` or isolated lightweight `~/Kith/pyenv` decoupled from `rvc/`), macOS `say`, custom HTTP TTS, and local scripts; Cloud/DSH/local ASR + RVC voice conversion.
-- **Image Generation & Local MLX/MFLUX**: Supports `openai`, `seedream`, `xai`, `gemini`, `sensenova`, `comfyui`, `custom`, `codex`, and Apple Silicon `local` (`Qwen-Image-2.1-mflux-4bit`), plus multi-reference appearance images and local gallery.
+- **Image Generation & Local MLX/MFLUX**: Supports `openai`, `seedream`, `xai`, `gemini`, `sensenova`, `comfyui`, `custom`, `codex`, and Apple Silicon `local` (16GB-friendly MFLUX presets `Z-Image-Turbo` / `FLUX.2-klein` / `Qwen-Image-2.1` with legacy Qwen compatibility, `truststore` SSL fix, `auto`/`hf-mirror`/`modelscope`/`huggingface` multi-source downloads, custom models, and local `.safetensors` style LoRAs), plus multi-reference appearance images and local gallery.
 - **Shared Runtime & Cache Consolidation**: Unified `~/Kith/cache/{uv,hf}` across Python installers, shared `~/Kith/bin/ffmpeg` reuse/SHA-256 managed install, pruned headless `Applio/.venv` (excluding `gradio`/`tensorboard`/`fastapi`/etc.), and local `Qwen3.5-9B-mlx4` inner-thought inference.
 - **RVC Cover Songs (`song`)**: Netease search & Node 24 native resumable download → `audio-separator` (Leap Xe default) → `Applio` RVC conversion & remix → voice note delivery.
 
@@ -104,7 +105,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > Upgrade tip: If you previously installed via this URL, append `--force` when upgrading via `dsh-kith-latest.tgz` (to bypass `pnpm` URL caching), or click **One-Click Update** in Kith **System → About**.
 
 ### Option B: Offline `.tgz` Release Install
-1. Download `dsh-kith-3.0.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
+1. Download `dsh-kith-3.1.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
 2. Create a backup from **System → Backup & Restore** before upgrading.
 3. Quit DeepSeek Harness Desktop (`⌘ + Q`) and install offline using the DSH CLI (zero runtime `dependencies` required):
    ```bash
@@ -169,7 +170,7 @@ npm run lint             # oxlint src client/src scripts (0 warnings, 0 errors)
 npm run arch:check       # dependency-cruiser DAG enforcement (0 violations, 0 circular)
 npm run check            # syntax check across codebase
 npm run inventory        # update docs/REPO-INVENTORY.md (0 unreviewed required)
-npm test                 # parallel unit suite (230 files) + serial E2E (test/e2e.test.js)
+npm test                 # parallel unit suite + serial E2E (2113 offline tests)
 ```
 
 Offline mind replay and headless Chrome UI baseline verification:

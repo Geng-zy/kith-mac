@@ -140,7 +140,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   const mind = /** @type {Record<string, unknown>} */ (c.mind)
   mind.embedBackend = mind.embedBackend === 'local' ? 'local' : 'remote'
   mind.embedKey = String(mind.embedKey || '').trim() || oldVectorKey
-  mind.visualMemoryDailyCap = Math.round(num(mind.visualMemoryDailyCap, 30, 0, 200))
+  mind.visualMemoryDailyCap = Math.round(num(mind.visualMemoryDailyCap === '' ? 30 : mind.visualMemoryDailyCap, 30, 0, 200))
 
   // 云备份：owner/repo 去空格，令牌按密钥处理（SECRETS 里有登记）。
   // owner/repo 只留 URL 白名单字符（@ : / ? # 空格等能改语义的直接去掉，push 时还有白名单硬校验兜底）；
@@ -206,7 +206,7 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   c.web = {
     enabled: bool(rawWeb.enabled, true),
     searchUrl: validSearchUrl,
-    maxResults: Math.round(num(rawWeb.maxResults, 5, 1, 8)),
-    timeoutSec: Math.round(num(rawWeb.timeoutSec, 10, 3, 25)),
+    maxResults: Math.round(num(rawWeb.maxResults === '' ? 5 : rawWeb.maxResults, 5, 1, 8)),
+    timeoutSec: Math.round(num(rawWeb.timeoutSec === '' ? 10 : rawWeb.timeoutSec, 10, 3, 25)),
   }
 }

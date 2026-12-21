@@ -121,6 +121,67 @@ export function parseLoraPathsInput(raw: string): string[] {
   return out
 }
 
+const REPO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/
+const PATH_TRAVERSAL_RE = /(?:^|[\\/])\.\.(?:[\\/]|$)/
+
+function hasControlChars(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+export function isValidLocalPath(raw: string): boolean {
+  const s = String(raw || '').trim()
+  if (!s || s.length > 1024) return false
+  if (hasControlChars(s) || PATH_TRAVERSAL_RE.test(s) || s.startsWith('-')) return false
+  return s.startsWith('/')
+}
+
+export function isValidLoraPath(raw: string): boolean {
+  const s = String(raw || '').trim()
+  return isValidLocalPath(s) && /\.safetensors$/i.test(s)
+}
+
+export function validateLoraPaths(paths: readonly string[]): { valid: string[]; invalid: string[] } {
+  const valid: string[] = []
+  const invalid: string[] = []
+  for (const raw of paths) {
+    const clean = String(raw || '').trim()
+    if (!clean) continue
+    if (isValidLoraPath(clean)) valid.push(clean)
+    else invalid.push(clean)
+  }
+  return { valid, invalid }
+}
+
+export function parseLoraScaleInput(raw: string): number | null {
+  const s = String(raw ?? '').trim()
+  if (!s) return null
+  const n = Number(s)
+  if (!Number.isFinite(n)) return null
+  return Math.max(0, Math.min(2, n))
+}
+
+export function validateCustomModel(source: LocalImageCustomSource | string | undefined, raw: string | undefined): string {
+  const s = String(raw || '').trim()
+  if (!s) return '请先填写自定义模型的仓库 ID 或本机权重目录。'
+  if (source === 'local') {
+    return isValidLocalPath(s)
+      ? ''
+      : '本机权重目录需为绝对路径（以 / 开头），且不能包含 ..、控制字符或以 - 开头。'
+  }
+  if (s.length > 200 || !REPO_ID_RE.test(s)) {
+    return '仓库 ID 需为 owner/repo 格式（以字母或数字开头，不能以 - 开头或包含非法字符）。'
+  }
+  const [owner, repo] = s.split('/')
+  if (!owner || !repo || owner === '.' || owner === '..' || repo === '.' || repo === '..') {
+    return '仓库 ID 需为有效的 owner/repo 格式。'
+  }
+  return ''
+}
+
 const VALID_PRESET_IDS: readonly LocalImagePresetId[] = ['z-image-turbo-4bit', 'flux2-klein-4bit', 'qwen-image-2.1-4bit', 'custom']
 const VALID_DOWNLOAD_SOURCES: readonly LocalImageDownloadSource[] = ['auto', 'hf-mirror', 'modelscope', 'huggingface']
 const VALID_CUSTOM_SOURCES: readonly LocalImageCustomSource[] = ['huggingface', 'modelscope', 'local']
