@@ -69,7 +69,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
     const cacheDir = sharedUvCacheDir()
     const cn = await shouldUseCnMirror(String(cfg().pypiMirror || 'auto'))
     if (cn) note(cfg().pypiMirror === 'cn' ? '用国内镜像下载' : '官方源连得慢，自动改用国内镜像下载')
-    // Python 用共用的那份（心智核心目录里），环境建在翻唱安装目录里
+    // Python 用独立共享底座（~/Kith/runtime），环境建在翻唱安装目录里
     const uvEnv = uvBaseEnv({ cache: cacheDir, cn })
     const mirror = cn ? ['--default-index', CN_PYPI] : []
     let uv = 'uv'
@@ -221,7 +221,7 @@ export function createInstaller({ getConfig, log, installRef, findFfmpeg, runImp
 
   /** 准备 uv：见 ensurePinnedUv（下载时在面板上显示进度）。 @param {(s: string) => void} note */
   async function ensureUv(note) {
-    // uv 和 Python 都用心智核心目录里共用的那份（见 core/python.js）；翻唱只建自己的环境
+    // uv 和 Python 都用共享底座目录 ~/Kith/runtime 里的那份（见 core/python.js）；翻唱只建自己的环境
     return ensurePinnedUv(sharedUvDir(), { note, log, download: (/** @type {string} */ url, /** @type {string} */ dest) => fetchWithProgress(url, dest, 5 * 60) })
   }
 

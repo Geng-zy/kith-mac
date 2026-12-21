@@ -232,11 +232,11 @@ test('准备 uv：bin/ 里有就直接用；下载的文件校验对不上就不
   }
 })
 
-test('语音组件固定版本；所有功能共用同一个 Python，放在心智核心的目录里', () => {
+test('语音组件固定版本；所有功能共用同一个 Python，放在独立共享底座 ~/Kith/runtime 目录里', () => {
   assert.match(studio.MAC_STACK.edgeTts, /^edge-tts==\d+\.\d+\.\d+$/)
   assert.match(py.PY_VERSION, /^3\.13\.\d+$/)
-  assert.match(py.sharedPythonDir(), /Kith\/mind\/python$/)
-  assert.match(py.sharedUvDir(), /Kith\/mind\/bin$/)
+  assert.match(py.sharedPythonDir(), /Kith\/runtime\/python$/)
+  assert.match(py.sharedUvDir(), /Kith\/runtime\/bin$/)
   const env = py.uvBaseEnv({ cache: '/tmp/c' })
   assert.equal(env.UV_PYTHON_INSTALL_DIR, py.sharedPythonDir())
   assert.equal(env.UV_PYTHON_BIN_DIR, join(py.sharedPythonDir(), 'bin'), '快捷方式也不往 ~/.local/bin 放')

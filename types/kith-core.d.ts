@@ -218,3 +218,30 @@ export interface SafeCacheDirSpec {
   readonly envVar?: string
   readonly defaultPath: (home?: string) => string
 }
+
+export interface RuntimeMigrateOptions {
+  homeDir?: string
+  legacyRoot?: string
+  runtimeRoot?: string
+  venvDirs?: readonly string[]
+  extraVenvDirs?: readonly string[]
+  log?: {
+    debug?: (msg: string) => void
+    info?: (msg: string) => void
+    warn?: (msg: string) => void
+  }
+  renameImpl?: typeof import('node:fs').renameSync
+}
+
+export type RuntimeMigrateSkipReason = 'custom_python_root' | 'same_root' | 'in_flight'
+
+export interface RuntimeMigrateResult {
+  skipped: boolean
+  reason?: RuntimeMigrateSkipReason
+  migratedPython: boolean
+  migratedUv: boolean
+  cleanedLegacyBin: boolean
+  rewrittenVenvs: string[]
+  brokenVenvs: string[]
+  errors: string[]
+}

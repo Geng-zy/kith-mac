@@ -27,6 +27,8 @@ import {
   UV_VERSION,
   UV_WHEELS,
   getRuntimeVenvSpec,
+  legacyRuntimeRoot,
+  sharedRuntimeRoot,
 } from '../../src/core/runtime-manifest.js'
 import * as pyMod from '../../src/core/python.js'
 import * as stackMod from '../../src/song/stack.js'
@@ -75,6 +77,9 @@ test('共享底座常量与 5 套托管 venv 规格完整且 ID 唯一', () => {
   assert.equal(new Set(ids).size, 5, '5 套 venv ID 必须唯一')
 
   const fakeHome = '/Users/kith-test'
+  assert.equal(sharedRuntimeRoot(fakeHome), join(fakeHome, 'Kith', 'runtime'))
+  assert.equal(legacyRuntimeRoot(fakeHome), join(fakeHome, 'Kith', 'mind'))
+  assert.equal(MANAGED_BINARIES.uv.defaultPath(fakeHome), join(fakeHome, 'Kith', 'runtime', 'bin', 'uv'))
   const expectedPaths = {
     mind: join(fakeHome, 'Kith', 'mind', 'env'),
     imagegen: join(fakeHome, 'Kith', 'imagegen', 'env'),
@@ -178,13 +183,23 @@ test('安全缓存目录白名单仅包含可重建缓存/临时下载目录，�
 })
 
 test('全仓消费模块（python / tools-managed / local-image / stack / repo / separator-env / edge）与 runtime-manifest 零漂移', async (t) => {
-  // 1) python.js 与 runtime-manifest 一致
+  // 1) python.js 与 runtime-manifest 一致（默认共享底座指向 ~/Kith/runtime）
   assert.equal(pyMod.PY_VERSION, PY_VERSION)
   assert.equal(pyMod.UV_VERSION, UV_VERSION)
   assert.equal(pyMod.CN_PYPI, CN_PYPI)
   assert.equal(pyMod.CN_PYTHON, CN_PYTHON)
   assert.equal(pyMod.uvSources('arm64')[0].sha256, UV_WHEELS.arm64.sha256)
   assert.equal(pyMod.uvSources('x64')[0].sha256, UV_WHEELS.x64.sha256)
+  const prevPyRoot = process.env.KITH_PYTHON_ROOT
+  delete process.env.KITH_PYTHON_ROOT
+  try {
+    assert.equal(pyMod.sharedRoot(), sharedRuntimeRoot())
+    assert.equal(pyMod.sharedPythonDir(), join(sharedRuntimeRoot(), 'python'))
+    assert.equal(pyMod.sharedUvDir(), join(sharedRuntimeRoot(), 'bin'))
+  } finally {
+    if (prevPyRoot === undefined) delete process.env.KITH_PYTHON_ROOT
+    else process.env.KITH_PYTHON_ROOT = prevPyRoot
+  }
 
   // 2) tools-managed.js 与 separator-env.js 二进制元数据一致
   assert.equal(toolsManagedMod.DEFAULT_APPLE_SILICON_FFMPEG_URL, MANAGED_BINARIES.ffmpeg.downloadUrl)

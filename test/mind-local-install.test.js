@@ -9,7 +9,7 @@ import { createLocalInstaller, LOCAL_STACK } from '../src/mind-adapter/install.j
 
 function setup({ cn = false, failAt = '' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'mind-install-'))
-  process.env.KITH_PYTHON_ROOT = root // 共用的 Python 和 uv（平时就是心智核心目录 ~/Kith/mind）
+  process.env.KITH_PYTHON_ROOT = root // 共用的 Python 和 uv（默认独立底座 ~/Kith/runtime）
   const trash = join(root, 'trash')
   const calls = []
   const runImpl = async (cmd, args, { env } = {}) => {

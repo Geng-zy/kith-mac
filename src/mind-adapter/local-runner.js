@@ -4,8 +4,9 @@
 
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { terminateChild } from '../core/python.js'
+import { ensureRuntimeMigrated } from '../core/runtime-migrate.js'
 
 /** @param {unknown} error */
 const errMsg = (error) => (error instanceof Error ? error.message : String(error))
@@ -34,11 +35,18 @@ export function hasLocalModel(dir) {
  *   spawn?: typeof nodeSpawn,
  *   fetch?: typeof fetch,
  *   now?: () => number,
+ *   ensureMigrated?: () => unknown,
  * }} o
  */
 export function createLocalModel(o) {
   const log = o.log || { debug() {}, info() {}, warn() {}, error() {} }
   const spawn = /** @type {(cmd: string, args: string[], opts: import('node:child_process').SpawnOptions) => import('node:child_process').ChildProcess} */ (o.spawn || nodeSpawn)
+  const runMigrate = o.ensureMigrated ?? (!o.spawn ? () => {
+    const py = String(o.python() || '').trim()
+    const pyDir = py ? dirname(py) : ''
+    const extraVenvDirs = pyDir && basename(pyDir) === 'bin' ? [dirname(pyDir)] : []
+    ensureRuntimeMigrated({ log, extraVenvDirs })
+  } : null)
   const doFetch = o.fetch || globalThis.fetch
   const now = o.now || (() => Date.now())
   const port = o.port || 18765
@@ -80,6 +88,8 @@ export function createLocalModel(o) {
   /** 确保服务在跑（没跑就启动，等它加载完模型，最多 3 分钟）。 */
   async function ensure() {
     if (starting) return starting
+    // 在拉起 Python 服务之前先完成底座迁移与 venv 自愈，绝不在运行中的进程脚下搬目录
+    if (!proc && runMigrate) runMigrate()
     const c = check()
     if (!c.ok) { lastError = c.reason || ''; return false }
     const py = /** @type {string} */ (c.py)

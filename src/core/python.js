@@ -1,6 +1,6 @@
-// 插件里所有用 Python 的功能（心智核心的本地小模型、翻唱、语音组件……）共用同一份 Python 和同一个 uv，
-// 都放在心智核心的目录里：~/Kith/mind/python、~/Kith/mind/bin/uv。每个功能各自建自己的环境（互不影响）。
-// 心智核心是核心，别的功能依赖它可以；反过来不行（翻唱卸了、重装了，心智核心照样能用）。
+// 插件里所有用 Python 的功能（心智核心的本地小模型、本地生图、翻唱、语音组件……）共用同一份 Python 和同一个 uv，
+// 统一放在独立共享底座目录：~/Kith/runtime/python、~/Kith/runtime/bin/uv。每个功能各自建自己的 venv（互不影响）。
+// 独立底座不隶属任何单一业务模块（卸载或重装任一功能都不影响共用 Python 与 uv）。
 // 全程用 uv 官方做法：UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指进来，只用 uv 自己装的 Python，
 // 不往 ~/.local/share/uv、~/.local/bin、~/.cache/uv 放任何东西。
 
@@ -10,12 +10,13 @@ import { join, basename, dirname, resolve as resolvePath, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { readZip } from './zip.js'
-import { CN_PYPI, CN_PYTHON, PY_VERSION, UV_VERSION, UV_WHEELS } from './runtime-manifest.js'
+import { CN_PYPI, CN_PYTHON, PY_VERSION, UV_VERSION, UV_WHEELS, sharedRuntimeRoot } from './runtime-manifest.js'
+import { ensureRuntimeMigrated } from './runtime-migrate.js'
 
 export { CN_PYPI, CN_PYTHON, PY_VERSION, UV_VERSION }
 
-/** 共用 Python 和 uv 所在的目录（心智核心的目录）。测试可以用 KITH_PYTHON_ROOT 改。 */
-export const sharedRoot = () => process.env.KITH_PYTHON_ROOT || join(homedir(), 'Kith', 'mind')
+/** 共用 Python 和 uv 所在的独立底座目录（默认 ~/Kith/runtime）。测试可以用 KITH_PYTHON_ROOT 改。 */
+export const sharedRoot = () => process.env.KITH_PYTHON_ROOT || sharedRuntimeRoot()
 export const sharedPythonDir = () => join(sharedRoot(), 'python')
 export const sharedUvDir = () => join(sharedRoot(), 'bin')
 /** 共用缓存根目录（uv wheel 缓存 + Hugging Face 模型缓存），默认 ~/Kith/cache。 */
@@ -97,7 +98,7 @@ export function uvBaseEnv({ cache = sharedUvCacheDir(), cn = false, downloads } 
   }
 }
 
-/** 共用的 uv：没有就下载固定版本放进共用目录（带校验）。 @param {{ note?: (s: string) => void, log?: { debug?: (...a: unknown[]) => void }, download?: (url: string, dest: string) => Promise<void> }} [o] */
+/** 共用的 uv：没有就下载固定版本放进共用目录（带校验；自动经 ensurePinnedUv 触发一次性底座迁移）。 @param {{ note?: (s: string) => void, log?: { debug?: (...a: unknown[]) => void, info?: (msg: string) => void, warn?: (...a: unknown[]) => void }, download?: (url: string, dest: string) => Promise<void> }} [o] */
 export function sharedUv(o = {}) {
   return ensurePinnedUv(sharedUvDir(), o)
 }
@@ -155,6 +156,9 @@ export async function findSystemUv({ log } = {}) {
  */
 export async function ensurePinnedUv(binDir, { note = () => {}, log, download } = {}) {
   if (process.env.KITH_UV) return process.env.KITH_UV
+  if (resolvePath(binDir) === resolvePath(sharedUvDir())) {
+    ensureRuntimeMigrated({ log })
+  }
   const local = join(binDir, 'uv')
   if (existsSync(local)) return local
   const work = join(dirname(binDir), 'downloads-uv')

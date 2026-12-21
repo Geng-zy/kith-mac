@@ -6,6 +6,14 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+/** 共享 Python 与 uv 底座默认根目录（~/Kith/runtime）。 @param {string} [home] */
+export const sharedRuntimeRoot = (home = homedir()) => join(home, 'Kith', 'runtime')
+/** 历史共享底座根目录（~/Kith/mind，供一次性零软链搬迁使用）。 @param {string} [home] */
+export const legacyRuntimeRoot = (home = homedir()) => join(home, 'Kith', 'mind')
+
+/** 给定翻唱根目录，返回其受管的两套 venv 路径（人声分离 env 与 Applio/.venv）。 @param {string} root */
+export const songVenvDirsForRoot = (root) => (root ? [join(root, 'env'), join(root, 'Applio', '.venv')] : [])
+
 /** 共用 Python 版本（Apple Silicon macOS 实测通过全部 5 套环境；不升 3.14）。 */
 export const PY_VERSION = '3.13.18'
 /** 共用 uv 固定版本（与 UV_WHEELS 校验和严格绑定）。 */
@@ -36,7 +44,7 @@ export const MANAGED_BINARIES = Object.freeze({
     version: UV_VERSION,
     wheels: UV_WHEELS,
     /** @param {string} [home] */
-    defaultPath: (home = homedir()) => join(home, 'Kith', 'mind', 'bin', 'uv'),
+    defaultPath: (home = homedir()) => join(sharedRuntimeRoot(home), 'bin', 'uv'),
   }),
   ffmpeg: Object.freeze({
     id: /** @type {'ffmpeg'} */ ('ffmpeg'),
@@ -284,12 +292,9 @@ export const SAFE_CACHE_DIRS = Object.freeze([
 
 /** 聚合导出完整运行时清单对象，供诊断与自动化门禁统一读取。 */
 export const RUNTIME_MANIFEST = Object.freeze({
-  pythonVersion: PY_VERSION,
-  uvVersion: UV_VERSION,
+  pythonVersion: PY_VERSION, uvVersion: UV_VERSION,
   mirrors: Object.freeze({ pypi: CN_PYPI, python: CN_PYTHON }),
-  binaries: MANAGED_BINARIES,
-  sharedAlignedPackages: SHARED_ALIGNED_PACKAGES,
+  binaries: MANAGED_BINARIES, sharedAlignedPackages: SHARED_ALIGNED_PACKAGES,
   upstreamIsolationConflicts: UPSTREAM_ISOLATION_CONFLICTS,
-  venvs: RUNTIME_VENV_SPECS,
-  safeCacheDirs: SAFE_CACHE_DIRS,
+  venvs: RUNTIME_VENV_SPECS, safeCacheDirs: SAFE_CACHE_DIRS,
 })

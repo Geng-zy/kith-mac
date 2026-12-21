@@ -1,0 +1,9 @@
+[
+  {
+    "path": "src/core/runtime-migrate.js",
+    "area": "core",
+    "owner": "core-runtime",
+    "verdict": "keep",
+    "evidence": "295 行，零运行时依赖（仅依赖 node:fs、node:os、node:path 与 src/core/runtime-manifest.js，符合 core-only-core 分层）；提供 migrateLegacyRuntime / ensureRuntimeMigrated / resetRuntimeMigrationState，实现历史共享底座 ~/Kith/mind/{python,bin/uv} 到 ~/Kith/runtime/{python,bin/uv} 的零软链彻底搬迁（含 EXDEV 跨设备目录/软链/文件保真回退与新旧目录安全合并）、5 套受管 venv 与自定义 extraVenvDirs 的 pyvenv.cfg/bin 软链原子重写与健康检查告警，以及进程级幂等单次触发与增量补扫；被 src/core/python.js、src/mind-adapter/local-runner.js 与 src/host.js 调用，由 test/unit/runtime-migrate.test.js 覆盖验证。"
+  }
+]

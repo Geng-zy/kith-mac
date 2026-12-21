@@ -1,7 +1,7 @@
-// 本地小模型一键安装：全部装在心智核心自己的目录 ~/Kith/mind 里，不依赖翻唱环境，也不往电脑别处放东西。
+// 本地小模型一键安装：共享 uv 与 Python 放在 ~/Kith/runtime，模型与 venv 留在 ~/Kith/mind，不依赖翻唱环境，也不往电脑别处放东西。
 //
-//   ~/Kith/mind/bin/uv              固定版本的 uv（和翻唱安装同一个来源、带校验）
-//   ~/Kith/mind/python/             uv 装的 Python 3.13.18（UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指这里）
+//   ~/Kith/runtime/bin/uv           固定版本的 uv（全功能共用、带校验）
+//   ~/Kith/runtime/python/          uv 装的 Python 3.13.18（UV_PYTHON_INSTALL_DIR / UV_PYTHON_BIN_DIR 都指这里）
 //   ~/Kith/mind/env/                装了 mlx-lm 的环境，包版本按 local-requirements.txt 固定
 //   ~/Kith/mind/models/Qwen3.5-9B-mlx4   从官方 Qwen/Qwen3.5-9B 下载后在本机转成 4 位
 //

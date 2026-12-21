@@ -33,6 +33,8 @@ import { downloadWebdavBackup, listWebdavBackups, pushBackup } from './core/back
 import { createBridge } from './core/bridge.js'
 import { setSsrpMode } from './core/net.js'
 import { createQrSessionManager } from './core/qr.js'
+import { songVenvDirsForRoot } from './core/runtime-manifest.js'
+import { ensureRuntimeMigrated } from './core/runtime-migrate.js'
 import { probeFfmpegStatus } from './core/tools-managed.js'
 import { BUILTINS } from './modules/index.js'
 import { createKnowledge } from './features/knowledge.js'
@@ -76,6 +78,10 @@ export function apply(ctx) {
   if (cfg.ownerQQ && !ownerAuthorizationRevision(cfg)) {
     try { cfg = /** @type {HostConfig} */ (saveConfig(cfg, cfg)) } catch { log.warn('初始化管理员授权记录失败，本次启动使用会话授权') }
   }
+
+  // 启动阶段（各子模块拉起 Python 之前）执行一次性零软链底座搬迁与 venv 自愈
+  const songRoot = String(/** @type {DynamicRecord | undefined} */ (cfg.song)?.root || '').trim()
+  ensureRuntimeMigrated({ log, extraVenvDirs: songVenvDirsForRoot(songRoot) })
 
   /** @type {ReturnType<typeof createMind>} */
   let mind = null

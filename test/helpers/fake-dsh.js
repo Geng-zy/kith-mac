@@ -2,10 +2,13 @@
 // 「模型」是个脚本：按用户消息内容决定回什么、调不调工具，用来验证插件的整条链路。
 
 import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { resolveToolName } from '../../src/core/tools.js'
 
 process.env.KITH_REGISTRY_URL ||= 'http://127.0.0.1:9/index.json' // 测试不碰真的社区库
 process.env.KITH_MAC_REGISTRY_URL ??= 'http://127.0.0.1:9/mac-index.json' // 分叉自己的模块库也不碰
+process.env.KITH_PYTHON_ROOT ||= join(tmpdir(), 'kith-test-runtime-noop') // 测试不碰真实 ~/Kith/ 共享底座
 
 export function createFakeDsh({ brain }) {
   const disposers = []

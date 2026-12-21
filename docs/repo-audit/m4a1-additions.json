@@ -4,7 +4,7 @@
     "area": "core",
     "owner": "core-runtime",
     "verdict": "keep",
-    "evidence": "295 行，零运行时依赖（仅依赖 node:os 与 node:path，符合 core-only-core 分层）；集中声明并导出 Python 3.13.18 / uv 0.13.7 共享底座、托管二进制元数据、16 个跨环境公共包强对齐表、huggingface-hub 与 torch 两处上游硬冲突隔离说明、5 套托管 venv 规格（含 modelscope==1.40.3 与 edge-tts==7.3.1 归位）及安全缓存目录白名单；被 src/core/python.js、src/core/tools-managed.js、src/features/local-image.js、src/song/stack.js、src/song/repo.js、src/song/separator-env.js 与 src/voice/edge.js 引用，由 test/unit/runtime-manifest.test.js 覆盖验证。"
+    "evidence": "300 行，零运行时依赖（仅依赖 node:os 与 node:path，符合 core-only-core 分层）；集中声明并导出 Python 3.13.18 / uv 0.13.7 共享底座（~/Kith/runtime）、历史底座（~/Kith/mind）、托管二进制元数据、16 个跨环境公共包强对齐表、huggingface-hub 与 torch 两处上游硬冲突隔离说明、5 套托管 venv 规格（含 modelscope==1.40.3 与 edge-tts==7.3.1 归位）及安全缓存目录白名单；被 src/core/python.js、src/core/runtime-migrate.js、src/core/tools-managed.js、src/features/local-image.js、src/song/stack.js、src/song/repo.js、src/song/separator-env.js、src/voice/edge.js 与 src/host.js 引用，由 test/unit/runtime-manifest.test.js 覆盖验证。"
   },
   {
     "path": "package-lock.json",
