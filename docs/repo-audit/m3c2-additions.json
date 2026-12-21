@@ -1,0 +1,16 @@
+[
+  {
+    "path": "client/src/lib/localImage.ts",
+    "area": "client",
+    "owner": "client-visual",
+    "verdict": "keep",
+    "evidence": "276 行，仅依赖 client/src/types 与 client/src/components/Primitives 类型定义（符合 client-no-backend-or-node 分层）；承载本地生图预设/架构静态兜底表、枚举白名单校验、下载源与自定义来源选项、预设选项格式化、LoRA 路径文本解析、buildLocalSavePayload，以及 resolveSelectedLocalView（统一处理老用户 Qwen 2.1 平滑兼容、未保存草稿改动检测、推荐步数与改画能力派生）；供 client/src/pages/ImageGen.tsx 调用，由 test/unit/client-local-image.test.js 覆盖验证。"
+  },
+  {
+    "path": "test/unit/client-local-image.test.js",
+    "area": "test",
+    "owner": "test-client",
+    "verdict": "keep",
+    "evidence": "163 行，通过 esbuild 内存编译 client/src/lib/localImage.ts 并比对后端 src/features/local-image-presets.js；4 个单测验证静态兜底预设/架构与后端一致性、预设选项展示文案、老用户 Qwen 2.1 兼容与未保存改动/异常枚举兜底/保存载荷、自定义模型与 LoRA 解析，以及 ImageGen.tsx 零 any/零 @ts-*/自动保存与改画提示契约。"
+  }
+]

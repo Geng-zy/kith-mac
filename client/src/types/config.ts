@@ -181,10 +181,22 @@ export interface ImageGenFallbackItem {
   model?: string
 }
 
+export type LocalImagePresetId = 'z-image-turbo-4bit' | 'flux2-klein-4bit' | 'qwen-image-2.1-4bit' | 'custom'
+export type LocalImageDownloadSource = 'auto' | 'hf-mirror' | 'modelscope' | 'huggingface'
+export type LocalImageCustomSource = 'huggingface' | 'modelscope' | 'local'
+export type LocalImageBaseModel = 'z-image-turbo' | 'z-image' | 'flux2-klein' | 'flux1-schnell' | 'flux1-dev' | 'qwen-image' | 'qwen-image-2.1'
+
 export interface ImageGenConfig {
   enabled: boolean
   provider: string
   localSteps: number
+  localModelPreset?: LocalImagePresetId
+  downloadSource?: LocalImageDownloadSource
+  customSource?: LocalImageCustomSource
+  customModel?: string
+  customBaseModel?: LocalImageBaseModel
+  loraPaths?: string[]
+  loraScale?: number
   baseUrl: string
   apiKey: string
   model: string

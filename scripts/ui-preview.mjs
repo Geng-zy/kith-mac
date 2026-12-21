@@ -233,6 +233,7 @@ window.fetch = async (url, init) => {
       if ('dryRun' in body) nextCfg.dryRun = Boolean(body.dryRun)
       if ('botQQ' in body) nextCfg.botQQ = String(body.botQQ || '')
       if (body.snowluma && typeof body.snowluma === 'object') nextCfg.snowluma = { ...(nextCfg.snowluma || {}), ...body.snowluma }
+      if (body.imageGen && typeof body.imageGen === 'object') nextCfg.imageGen = { ...(nextCfg.imageGen || {}), ...body.imageGen }
     }
     live.config = nextCfg
     window.__PREVIEW_STATE__ = live

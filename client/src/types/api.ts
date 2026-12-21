@@ -1,3 +1,9 @@
+import type {
+  LocalImageBaseModel,
+  LocalImageDownloadSource,
+  LocalImagePresetId,
+} from './config'
+
 export interface ApiBase {
   ok?: boolean
   aborted?: boolean
@@ -398,15 +404,53 @@ export interface FishBalanceResponse {
   }
 }
 
+export interface LocalImagePresetInfo {
+  id: Exclude<LocalImagePresetId, 'custom'>
+  label: string
+  memoryHint: string
+  sizeGiB: number
+  defaultSteps: number
+  supportsEdit: boolean
+  baseModel: LocalImageBaseModel
+  hfRepo: string
+  revision: string
+  modelscopeRepo: string
+  licenseUrl: string
+  installed: boolean
+}
+
+export interface LocalImageBaseModelInfo {
+  id: LocalImageBaseModel
+  label: string
+  defaultSteps: number
+  supportsEdit: boolean
+}
+
 export interface ImageLocalStatusResponse {
+  ok?: boolean | null
   supported?: boolean
   ready?: boolean
   running?: boolean
   pending?: number
   step?: string
+  model?: string
+  python?: string
+  modelBytes?: number
   remainingBytes?: number
+  memoryGiB?: number
   reusedModel?: boolean
   reusedPython?: boolean
+  presets?: LocalImagePresetInfo[]
+  activePreset?: LocalImagePresetId
+  activeModelLabel?: string
+  activeBaseModel?: LocalImageBaseModel
+  supportsEdit?: boolean
+  recommendedSteps?: number
+  downloadSource?: LocalImageDownloadSource
+  legacyFallback?: boolean
+  baseModels?: LocalImageBaseModelInfo[]
+  loraCount?: number
+  loraValid?: boolean
   image?: string
   message?: string
 }

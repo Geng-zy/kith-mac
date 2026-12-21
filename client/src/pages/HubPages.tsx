@@ -232,7 +232,7 @@ export function VisualHub(props: TabPageProps) {
   const stickersOn = modOn(props.st, 'stickers')
   const tabs: HubSubTab[] = useMemo(() => {
     const out: HubSubTab[] = []
-    if (imageOn) out.push({ id: 'imagegen', label: '生图', render: () => <ImageGen draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> })
+    if (imageOn) out.push({ id: 'imagegen', label: '生图', render: () => <ImageGen st={props.st} draft={props.draft} setDraft={props.setDraft} save={props.save} toast={props.toast} /> })
     if (videoOn) out.push({ id: 'video', label: '生视频', render: () => <Video draft={props.draft} setDraft={props.setDraft} toast={props.toast} go={props.go} /> })
     if (stickersOn) out.push({ id: 'stickers', label: '表情包', render: () => <Stickers draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> })
     return out

@@ -5,77 +5,412 @@ import { AB_CONFIRM } from '../lib/confirmBus'
 import { setPath, timeAgo, type ToastFn } from '../lib/format'
 import type {
   KithConfig, DraftSetter, ImageAppearanceResponse, ImageCodexStatusResponse,
-  ImageGalleryItem, ImageGalleryResponse, ImageGenFallbackItem, ImageLastError,
-  ImageLocalStatusResponse, ImageStatusResponse,
+  ImageGalleryItem, ImageGalleryResponse, ImageGenConfig, ImageGenFallbackItem, ImageLastError,
+  ImageLocalStatusResponse, ImageStatusResponse, LocalImageBaseModel, LocalImageCustomSource,
+  LocalImageDownloadSource, LocalImagePresetId, PanelState, SaveConfigFn,
 } from '../types'
-import { Btn, Card, Row, Seg, Select } from '../components/Primitives'
+import { Btn, Card, Range, Row, Seg, Select } from '../components/Primitives'
 import { Empty, ErrorBlock } from '../components/StateViews'
 import { ModelPicker, notify, secretPlaceholder, useField } from '../components/FormKit'
+import {
+  CUSTOM_SOURCE_OPTIONS,
+  DOWNLOAD_SOURCE_OPTIONS,
+  buildLocalSavePayload,
+  buildPresetOptions,
+  customModelPlaceholder,
+  parseLoraPathsInput,
+  resolveSelectedLocalView,
+  type SelectedLocalView,
+} from '../lib/localImage'
 
-function BuiltinLocalImage({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
-  const f = useField(draft, setDraft)
-  const [status, setStatus] = useState<ImageLocalStatusResponse | null>(null)
+function BuiltinLocalImage({
+  draft,
+  setDraft,
+  save,
+  toast,
+  status,
+  setStatus,
+  setPresetTouched,
+  view,
+}: {
+  draft: KithConfig
+  setDraft: DraftSetter
+  save?: SaveConfigFn
+  toast: ToastFn
+  status: ImageLocalStatusResponse | null
+  setStatus: (next: ImageLocalStatusResponse | null) => void
+  setPresetTouched: (touched: boolean) => void
+  view: SelectedLocalView
+}) {
   const [busy, setBusy] = useState('')
   const [preview, setPreview] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ text: string; err: boolean } | null>(null)
+  const [loraText, setLoraText] = useState(() => (draft.imageGen.loraPaths || []).join('\n'))
+  const loraSyncedRef = useRef((draft.imageGen.loraPaths || []).join('\n'))
+  const [loraOpen, setLoraOpen] = useState(() => (draft.imageGen.loraPaths || []).length > 0)
+  const prevLoraWarnRef = useRef(false)
+
+  const externalLora = (draft.imageGen.loraPaths || []).join('\n')
   useEffect(() => {
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let active = busy === 'install' || Boolean(status?.running) || (status?.pending ?? 0) > 0
-    const poll = async () => {
-      const next = await get<ImageLocalStatusResponse>('/image/local/status')
-      if (!live) return
-      if (typeof next.supported === 'boolean') {
-        setStatus(next)
-        active = Boolean(next.running) || (next.pending ?? 0) > 0
-      } else if (!active) setStatus(next)
-      if (active) timer = setTimeout(poll, 1500)
+    if (externalLora === loraSyncedRef.current) return
+    loraSyncedRef.current = externalLora
+    setLoraText(externalLora)
+  }, [externalLora])
+
+  const fetchStatus = async (signal?: AbortSignal) => {
+    const next = await get<ImageLocalStatusResponse>('/image/local/status', { signal }).catch(() => null)
+    if (signal?.aborted || !next || next.aborted) return null
+    if (typeof next.supported === 'boolean') {
+      setStatus(next)
+    } else if (!status) {
+      setStatus(next)
     }
-    void poll()
-    return () => { live = false; if (timer) clearTimeout(timer) }
-  }, [busy, status?.running, status?.pending])
-  const act = async (action: string) => {
-    setNotice('')
-    setBusy(action)
-    const result = await post<ImageLocalStatusResponse>('/image/local/' + action)
-    if (action === 'install' && result.running) setStatus(result)
-    setBusy('')
-    if (result.image) setPreview(result.image)
-    if (result.message) { setNotice(result.message); notify(toast, result) }
+    return next
   }
-  const download = status?.remainingBytes ? `约 ${(status.remainingBytes / 1024 ** 3).toFixed(1)} GiB 权重` : ''
-  const label = status?.running ? (status.step || '') : !status ? '正在检查…' : status.supported === false ? '此设备不支持' : status.ready ? '已就绪' : status.supported ? '尚未部署' : '状态读取失败'
+
+  useEffect(() => {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null
+    void fetchStatus(ctrl?.signal)
+    return () => { ctrl?.abort() }
+  }, [])
+
+  const pollingActive = busy === 'install' || Boolean(status?.running) || (status?.pending ?? 0) > 0
+  usePolling(async (signal) => {
+    const next = await fetchStatus(signal)
+    if (signal?.aborted || !next) return
+    if (!next.running && (next.pending ?? 0) === 0 && busy !== 'install') return 'stop'
+  }, 1500, [pollingActive], { enabled: pollingActive, immediate: false })
+
+  const presetOptions = buildPresetOptions(view.presets)
+  const baseModelOptions = view.baseModels.map((m) => ({
+    value: m.id,
+    label: m.label,
+    desc: `推荐 ${m.defaultSteps} 步${m.supportsEdit ? ' · 支持参考图改画' : ' · 仅文生图'}`,
+  }))
+
+  const syncConfigIfNeeded = async (): Promise<{ ok: boolean; latest: ImageLocalStatusResponse | null }> => {
+    if (!view.hasUnsavedLocalChanges) return { ok: true, latest: status }
+    const igPayload = buildLocalSavePayload(draft.imageGen, view)
+    const patch = { imageGen: igPayload as ImageGenConfig }
+    if (save) {
+      const ok = await save(patch, true)
+      if (!ok) return { ok: false, latest: status }
+    } else {
+      const res = await post('/save', patch)
+      if (res.ok === false) {
+        const msg = res.message || '保存本地生图配置失败'
+        setNotice({ text: msg, err: true })
+        toast(msg, 'err')
+        return { ok: false, latest: status }
+      }
+    }
+    setPresetTouched(false)
+    const latest = await fetchStatus()
+    return { ok: true, latest: latest || status }
+  }
+
+  const runAction = async (action: 'install' | 'test') => {
+    setNotice(null)
+    setBusy(action)
+    try {
+      const synced = await syncConfigIfNeeded()
+      if (!synced.ok) return
+      const latest = synced.latest
+      if (action === 'test') {
+        if (latest && !latest.ready) {
+          const msg = '当前所选模型尚未部署完成，请先点击「一键部署」。'
+          setNotice({ text: msg, err: true })
+          toast(msg, 'err')
+          return
+        }
+        if (latest && (latest.loraCount ?? 0) > 0 && latest.loraValid === false) {
+          const msg = '部分 LoRA 路径不存在或不是有效的 .safetensors 文件，请检查后再试画。'
+          setNotice({ text: msg, err: true })
+          toast(msg, 'err')
+          return
+        }
+      }
+      const endpoint = action === 'install' ? '/image/local/install' : '/image/local/test'
+      const result = await post<ImageLocalStatusResponse>(endpoint)
+      if (action === 'install' && (result.running || typeof result.supported === 'boolean')) {
+        setStatus(result)
+      }
+      if (result.image) setPreview(result.image)
+      if (result.message) {
+        setNotice({ text: result.message, err: result.ok === false })
+        notify(toast, result)
+      }
+      if (action === 'install' && !result.running) {
+        void fetchStatus()
+      }
+    } catch (error: unknown) {
+      const msg = errMsg(error, '操作失败')
+      setNotice({ text: msg, err: true })
+      toast(msg, 'err')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const handleDeployClick = async () => {
+    if (view.effectivePreset === 'custom' && !String(draft.imageGen.customModel || '').trim()) {
+      const msg = '请先填写自定义模型的仓库 ID 或本机权重目录。'
+      setNotice({ text: msg, err: true })
+      toast(msg, 'err')
+      return
+    }
+    if (!view.selectedReady) {
+      const prompt = view.downloadLabel
+        ? `下载 ${view.downloadLabel} 并安装依赖？`
+        : view.effectivePreset === 'custom'
+          ? '按当前自定义模型设置部署环境并准备权重？'
+          : '安装缺少的依赖？'
+      const hint = view.hasUnsavedLocalChanges
+        ? '将先自动保存当前本地生图设置。继续表示你已查看并同意模型许可。'
+        : '继续表示你已查看并同意模型许可。'
+      const ok = await AB_CONFIRM.ask(prompt, { hint, confirmLabel: '开始部署' })
+      if (!ok) return
+    }
+    await runAction('install')
+  }
+
+  const c = draft.imageGen
+  const customSource: LocalImageCustomSource = c.customSource || 'huggingface'
+  const customBaseModel: LocalImageBaseModel = c.customBaseModel || 'z-image-turbo'
+  const loraList = Array.isArray(c.loraPaths) ? c.loraPaths : []
+  const showLoraWarn = Boolean(status && (status.loraCount ?? 0) > 0 && status.loraValid === false && loraList.length > 0)
+  useEffect(() => {
+    if (showLoraWarn && !prevLoraWarnRef.current) setLoraOpen(true)
+    prevLoraWarnRef.current = showLoraWarn
+  }, [showLoraWarn])
+  const localSteps = Number(c.localSteps) > 0 ? Math.round(Number(c.localSteps)) : 0
+  const statusLabel = status?.running
+    ? (status.step || '正在部署…')
+    : !status
+      ? '正在检查…'
+      : status.supported === false
+        ? '此设备不支持'
+        : view.selectedReady
+          ? '已就绪'
+          : status.supported
+            ? '尚未部署'
+            : '状态读取失败'
+
+  const feedbackText = notice?.text || (!status?.running ? status?.message || '' : '')
+  const feedbackIsErr = Boolean(
+    notice ? notice.err : (status && (status.ok === false || /失败|异常|不合法|找不到/.test(feedbackText))),
+  )
+  const loraScale = typeof c.loraScale === 'number' && Number.isFinite(c.loraScale) ? c.loraScale : 1
+
   return (
-    <div className="ab-grid ab-gap-0">
-      <Row label="本地模型" hint="Apple 芯片 · macOS 26 或更新版本 · 建议至少 16 GB 内存">
-        <b>Qwen Image 2.1 · 4 位</b>
-        <a href="https://huggingface.co/OsaurusAI/Qwen-Image-2.1-mflux-4bit/blob/235fd28de40d745382e9d7a33f008c7735ec21c2/LICENSE" target="_blank" rel="noreferrer">模型许可（非商业研究与评估）</a>
+    <div className="ab-grid ab-gap-0 ab-local-panel">
+      <Row label="本地模型" hint="Apple 芯片 · macOS 26 或更新版本 · 首次部署后可完全离线出图">
+        <Select<LocalImagePresetId>
+          value={view.effectivePreset}
+          width={390}
+          ariaLabel="本地模型"
+          options={presetOptions}
+          onChange={(nextPreset) => {
+            setPresetTouched(true)
+            setDraft(setPath(draft, 'imageGen.localModelPreset', nextPreset))
+          }}
+        />
       </Row>
+      <div className="ab-local-meta">
+        <span className="ab-badge dim">{view.memoryHint}</span>
+        <span className={view.supportsEdit ? 'ab-badge accent' : 'ab-badge dim'}>
+          {view.supportsEdit ? '支持参考图改画' : '仅文生图'}
+        </span>
+        <span className="ab-badge dim">{`推荐 ${view.recommendedSteps} 步`}</span>
+        {view.licenseUrl ? (
+          <a href={view.licenseUrl} target="_blank" rel="noreferrer">模型许可</a>
+        ) : null}
+      </div>
+      {view.showLegacyNotice ? (
+        <div className="ab-note accent ab-small ab-mb-2">
+          已自动兼容你本机之前下载的 Qwen Image 2.1 权重；如需换用更省内存的 16GB 推荐模型，直接从上方下拉选择并点「一键部署」即可。
+        </div>
+      ) : null}
+
+      <Row label="下载源" hint="国内网络若直连 Hugging Face 失败或遇 SSL 断连，建议切换 hf-mirror 或魔搭社区">
+        <Select<LocalImageDownloadSource>
+          value={c.downloadSource || 'auto'}
+          width={280}
+          ariaLabel="下载源"
+          options={DOWNLOAD_SOURCE_OPTIONS}
+          onChange={(v) => setDraft(setPath(draft, 'imageGen.downloadSource', v))}
+        />
+      </Row>
+
+      {view.effectivePreset === 'custom' ? (
+        <div className="ab-local-subpanel">
+          <Row label="模型来源" hint="支持魔搭社区、Hugging Face 仓库或本机已下载目录">
+            <Select<LocalImageCustomSource>
+              value={customSource}
+              width={260}
+              ariaLabel="自定义模型来源"
+              options={CUSTOM_SOURCE_OPTIONS}
+              onChange={(v) => setDraft(setPath(draft, 'imageGen.customSource', v))}
+            />
+          </Row>
+          <Row
+            label="仓库 ID 或本地目录"
+            hint={customSource === 'local' ? '填写本机 MLX / MFLUX 权重目录的绝对路径（不得含 ..）' : '填写 owner/repo 格式仓库 ID，部署时自动缓存到 ~/Kith/imagegen/models'}
+          >
+            <input
+              className="ab-input ab-local-wide-input"
+              type="text"
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              value={c.customModel || ''}
+              placeholder={customModelPlaceholder(customSource)}
+              onChange={(e) => setDraft(setPath(draft, 'imageGen.customModel', e.target.value))}
+            />
+          </Row>
+          <Row label="模型架构" hint="决定推理入口与默认步数，需与自定义权重的底座一致">
+            <Select<LocalImageBaseModel>
+              value={customBaseModel}
+              width={260}
+              ariaLabel="自定义模型架构"
+              options={baseModelOptions}
+              onChange={(v) => setDraft(setPath(draft, 'imageGen.customBaseModel', v))}
+            />
+          </Row>
+        </div>
+      ) : null}
+
+      <details
+        className="ab-details-card ab-local-lora"
+        open={loraOpen}
+        onToggle={(e) => setLoraOpen(e.currentTarget.open)}
+      >
+        <summary className="ab-details-summary ab-local-lora-summary">
+          <span>画风 LoRA（可选）</span>
+          <span className="ab-flex ab-gap-1">
+            {showLoraWarn ? <span className="ab-badge warn">路径需检查</span> : null}
+            {loraList.length > 0 ? <span className="ab-badge accent">{`已配 ${loraList.length} 个`}</span> : <span className="ab-muted ab-small">未配置</span>}
+          </span>
+        </summary>
+        <div className="ab-local-lora-body">
+          <Row label="LoRA 文件路径" hint="填本机 .safetensors 绝对路径（支持单路径，或逗号 / 换行分隔多个画风 LoRA，如二次元画风）">
+            <textarea
+              className="ab-input ab-textarea-sm ab-textarea-mono"
+              rows={2}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              value={loraText}
+              placeholder="/Users/yourname/loras/anime-style.safetensors"
+              onChange={(e) => {
+                const raw = e.target.value
+                setLoraText(raw)
+                const parsed = parseLoraPathsInput(raw)
+                loraSyncedRef.current = parsed.join('\n')
+                setDraft(setPath(draft, 'imageGen.loraPaths', parsed))
+              }}
+            />
+          </Row>
+          <Row label="LoRA 强度" hint="控制画风融合权重（0–2，默认 1.0）">
+            <div className="ab-flex ab-w-full">
+              <Range
+                min={0}
+                max={2}
+                step={0.05}
+                value={loraScale}
+                onChange={(v) => setDraft(setPath(draft, 'imageGen.loraScale', v))}
+                fmt={(v) => v.toFixed(2)}
+              />
+              <input
+                className="ab-input sm"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={2}
+                step={0.05}
+                value={loraScale}
+                onChange={(e) => {
+                  const parsed = Number(e.target.value)
+                  if (Number.isFinite(parsed)) {
+                    setDraft(setPath(draft, 'imageGen.loraScale', Math.max(0, Math.min(2, parsed))))
+                  }
+                }}
+              />
+            </div>
+          </Row>
+          {showLoraWarn ? (
+            <div className="ab-note warn ab-small ab-mt-1" role="alert">
+              检测到部分 LoRA 文件不存在、为符号链接或不是 .safetensors 常规文件，请核对路径后再试画或保存。
+            </div>
+          ) : null}
+        </div>
+      </details>
+
       <Row label="部署状态">
-        <span role="status">{label}</span>
-        {status?.reusedModel || status?.reusedPython ? <span className="ab-muted ab-small">{status.reusedModel && status.reusedPython ? '复用已有模型和环境' : status.reusedModel ? '复用已有模型' : '复用已有环境'}</span> : null}
-        {download && !status?.running ? <span className="ab-muted ab-small">{'待下载 ' + download}</span> : null}
+        <span role="status">{statusLabel}</span>
+        {view.matchesServerModel && (status?.reusedModel || status?.reusedPython) ? (
+          <span className="ab-muted ab-small">
+            {status.reusedModel && status.reusedPython ? '复用已有模型和环境' : status.reusedModel ? '复用已有模型' : '复用已有环境'}
+          </span>
+        ) : null}
+        {view.downloadLabel && !status?.running ? <span className="ab-muted ab-small">{`待下载 ${view.downloadLabel}`}</span> : null}
+        {view.hasUnsavedLocalChanges && !status?.running ? (
+          <span className="ab-badge warn">未保存（点部署或试画将自动保存）</span>
+        ) : null}
       </Row>
-      <Row label="运行环境" hint="已有文件会复用。新环境装在 ~/Kith/imagegen，安装后可离线生成。">
+
+      <Row label="运行环境" hint="已有文件会复用。新环境装在 ~/Kith/imagegen，部署或试画前会自动保存当前本地生图配置。">
         <Btn
           small={true}
-          kind={status?.ready ? undefined : 'primary'}
+          kind={view.selectedReady ? undefined : 'primary'}
           disabled={!status?.supported || Boolean(status.running) || (status.pending ?? 0) > 0 || Boolean(busy)}
-          onClick={async () => {
-            if (status?.ready || (await AB_CONFIRM.ask(download ? '下载 ' + download + ' 并安装依赖？' : '安装缺少的依赖？', { hint: '继续表示你已查看并同意模型许可。', confirmLabel: '安装' }))) {
-              await act('install')
-            }
-          }}
+          onClick={handleDeployClick}
         >
-          {status?.running || busy === 'install' ? '正在部署…' : status?.ready ? '检查与修复' : '一键部署'}
+          {status?.running || busy === 'install' ? '正在部署…' : view.selectedReady ? '检查与修复' : '一键部署'}
         </Btn>
-        <Btn small={true} disabled={!status?.ready || Boolean(status.running) || (status.pending ?? 0) > 0 || Boolean(busy)} onClick={() => act('test')}>
+        <Btn
+          small={true}
+          disabled={!view.selectedReady || Boolean(status?.running) || (status?.pending ?? 0) > 0 || Boolean(busy)}
+          onClick={() => runAction('test')}
+        >
           {busy === 'test' ? '正在试画…' : '试画一张'}
         </Btn>
       </Row>
-      {(notice || status?.message) && !status?.running ? <p className="ab-small" role="status">{notice || status?.message}</p> : null}
+
+      {feedbackText ? (
+        <div className={feedbackIsErr ? 'ab-note err ab-small ab-local-notice ab-pre-wrap' : 'ab-note ab-small ab-local-notice ab-pre-wrap'} role="status">
+          {feedbackText}
+        </div>
+      ) : null}
+
       {preview ? <img className="ab-img-preview ab-my-2" src={'data:image/png;base64,' + preview} alt="本地生图试画结果" /> : null}
-      <Row label="生成步数" hint="步数越多，生成越慢。保存后应用到聊天里的新任务。">{f.num('imageGen.localSteps', { min: 4, max: 50 })}</Row>
+
+      <Row
+        label="生成步数"
+        hint={`留空或填 0 时自动跟随当前模型推荐步数（当前推荐 ${view.recommendedSteps} 步）；也可填 4–50 步手动覆盖。`}
+      >
+        <input
+          className="ab-input ab-local-steps-input"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={50}
+          step={1}
+          value={localSteps > 0 ? localSteps : ''}
+          placeholder={`自动（当前推荐 ${view.recommendedSteps} 步）`}
+          onChange={(e) => {
+            const raw = e.target.value.trim()
+            if (!raw) {
+              setDraft(setPath(draft, 'imageGen.localSteps', 0))
+              return
+            }
+            const parsed = Number(raw)
+            if (Number.isFinite(parsed)) {
+              setDraft(setPath(draft, 'imageGen.localSteps', parsed <= 0 ? 0 : Math.min(50, Math.round(parsed))))
+            }
+          }}
+        />
+      </Row>
     </div>
   )
 }
@@ -321,27 +656,49 @@ export function PaintGallery({ draft, setDraft, toast }: { draft: KithConfig; se
   )
 }
 
-export function ImageGen({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function ImageGen({ st, draft, setDraft, save, toast }: {
+  st?: PanelState
+  draft: KithConfig
+  setDraft: DraftSetter
+  save?: SaveConfigFn
+  toast: ToastFn
+}) {
   const f = useField(draft, setDraft)
   const [imageTest, setImageTest] = useState<{ ok?: boolean; image?: string; message?: string } | null>(null)
   const [testingImage, setTestingImage] = useState(false)
   const [lastImageError, setLastImageError] = useState<ImageLastError | null>(null)
   const [statusErr, setStatusErr] = useState('')
+  const [localStatus, setLocalStatus] = useState<ImageLocalStatusResponse | null>(null)
+  const [localPresetTouched, setLocalPresetTouched] = useState(false)
+  const savedImageGen = st?.config?.imageGen
+  useEffect(() => {
+    setLocalPresetTouched(false)
+  }, [savedImageGen, draft.imageGen.provider])
   const loadStatus = () => get<ImageStatusResponse>('/image/status').then((r) => {
     if (r && r.ok !== false) { setLastImageError(r.lastError || null); setStatusErr('') } else setStatusErr(r?.message || '读不到生图状态')
   }).catch((e: unknown) => setStatusErr('连不上插件：' + errMsg(e)))
   useEffect(() => { void loadStatus() }, [])
+  const c = draft.imageGen
+  const localView = c.provider === 'local'
+    ? resolveSelectedLocalView(c, savedImageGen, localStatus, { presetTouched: localPresetTouched })
+    : null
   const testImage = async () => {
     if (!(await AB_CONFIRM.ask('画一张测试图？', { hint: '会先保存当前生图设置，再调用当前服务画一张，可能消耗额度。', confirmLabel: '继续' }))) return
     setTestingImage(true); setImageTest(null)
     try {
-      const saved = await post('/save', { imageGen: draft.imageGen })
-      if (!saved.ok) { setImageTest({ ok: false, message: saved.message || '保存生图设置失败' }); return }
+      const igPayload = localView ? buildLocalSavePayload(draft.imageGen, localView) : draft.imageGen
+      if (save) {
+        const ok = await save({ imageGen: igPayload as ImageGenConfig }, true)
+        if (!ok) { setImageTest({ ok: false, message: '保存生图设置失败' }); return }
+      } else {
+        const saved = await post('/save', { imageGen: igPayload })
+        if (!saved.ok) { setImageTest({ ok: false, message: saved.message || '保存生图设置失败' }); return }
+      }
+      setLocalPresetTouched(false)
       const r = await post<{ image?: string }>('/image/test')
       setImageTest(r.ok ? { ok: true, image: r.image, message: r.message } : { ok: false, message: r.message || '试画失败' })
     } catch (e: unknown) { setImageTest({ ok: false, message: errMsg(e) }) } finally { setTestingImage(false) }
   }
-  const c = draft.imageGen
   const custom = c.custom || {}
   const readyNow = (() => {
     if (c.provider === 'local' || c.provider === 'codex') return true
@@ -371,7 +728,18 @@ export function ImageGen({ draft, setDraft, toast }: { draft: KithConfig; setDra
             options={[{ value: 'openai', label: 'OpenAI 格式' }, { value: 'seedream', label: '豆包 Seedream' }, { value: 'xai', label: 'xAI' }, { value: 'gemini', label: 'Gemini' }, { value: 'sensenova', label: 'SenseNova' }, { value: 'comfyui', label: 'ComfyUI' }, { value: 'custom', label: '自定义接口' }, { value: 'codex', label: 'Codex 订阅（实验性）' }, { value: 'local', label: '本地部署' }]}
           />
         </Row>
-        {isLocal ? <BuiltinLocalImage draft={draft} setDraft={setDraft} toast={toast} /> : isCodex ? <CodexSub draft={draft} setDraft={setDraft} toast={toast} /> : isComfy ? (
+        {isLocal && localView ? (
+          <BuiltinLocalImage
+            draft={draft}
+            setDraft={setDraft}
+            save={save}
+            toast={toast}
+            status={localStatus}
+            setStatus={setLocalStatus}
+            setPresetTouched={setLocalPresetTouched}
+            view={localView}
+          />
+        ) : isCodex ? <CodexSub draft={draft} setDraft={setDraft} toast={toast} /> : isComfy ? (
           <div>
             <Row label="ComfyUI 地址" hint="只填到主机和端口，不要带 /prompt">{f.text('imageGen.comfy.baseUrl', { size: 'wide', placeholder: 'http://127.0.0.1:8188' })}</Row>
             <Row label="API workflow" hint="ComfyUI「Save (API Format)」导出的 JSON；没有提示词节点时用 __PROMPT__ 占位，参考图用 __IMAGE__">
@@ -447,6 +815,11 @@ export function ImageGen({ draft, setDraft, toast }: { draft: KithConfig; setDra
         ) : null}
         <Row label="固定风格" hint="每次画都会加在描述前面">{f.text('imageGen.stylePrompt', { size: 'wide', placeholder: '例如：日系二次元，柔和光线，蓝白配色' })}</Row>
         <Row label="允许参考图改画" hint="默认开启，只接受当前聊天收到的图、引用图或图库文件名；Codex 订阅会走图片编辑端点">{f.sw('imageGen.img2img')}</Row>
+        {isLocal && c.img2img !== false && localView && !localView.supportsEdit ? (
+          <div className="ab-note ab-small ab-mb-2">
+            当前本地模型仅支持文生图，收到参考图时将自动按文生图处理；如需参考图改画可切回 Qwen Image 2.1。
+          </div>
+        ) : null}
         {!isCustom && !isCodex && !isLocal ? <Row label="允许按需生成 GIF" hint="接口需支持 GIF。明确说“动图”或“动起来”时才用，普通画图保持静态；默认生成约 1.6 秒短循环，可能更慢、更费额度。">{f.sw('imageGen.allowGif', { title: '允许按需生成 GIF' })}</Row> : null}
         <Row label="让ta画完自己看一眼" hint="开着才把画好的图传给ta看（模型不支持看图时自动不传）；关掉就只回一句「画好了」，不传图">{f.sw('imageGen.seeOwn')}</Row>
         <Row label="连通性测试" hint="会真的调用当前生图服务画一张 512×512 测试图，可能消耗额度">
