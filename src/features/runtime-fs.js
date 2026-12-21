@@ -6,7 +6,7 @@
 
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { lstat, readdir, rm } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path'
 
 const SYSTEM_ROOTS = Object.freeze(['/', '/Users', '/System', '/Library', '/Applications', '/usr', '/bin', '/sbin', '/etc', '/var', '/private', '/Volumes'])
 const USER_PROTECTED_SUBDIRS = Object.freeze(['Desktop', 'Documents', 'Downloads', 'Library', 'Pictures', 'Movies', 'Music', 'Public'])
@@ -125,6 +125,47 @@ export function isSafeAllowedRoot(rootPath, homeDir) {
 }
 
 /**
+ * 沿给定目录起点与相对路径段逐级检测符号链接（含大小写不敏感同级扫描）。
+ * 在区分大小写的 Linux ext4 上，当某级路径按字面 lstat 不存在但其父目录存在时，
+ * 扫描父目录同级项做大小写不敏感匹配：命中同名符号链接立即 fail-closed，
+ * 命中真实目录则继续沿该真实目录向下追踪后续路径段，确保与 macOS APFS 行为完全一致。
+ * @param {readonly string[]} startDirs
+ * @param {readonly string[]} segments
+ * @returns {{ hasSymlink: boolean, frontier: string[] }}
+ */
+function walkSymlinkSegments(startDirs, segments) {
+  let frontier = [...new Set(startDirs.filter(Boolean))]
+  for (const part of segments) {
+    if (!frontier.length) break
+    /** @type {string[]} */
+    const next = []
+    const lowerPart = part.toLowerCase()
+    for (const dir of frontier) {
+      const exact = join(dir, part)
+      const exactSt = safeLstat(exact)
+      if (exactSt) {
+        if (exactSt.isSymbolicLink()) return { hasSymlink: true, frontier: [] }
+        if (exactSt.isDirectory()) next.push(exact)
+        continue
+      }
+      try {
+        for (const ent of readdirSync(dir, { withFileTypes: true })) {
+          if (ent.name.toLowerCase() !== lowerPart) continue
+          const full = join(dir, ent.name)
+          if (ent.isSymbolicLink()) return { hasSymlink: true, frontier: [] }
+          if (ent.isDirectory()) { next.push(full); continue }
+          const st = safeLstat(full)
+          if (st?.isSymbolicLink()) return { hasSymlink: true, frontier: [] }
+          if (st?.isDirectory()) next.push(full)
+        }
+      } catch {}
+    }
+    frontier = [...new Set(next)]
+  }
+  return { hasSymlink: false, frontier }
+}
+
+/**
  * 强路径安全护栏（macOS APFS 大小写不敏感安全）：
  * 1. 绝对路径无 NUL、禁止系统根/主目录/macOS 标准个人文件夹；
  * 2. 禁止与任何 forbiddenRoot（含 realpath.native）相等、包含或被包含；
@@ -160,7 +201,10 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
     return { ok: false, message: `${label}不在允许的托管目录范围内，拒绝操作` }
   }
 
-  // 逐级检查从 homeDir（含 realpath 别名）到 matchedRoot 的祖先段，按大小写不敏感前缀切片防 APFS 大小写绕过
+  /** @type {string[]} */
+  const rootCandidates = [matchedRoot]
+
+  // 逐级检查从 homeDir（含 realpath 别名）到 matchedRoot 的祖先段，按大小写不敏感前缀切片与同级扫描防 APFS / ext4 大小写绕过
   if (homeDir) {
     const bases = [...new Set([resolvePath(homeDir), safeRealpath(homeDir)].filter(Boolean))]
     for (const base of bases) {
@@ -170,13 +214,14 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
         return { ok: false, message: `${label}的祖先路径与用户目录不匹配，出于安全原因拒绝操作` }
       }
       const suffix = matchedRoot.slice(baseClean.length).replace(/^\/+/, '')
-      let anc = matchedRoot.slice(0, baseClean.length)
-      for (const part of suffix.split(sep).filter(Boolean)) {
-        anc = join(anc, part)
-        if (safeLstat(anc)?.isSymbolicLink()) {
-          return { ok: false, message: `${label}的祖先托管目录包含符号链接，出于安全原因拒绝操作` }
-        }
+      const ancWalk = walkSymlinkSegments(
+        [baseClean, matchedRoot.slice(0, baseClean.length)],
+        suffix.split(sep).filter(Boolean),
+      )
+      if (ancWalk.hasSymlink) {
+        return { ok: false, message: `${label}的祖先托管目录包含符号链接，出于安全原因拒绝操作` }
       }
+      rootCandidates.push(...ancWalk.frontier)
     }
   }
 
@@ -185,15 +230,30 @@ export function assertSafeManagedPath(targetPath, { allowedRoots, forbiddenRoots
     return { ok: false, message: `${label}路径与托管根目录不匹配，拒绝操作` }
   }
   const parts = rel.split(sep).filter(Boolean)
-  let cur = matchedRoot
-  if (safeLstat(cur)?.isSymbolicLink()) {
+  const rootStat = safeLstat(matchedRoot)
+  if (rootStat?.isSymbolicLink()) {
     return { ok: false, message: `${label}的托管根目录为符号链接，出于安全原因拒绝操作` }
   }
-  for (const part of parts) {
-    cur = join(cur, part)
-    if (safeLstat(cur)?.isSymbolicLink()) {
-      return { ok: false, message: `${label}路径包含符号链接，出于安全原因拒绝操作` }
+  if (!rootStat) {
+    /** @type {string[]} */
+    const missing = []
+    let probe = matchedRoot
+    while (probe && !safeLstat(probe)) {
+      const parent = resolvePath(probe, '..')
+      if (parent === probe) break
+      missing.unshift(basename(probe))
+      probe = parent
     }
+    if (missing.length && safeLstat(probe)?.isDirectory()) {
+      const rootWalk = walkSymlinkSegments([probe], missing)
+      if (rootWalk.hasSymlink) {
+        return { ok: false, message: `${label}的托管根目录为符号链接，出于安全原因拒绝操作` }
+      }
+      rootCandidates.push(...rootWalk.frontier)
+    }
+  }
+  if (walkSymlinkSegments(rootCandidates, parts).hasSymlink) {
+    return { ok: false, message: `${label}路径包含符号链接，出于安全原因拒绝操作` }
   }
 
   const targetStat = safeLstat(resolved)

@@ -12,6 +12,16 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v3.2.1 · 补齐 `engines.dsh` 兼容声明与跨平台祖先软链检测修复
+
+- **变更范围**：
+  - `package.json` & `package-lock.json`：版本升级至 `3.2.1`，在 `engines` 新增 `"dsh": ">=0.2.2-rc.0 || >=0.3.0-rc.0"`（实测 `semver.satisfies` 对 `0.2.2-rc.3`、`0.2.2-rc.5`、`0.3.0-rc.4`、`0.3.0` 均返回 `true`，保持零运行时 `dependencies`）；
+  - `src/features/runtime-fs.js` & `test/unit/runtime-inventory.test.js`：新增 `walkSymlinkSegments` 加固祖先与子级路径软链检测，当字面路径不存在但父目录存在时扫描同级目录项做大小写不敏感匹配并继续追踪同名真实目录，修复 Ubuntu ext4 上 `大小写变体下的严格祖先软链也必须 fail-closed 拦截` 跨平台失败并补齐段名与嵌套大小写回归测试；
+  - `docs/ui-baseline/state.live.json` & `CHANGELOG.md`：同步版本至 `3.2.1` 并记录变更。
+- **门禁与测试**：`inventory`（待审 0）、`typecheck`（0 error）、`lint`（0 warning / 0 error）、`arch:check`（0 violation）、`check`、`caffeinate -dimsu npm test` 与 `npm run verify -- --skip-remote` 全量通过。
+
+---
+
 ## v3.2.0 · Milestone 4 运行环境与依赖治理（M4-A1 ~ M4-C 整期验收）
 
 - **变更范围**：

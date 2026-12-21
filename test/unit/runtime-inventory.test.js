@@ -654,7 +654,7 @@ test('M4-C Task 0 回归：全平台大小写禁区拦截、祖先软链逃逸�
   assert.match(ancRes.message, /符号链接|安全/)
   assert.equal(existsSync(join(outsideCache, 'blob.bin')), true, '祖先软链逃逸绝不能删除外部文件')
 
-  // 严格祖先软链（位于 homeDir 与 matchedRoot 之间，且带大小写变体前缀）同样必须拦截
+  // 严格祖先软链（位于 homeDir 与 matchedRoot 之间，且带大小写变体前缀与段名）同样必须拦截
   const ancHome = mkdtempSync(join(tmpdir(), 'kith-rtinv-strictanc-'))
   t.after(() => rmSync(ancHome, { recursive: true, force: true }))
   const outsideSub = join(outside, 'custom-sub', 'uv')
@@ -669,6 +669,38 @@ test('M4-C Task 0 回归：全平台大小写禁区拦截、祖先软链逃逸�
   })
   assert.equal(strictAncCheck.ok, false, '大小写变体下的严格祖先软链也必须 fail-closed 拦截')
   assert.equal(existsSync(join(outsideSub, 'keep.whl')), true)
+
+  // 段名本身大小写不敏感（<home>/escape 建软链但传入 <home>/ESCAPE/sub）在区分大小写的文件系统上也必须拦截
+  symlinkSync(outside, join(ancHome, 'escape'))
+  const escapeUpperRoot = join(ancHome, 'ESCAPE', 'sub')
+  const escapeAncCheck = assertSafeManagedPath(join(escapeUpperRoot, 'uv'), {
+    allowedRoots: [escapeUpperRoot],
+    forbiddenRoots: [join(ancHome, '.dsh')],
+    label: '自定义缓存',
+    homeDir: ancHome,
+  })
+  assert.equal(escapeAncCheck.ok, false, '段名大小写变体下的祖先软链也必须 fail-closed 拦截')
+
+  // 多级嵌套大小写变体（真实目录 + 子级软链，且 homeDir 前缀也变体）同样必须拦截
+  mkdirSync(join(ancHome, 'RealDir'), { recursive: true })
+  symlinkSync(outside, join(ancHome, 'RealDir', 'nestedLink'))
+  const nestedUpperRoot = join(ancHome.toUpperCase(), 'REALDIR')
+  const nestedCheck = assertSafeManagedPath(join(nestedUpperRoot, 'NESTEDLINK', 'uv'), {
+    allowedRoots: [nestedUpperRoot],
+    forbiddenRoots: [join(ancHome, '.dsh')],
+    label: '自定义缓存',
+    homeDir: ancHome,
+  })
+  assert.equal(nestedCheck.ok, false, '嵌套大小写变体下的子级软链也必须 fail-closed 拦截')
+
+  // 无 homeDir 覆盖的自定义托管根目录，多级缺失大小写变体祖先软链也必须拦截
+  const externalRoot = join(ancHome, 'REALDIR', 'NESTEDLINK')
+  const externalCheck = assertSafeManagedPath(join(externalRoot, 'uv'), {
+    allowedRoots: [externalRoot],
+    forbiddenRoots: [],
+    label: '自定义缓存',
+  })
+  assert.equal(externalCheck.ok, false, '无 homeDir 覆盖时的多级大小写变体祖先软链也必须 fail-closed 拦截')
 
   // (c) 单二进制软链（如 Homebrew ffmpeg / rubberband）统计真实文件大小，而目录 measurePathBytes 仍绝不跟随软链
   const binHome = mkdtempSync(join(tmpdir(), 'kith-rtinv-bin-'))
