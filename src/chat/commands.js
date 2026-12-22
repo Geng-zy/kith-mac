@@ -13,6 +13,12 @@ export function parseCommand(text, extra = []) {
   const m = String(text || '').trim().match(/^[/／]\s*([A-Za-z0-9一-龥_-]+)\s*([\s\S]*)$/)
   if (!m) return null
   const word = m[1].toLowerCase()
+  // 内置命令与中文前缀永远优先于扩展命令，防止任何扩展劫持内置管理员命令
+  const name = ALIASES[word] || word
+  if (COMMANDS[name]) return { name, arg: m[2].trim() }
+  // 中文命令后面不加空格直接跟内容：「/记住我不吃香菜」
+  const builtinPre = Object.keys(ALIASES).filter((k) => /[一-龥]/.test(k) && word.startsWith(k)).sort((a, b) => b.length - a.length)[0]
+  if (builtinPre) return { name: ALIASES[builtinPre], arg: (m[1].slice(builtinPre.length) + ' ' + m[2]).trim() }
   for (const c of extra) {
     const names = [c.name, ...(c.aliases || [])].map((x) => String(x).toLowerCase())
     if (names.includes(word)) return { name: c.name, arg: m[2].trim(), ext: c }
@@ -20,11 +26,7 @@ export function parseCommand(text, extra = []) {
     const pre = names.filter((k) => /[一-龥]/.test(k) && word.startsWith(k)).sort((a, b) => b.length - a.length)[0]
     if (pre) return { name: c.name, arg: (m[1].slice(pre.length) + ' ' + m[2]).trim(), ext: c }
   }
-  const name = ALIASES[word] || word
-  if (COMMANDS[name]) return { name, arg: m[2].trim() }
-  // 中文命令后面不加空格直接跟内容：「/记住我不吃香菜」
-  const pre = Object.keys(ALIASES).filter((k) => /[一-龥]/.test(k) && word.startsWith(k)).sort((a, b) => b.length - a.length)[0]
-  return pre ? { name: ALIASES[pre], arg: (m[1].slice(pre.length) + ' ' + m[2]).trim() } : null
+  return null
 }
 
 /** @type {Record<string, string>} */

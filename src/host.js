@@ -26,6 +26,7 @@ import { isPeak, nextChange } from './core/offpeak.js'
 import { commandList, createMutes, parseCommand, runCommand } from './chat/commands.js'
 import { currentPersonaText, deletePersona, listPersonas, readPersona, savePersona, seedPersonas } from './persona/personas.js'
 import { API_VERSION, createBuiltinFeatures } from './host/builtin-features.js'
+import { createExtensionsEngine } from './extensions/engine.js'
 import * as backupApi from './core/backup.js'
 import { downloadWebdavBackup, listWebdavBackups, pushBackup } from './core/backup-push.js'
 import { createBridge } from './core/bridge.js'
@@ -86,6 +87,8 @@ export function apply(ctx) {
   let hub = null
   /** @type {ReturnType<typeof createBuiltinFeatures> | null} */
   let mods = null
+  /** @type {ReturnType<typeof createExtensionsEngine> | null} */
+  let extensions = null
   /** @type {ReturnType<typeof createBridge> | null} */
   let bridge = null
   /** @type {{ running?: boolean } | null} */
@@ -126,12 +129,13 @@ export function apply(ctx) {
     getConfig,
     getMind: () => /** @type {ReturnType<Parameters<typeof installPromptVariables>[1]['getMind']>} */ (/** @type {unknown} */ (mind)),
     getMods: () => /** @type {ReturnType<Parameters<typeof installPromptVariables>[1]['getMods']>} */ (/** @type {unknown} */ (mods)),
+    getExtensions: () => extensions,
   })
   const tasks = createTasks({ log: logger.child('后台任务') })
   const mutes = createMutes()
   const qr = createQrSessionManager()
   const channelRuntime = createHostChannels({
-    ctx, getConfig, logger, log, getHub: () => hub, getMods: () => mods,
+    ctx, getConfig, logger, log, getHub: () => hub, getMods: () => mods, getExtensions: () => extensions,
     getDangerGuard: () => safety?.dangerGuard ?? null, getApprovalRelay: () => safety?.approvalRelay ?? null,
     qr, dataDir,
     getFfmpegPath: () => probeFfmpegStatus({ configuredPath: String(/** @type {DynamicRecord | undefined} */ (getConfig().local)?.ffmpegPath || '') }).path,
@@ -163,22 +167,30 @@ export function apply(ctx) {
 
   hub = createHub({
     mind, trashDir, dsh: ctx, getConfig, log: logger.child('chat'), channels, onebot, stickers, tts,
-    buildTools: (where) => [
-      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
-      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
-      ...(/** @type {import('./chat/mount.js').MountTool[]} */ (webTools.tools(where))),
-      ...(mind ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.tools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
-      ...(mind && typeof mind.reminderTools === 'function' ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.reminderTools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
-    ],
+    buildTools: (where) => {
+      const builtins = [
+        ...(/** @type {import('./chat/mount.js').MountTool[]} */ (mods?.buildTools(where) || [])),
+        ...(/** @type {import('./chat/mount.js').MountTool[]} */ (tasks.tools(where, () => taskRequesters(where)))),
+        ...(/** @type {import('./chat/mount.js').MountTool[]} */ (webTools.tools(where))),
+        ...(mind ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.tools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
+        ...(mind && typeof mind.reminderTools === 'function' ? /** @type {import('./chat/mount.js').MountTool[]} */ (mind.reminderTools({ ...where, ownerTurn: () => Boolean(hub?.turnSendersAllOwner(where.sessionId)) })) : []),
+      ]
+      const builtinNames = new Set(builtins.map((t) => String(t?.name || '')).filter(Boolean))
+      return [
+        ...builtins,
+        ...(/** @type {import('./chat/mount.js').MountTool[]} */ (extensions?.buildTools(where, builtinNames) || [])),
+      ]
+    },
     capabilitiesOf: (/** @type {string} */ id) => (typeof mods?.capabilitiesOf === 'function' ? mods.capabilitiesOf(id) : []),
     contextProviders: [
       (args) => String(mind?.contextFor(/** @type {Parameters<NonNullable<typeof mind>['contextFor']>[0]} */ (args)) || ''),
       ({ chat, sessionId, publicOnly }) => (publicOnly ? '' : mods?.contextFor({ chat, sessionId, publicOnly }) || ''),
+      ({ chat, sessionId, publicOnly }) => (publicOnly ? '' : extensions?.contextFor({ chat, sessionId, publicOnly }) || ''),
     ],
-    onActivity: (a) => mods?.emit('activity', a),
+    onActivity: (a) => { mods?.emit('activity', a); extensions?.emit('activity', a) },
     memoryScore: (text) => mind?.mind?.memory?.topicScore?.(text) ?? 0,
     onCommand: async (/** @type {import('../types/kith-chat.d.ts').InboundMessage} */ msg, /** @type {(n: string) => boolean} */ markSensitive) => {
-      const extraCommands = /** @type {import('./chat/commands.js').ExtraCommand[]} */ (mods?.commands() || [])
+      const extraCommands = /** @type {import('./chat/commands.js').ExtraCommand[]} */ ([...(mods?.commands() || []), ...(extensions?.commands() || [])])
       const cmd = parseCommand(msg.text, extraCommands)
       if (!cmd) return null
       if (cmd.ext) {
@@ -197,20 +209,27 @@ export function apply(ctx) {
     isMuted: (chatId) => mutes.muted(chatId),
     moodEffects: () => mind?.effects?.() ?? { sticker: 1, voice: 1, delay: 1, chatty: 1 },
     availableModels,
-    toolsGeneration: () => (mods ? mods.generation?.() || 0 : 0),
-    hooks: createHubHooks({ getMods: () => mods, getBridge: () => bridge }),
+    toolsGeneration: () => (mods ? mods.generation?.() || 0 : 0) + (extensions ? extensions.generation() : 0),
+    hooks: createHubHooks({ getMods: () => mods, getExtensions: () => extensions, getBridge: () => bridge }),
   })
 
   const knowledge = createKnowledge()
   const webMount = createWebMount({
-    ctx, prefix: PREFIX, getConfig, log, getMods: () => /** @type {NonNullable<typeof mods>} */ (mods),
+    ctx, prefix: PREFIX, getConfig, log,
+    getMods: () => ({
+      handle: (path, req, res) => {
+        if (mods?.hasRoute(path)) return mods.handle(path, req, res)
+        if (path.startsWith(`${PREFIX}/ext/`) && extensions?.hasRoute(path)) return extensions.handleRoute(path, req, res)
+        return /** @type {NonNullable<typeof mods>} */ (mods).handle(path, req, res)
+      },
+    }),
     getWebhookHandler: channelRuntime.getWebhookHandler,
     getChannel: (id) => /** @type {DynamicRecord | null} */ (channels.get(id)),
     getRouteDeps: () => ({
       ...backupApi,
       getConfig, setConfig, getMind: () => mind, getBackupJob: () => backupJob, setBackupJob: (/** @type {DynamicRecord | null} */ next) => { backupJob = next },
       getPushJob: backupScheduler?.getPushJob, nextPushAt: backupScheduler?.nextAt, doPush: backupScheduler?.doPush, cancelPush: backupScheduler?.cancelPush,
-      hub, ctx, onebot, qq, channels, mods, bridge, knowledge, log, logger,
+      hub, ctx, onebot, qq, channels, mods, extensions, bridge, knowledge, log, logger,
       overview, usageReport, applyPanelSave,
       mergeFromPanel: (/** @type {import('../types/kith-core.d.ts').ConfigObject} */ cur, /** @type {DynamicRecord} */ inc) => /** @type {import('../types/kith-core.d.ts').ConfigObject} */ (mergeFromPanel(cur, inc)),
       clearReasoningCache, clearVisionCache,
@@ -239,18 +258,42 @@ export function apply(ctx) {
     ctx: /** @type {Parameters<typeof createBuiltinFeatures>[0]['ctx']} */ (ctx),
     core, getConfig, setConfig, logger, version: VERSION,
   })
+  extensions = createExtensionsEngine({
+    getConfig, setConfig, logger,
+    host: {
+      sendText: (chatId, text, replyTo) => /** @type {NonNullable<typeof hub>} */ (hub).sendText(chatId, text, replyTo),
+      sendImage: (chatId, src, replyTo) => /** @type {NonNullable<typeof hub>} */ (hub).sendImage(chatId, /** @type {Parameters<NonNullable<typeof hub>['sendImage']>[1]} */ (src), replyTo),
+      sendVoice: (chatId, text, replyTo) => /** @type {NonNullable<typeof hub>} */ (hub).sendVoice(chatId, text, replyTo),
+      sendFile: (chatId, file, name) => /** @type {NonNullable<typeof hub>} */ (hub).sendFile(chatId, file, name),
+      sendSegments: (chatId, segs, opts) => /** @type {NonNullable<typeof hub>} */ (hub).sendSegments(chatId, /** @type {Parameters<NonNullable<typeof hub>['sendSegments']>[1]} */ (segs), typeof opts?.note === 'string' ? opts.note : '[ext]'),
+      ask: (opts) => core.ask(opts),
+      mindFor: (extId) => (mind ? /** @type {import('../types/kith-extensions.d.ts').ExtensionMindApi} */ (/** @type {unknown} */ (mind.moduleApi(extId, 'extension'))) : null),
+      isReservedCommand: (cmdName) => Boolean(parseCommand('/' + String(cmdName || '').trim(), /** @type {import('./chat/commands.js').ExtraCommand[]} */ (mods?.commands() || []))),
+      isBuiltinTool: (toolName) => {
+        const builtinNames = new Set((mods?.status() || []).flatMap((m) => m.tools || []))
+        return builtinNames.has(toolName)
+      },
+      onToolsChanged: () => bridge?.refresh?.(),
+    },
+  })
   try { qq?.setOutboxBarrier?.((chatId) => /** @type {NonNullable<typeof hub>} */ (hub).whenTurnIdle(chatId)) } catch (err) { log.debug('注入补发闸失败：', err instanceof Error ? err.message : String(err)) }
+  const bridgeMods = {
+    status: () => /** @type {NonNullable<typeof mods>} */ (mods).status(),
+    use: (/** @type {string} */ id) => /** @type {NonNullable<typeof mods>} */ (mods).use(id),
+    listen: (/** @type {string} */ ev, /** @type {(...a: unknown[]) => unknown} */ fn) => /** @type {NonNullable<typeof mods>} */ (mods).listen(ev, fn),
+    dshTools: () => [...(/** @type {NonNullable<typeof mods>} */ (mods).dshTools()), ...(extensions?.dshTools() || [])],
+  }
   bridge = createBridge({
     ctx, getConfig, setConfig,
     hub: /** @type {Parameters<typeof createBridge>[0]['hub']} */ (hub),
-    mods: /** @type {Parameters<typeof createBridge>[0]['mods']} */ (/** @type {unknown} */ (mods)),
+    mods: /** @type {Parameters<typeof createBridge>[0]['mods']} */ (/** @type {unknown} */ (bridgeMods)),
     log: logger.child('bridge'), version: VERSION, apiVersion: API_VERSION,
     overview: () => /** @type {ReturnType<Parameters<typeof createBridge>[0]['overview']>} */ (overview ? overview() : Promise.resolve({ onebot: { state: 'stopped', login: null }, config: { enabled: false, dryRun: true } })),
   })
   core.bridge = bridge
 
   safety = createSafetyAndLifecycle({
-    ctx, logger, log, getConfig, hub, channels, tasks, qr, mods, bridge, mind, ownerCall,
+    ctx, logger, log, getConfig, hub, channels, tasks, qr, mods, extensions, bridge, mind, ownerCall,
     backgroundText, getBackupScheduler: () => /** @type {{ dispose: () => void }} */ (backupScheduler),
     disconnectAlerts: channelRuntime.disconnectAlerts,
   })
@@ -274,7 +317,7 @@ export function apply(ctx) {
   log.info(`Kith v${VERSION} 已加载｜总开关 ${cfg.enabled ? '开' : '关'}｜试运行 ${cfg.dryRun ? '开' : '关'}｜工作区 ${workspaceDirOf(cfg)}`)
 
   return {
-    hub, onebot, getConfig, setConfig, logger, modules: mods, features: mods, bridge, ready: safety.booted,
+    hub, onebot, getConfig, setConfig, logger, modules: mods, features: mods, extensions, bridge, ready: safety.booted,
     get stickers() { return use('stickers') },
     get qzone() { return use('diary') },
     get mind() { return mind },

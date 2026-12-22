@@ -26,6 +26,7 @@ import { currentPersonaText } from '../persona/personas.js'
  * @param {{ dispose: () => void }} deps.tasks
  * @param {{ dispose?: () => void }} [deps.qr]
  * @param {import('./builtin-features.js').BuiltinFeatures} deps.mods
+ * @param {{ boot: () => Promise<unknown>, dispose: () => void } | null} [deps.extensions]
  * @param {{ refresh: () => void, dispose: () => void }} deps.bridge
  * @param {ReturnType<typeof import('./mind.js').createMind>} deps.mind
  * @param {() => string} deps.ownerCall
@@ -43,6 +44,7 @@ export function createSafetyAndLifecycle({
   tasks,
   qr,
   mods,
+  extensions,
   bridge,
   mind,
   ownerCall,
@@ -127,7 +129,9 @@ export function createSafetyAndLifecycle({
   }, 'kith: 危险命令确认')
 
   let unloaded = false
-  const booted = mods.boot()
+  const booted = mods.boot().then(() => (unloaded ? undefined : extensions?.boot?.().catch((err) => {
+    log.warn('扩展引擎启动失败：', err instanceof Error ? err.message : String(err))
+  })))
 
   booted.then(() => {
     if (unloaded) return
@@ -202,6 +206,7 @@ export function createSafetyAndLifecycle({
     } catch {}
     try { flushUsage() } catch {}
     bridge.dispose()
+    extensions?.dispose?.()
     mods.dispose()
   }, 'kith: 收尾')
 

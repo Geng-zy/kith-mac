@@ -15,6 +15,7 @@ import { registerHostRoutes } from '../features/host-routes.js'
 import { registerMiscRoutes } from '../features/misc-routes.js'
 import { createRuntimeInventory } from '../features/runtime-inventory.js'
 import { registerRuntimeRoutes } from '../features/runtime-routes.js'
+import { registerExtensionsRoutes } from '../features/extensions-routes.js'
 import { createLocalInstaller } from '../mind-adapter/install.js'
 
 /**
@@ -25,7 +26,8 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  *   & Parameters<typeof registerBackupRoutes>[0]['route']
  *   & Parameters<typeof registerMiscRoutes>[0]['route']
  *   & Parameters<typeof registerHostRoutes>[0]['route']
- *   & Parameters<typeof registerRuntimeRoutes>[0]['route']} AllRouteFn
+ *   & Parameters<typeof registerRuntimeRoutes>[0]['route']
+ *   & Parameters<typeof registerExtensionsRoutes>[0]['route']} AllRouteFn
  * @typedef {import('../../types/kith-core.d.ts').ConfigObject} ConfigObject
  * @typedef {ReturnType<typeof import('./http.js').createHttpKit>} HttpKit
  * @typedef {Parameters<typeof registerKnowledgeRoutes>[0]['knowledge']} KnowledgeDep
@@ -43,6 +45,7 @@ import { createLocalInstaller } from '../mind-adapter/install.js'
  * @param {SubRouteDeps['qq']} d.qq QQ 平台对象
  * @param {SubRouteDeps['channels']} d.channels 渠道管理器
  * @param {SubRouteDeps['mods'] & { use?: (id: string) => unknown }} d.mods 模块内核
+ * @param {Parameters<typeof registerExtensionsRoutes>[0]['extensions']} [d.extensions] 权限化用户扩展引擎
  * @param {SubRouteDeps['bridge']} d.bridge 宿主联动
  * @param {KnowledgeDep} d.knowledge 知识库
  * @param {import('../../types/kith-core.d.ts').Logger} d.log 日志
@@ -144,6 +147,12 @@ export function registerAllRoutes(d) {
     if (r.method !== 'POST' || r.headers?.['x-kith-runtime'] !== '1') return { ok: false, message: '请从面板发起操作' }
     return run(req)
   }
+  /** @param {(req: unknown) => Promise<unknown> | unknown} run @returns {(req: unknown) => Promise<unknown>} */
+  const extensionAction = (run) => async (req) => {
+    const r = /** @type {import('./http.js').HttpReq} */ (req)
+    if (r.method !== 'POST' || r.headers?.['x-kith-extension'] !== '1') return { ok: false, message: '请从面板发起操作' }
+    return run(req)
+  }
 
   const localInstaller = createLocalInstaller({
     trashDir: d.trashDir,
@@ -156,7 +165,9 @@ export function registerAllRoutes(d) {
   registerKnowledgeRoutes({ route, readBody: readBodyU, query: queryU, knowledge })
   // ---------- 面板核心接口（概览/用量/保存/命令/日志/变更/搬家） ----------
   registerPanelRoutes({
-    route, readBody: readBodyU, query: queryU, getConfig, setConfig, qq, onebot, hub, mods, log,
+    route, readBody: readBodyU, query: queryU, getConfig, setConfig, qq, onebot, hub,
+    mods: { ...mods, commands: () => [...(/** @type {unknown[]} */ (mods.commands()) || []), ...(d.extensions?.commands() || [])] },
+    log,
     logger: /** @type {SubRouteDeps['logger']} */ (/** @type {unknown} */ (logger)),
     overview: d.overview, usageReport: d.usageReport, applyPanelSave: d.applyPanelSave,
     mergeFromPanel: d.mergeFromPanel, clearReasoningCache: d.clearReasoningCache, clearVisionCache: d.clearVisionCache,
@@ -238,4 +249,5 @@ export function registerAllRoutes(d) {
     },
   })
   registerRuntimeRoutes({ route, runtimeAction, readBody: readBodyU, query: queryU, runtimeInventory })
+  registerExtensionsRoutes({ route, extensionAction, readBody: readBodyU, query: queryU, extensions: d.extensions })
 }

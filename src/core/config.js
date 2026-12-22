@@ -287,6 +287,8 @@ export function mergeFromPanel(current, incoming) {
   const nextBridge = isObj(next.bridge) ? next.bridge : (next.bridge = {})
   const curBridge = isObj(current.bridge) ? current.bridge : null
   nextBridge.token = curBridge?.token || ''
+  // 用户扩展信任哈希与安全模式只能走带 x-kith-extension: 1 守卫的 /extensions/* 接口，严禁被 /save 覆盖或陈旧快照回滚
+  if (isObj(current.extensions)) next.extensions = structuredClone(current.extensions)
   const incGroup = isObj(inc.group) ? inc.group : null
   const nextGroup = isObj(next.group) ? next.group : null
   if (nextGroup && incGroup?.overrides) nextGroup.overrides = incGroup.overrides

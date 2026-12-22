@@ -103,12 +103,12 @@ module.exports = {
     {
       name: 'persona-no-upper-layers',
       severity: 'error',
-      comment: 'persona 不得依赖 chat / channels / features / mind-adapter / modules / host',
+      comment: 'persona 不得依赖 chat / channels / features / mind-adapter / modules / extensions / host',
       from: {
         path: '^src/persona/',
       },
       to: {
-        path: '^src/(chat/|channels/|features/|mind-adapter/|modules/|host\\.js|host/)',
+        path: '^src/(chat/|channels/|features/|mind-adapter/|modules/|extensions/|host\\.js|host/)',
       },
     },
     {
@@ -131,6 +131,17 @@ module.exports = {
       },
       to: {
         path: '^src/(features/.*-routes\\.js|host\\.js|host/)',
+      },
+    },
+    {
+      name: 'extensions-no-panel-or-host',
+      severity: 'error',
+      comment: 'extensions 引擎不得依赖面板路由、host、mind 或 chat 内部',
+      from: {
+        path: '^src/extensions/',
+      },
+      to: {
+        path: '^src/(features/.*-routes\\.js|host\\.js|host/|mind/|chat/)',
       },
     },
   ],

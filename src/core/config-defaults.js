@@ -308,6 +308,8 @@ export const DEFAULTS = {
   },
   tabs: {}, // 面板记住的小偏好
   ext: {}, // 扩展设置预留：{ id: {...} }
+  // 权限化用户扩展（~/Kith/extensions/<id>/）：全局安全模式、SHA-256 TOFU 信任表与声明式设置
+  extensions: { safeMode: false, trusted: {}, settings: {} },
   // token 用量与花费：面板「概览」里看。pricing 留空就用内置价目表（DeepSeek 官方价 + 其它厂商按 LiteLLM 价 ×7.2）；
   // 要覆盖就写 { models: { "我的模型": { match: "^my-llm-", in: 2, out: 8, cached: 0.5 } } }（元/百万 tokens）
   usage: { pricing: {} },

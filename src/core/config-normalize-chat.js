@@ -195,6 +195,40 @@ export function normalizeChatAndSystemConfig(c, raw, p) {
   const ext = /** @type {Record<string, unknown>} */ (c.ext)
   for (const k of Object.keys(ext)) if (!isObj(ext[k])) delete ext[k] // 传 null = 删掉这个扩展的设置
 
+  const EXT_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/
+  const FORBIDDEN_EXT_IDS = new Set(['__proto__', 'constructor', 'prototype'])
+  const SHA256_RE = /^[a-f0-9]{64}$/i
+  const rawExts = isObj(c.extensions) ? c.extensions : {}
+  /** @type {Record<string, { hash: string, enabled: boolean }>} */
+  const trusted = {}
+  if (isObj(rawExts.trusted)) {
+    for (const [id, entry] of Object.entries(rawExts.trusted)) {
+      if (!EXT_ID_RE.test(id) || FORBIDDEN_EXT_IDS.has(id) || !isObj(entry)) continue
+      const hash = String(entry.hash || '').trim().toLowerCase()
+      if (!SHA256_RE.test(hash)) continue
+      trusted[id] = { hash, enabled: bool(entry.enabled, false) }
+    }
+  }
+  /** @type {Record<string, Record<string, unknown>>} */
+  const extSettings = {}
+  if (isObj(rawExts.settings)) {
+    for (const [id, vals] of Object.entries(rawExts.settings)) {
+      if (!EXT_ID_RE.test(id) || FORBIDDEN_EXT_IDS.has(id) || !isObj(vals)) continue
+      /** @type {Record<string, unknown>} */
+      const clean = {}
+      for (const [sk, sv] of Object.entries(vals)) {
+        if (sk === '__proto__' || sk === 'constructor' || sk === 'prototype') continue
+        clean[sk] = sv
+      }
+      extSettings[id] = clean
+    }
+  }
+  c.extensions = {
+    safeMode: bool(rawExts.safeMode, false),
+    trusted,
+    settings: extSettings,
+  }
+
   // 花费估算的价格表：手动填了就用手填的（手填的部分覆盖内置价），没填就用内置 DeepSeek 价
   if (!isObj(c.usage)) c.usage = { pricing: {} }
   const usage = /** @type {Record<string, unknown>} */ (c.usage)

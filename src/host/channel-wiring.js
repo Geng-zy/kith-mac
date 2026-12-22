@@ -22,6 +22,7 @@ import { createDisconnectAlerts } from './disconnect-alert.js'
  * @param {import('../../types/kith-core.d.ts').Logger} deps.log
  * @param {() => HostHub | null} deps.getHub
  * @param {() => HostMods | null} deps.getMods
+ * @param {() => { emit: (ev: string, ...args: unknown[]) => void } | null} [deps.getExtensions]
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getDangerGuard
  * @param {() => { handleReply: (chatId: string, userId: string, text: string) => boolean } | null} deps.getApprovalRelay
  * @param {unknown} [deps.qr]
@@ -35,6 +36,7 @@ export function createHostChannels({
   log,
   getHub,
   getMods,
+  getExtensions,
   getDangerGuard,
   getApprovalRelay,
   qr,
@@ -85,17 +87,21 @@ export function createHostChannels({
 
   channels.on((e) => {
     const mods = getMods()
+    const exts = getExtensions?.()
     if (e.type === 'state') {
       mods?.emit('platform/state', { platform: e.platform, state: e.state })
+      exts?.emit('platform/state', { platform: e.platform, state: e.state })
       if (e.platform === 'qq') {
         mods?.emit('onebot/state', e.state)
+        exts?.emit('onebot/state', e.state)
         disconnectAlerts.handleStateEvent(/** @type {{ platform?: unknown, state?: unknown, problem?: unknown, detail?: unknown }} */ (/** @type {unknown} */ (e)))
       }
       return
     }
     if (e.type === 'raw') {
       mods?.emit('platform/raw', { platform: e.platform, event: e.event })
-      if (e.platform === 'qq') mods?.emit('onebot', e.event)
+      exts?.emit('platform/raw', { platform: e.platform, event: e.event })
+      if (e.platform === 'qq') { mods?.emit('onebot', e.event); exts?.emit('onebot', e.event) }
       return
     }
     const hub = getHub()
@@ -207,24 +213,41 @@ export function createMediaProxies(use) {
 }
 
 /**
- * 构造消息中枢扩展钩子表（隔离对 mods / bridge 的延迟读取）。
+ * 构造消息中枢扩展钩子表（内置能力永远优先于用户扩展，单扩展故障隔离 fail-open）。
  * @param {object} deps
  * @param {() => HostMods | null} deps.getMods
+ * @param {() => { claimMessage: (msg: unknown) => Promise<boolean>, hasFilter?: (kind: 'reply' | 'items') => boolean, filterReply: (text: string, info: unknown) => Promise<string>, filterItems: (items: unknown[], info: unknown) => Promise<unknown[]>, emit: (ev: string, ...args: unknown[]) => void } | null} [deps.getExtensions]
  * @param {() => { deniedTools: () => string[] } | null} deps.getBridge
  * @returns {import('../chat/hub.js').HubHooks}
  */
-export function createHubHooks({ getMods, getBridge }) {
+export function createHubHooks({ getMods, getExtensions, getBridge }) {
   return {
-    message: async (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['message']>>[0]} */ msg) => Boolean(await getMods()?.claim('message', msg)),
-    reply: (/** @type {string} */ text, /** @type {Record<string, unknown>} */ info) => /** @type {Promise<string | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply', text, info))),
+    message: async (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['message']>>[0]} */ msg) => {
+      if (await getMods()?.claim('message', msg)) return true
+      return Boolean(await getExtensions?.()?.claimMessage(msg))
+    },
+    reply: (/** @type {string} */ text, /** @type {Record<string, unknown>} */ info) => {
+      const base = /** @type {Promise<string | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply', text, info)))
+      const exts = getExtensions?.()
+      if (!exts?.hasFilter?.('reply')) return base
+      return base.then((r) => (r === null ? null : exts.filterReply(typeof r === 'string' ? r : text, info)))
+    },
     secrets: () => [],
     deniedTools: () => getBridge()?.deniedTools() || [],
     groupDecide: (/** @type {Record<string, unknown>} */ decision, /** @type {Record<string, unknown>} */ info) => /** @type {Promise<Record<string, unknown> | null | undefined>} */ (Promise.resolve(getMods()?.filter('group/decide', decision, info))),
     prompt: (/** @type {unknown} */ content, /** @type {unknown} */ info) => getMods()?.filter('prompt', content, info),
-    items: (/** @type {import('../chat/reply.js').ReplyItem[]} */ items, /** @type {{ chatId: string, text: string, userText: string }} */ info) => /** @type {Promise<import('../chat/reply.js').ReplyItem[] | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply/items', items, info))),
+    items: (/** @type {import('../chat/reply.js').ReplyItem[]} */ items, /** @type {{ chatId: string, text: string, userText: string }} */ info) => {
+      const base = /** @type {Promise<import('../chat/reply.js').ReplyItem[] | null | undefined>} */ (Promise.resolve(getMods()?.filter('reply/items', items, info)))
+      const exts = getExtensions?.()
+      if (!exts?.hasFilter?.('items')) return base
+      return base.then((r) => (r === null ? null : /** @type {Promise<import('../chat/reply.js').ReplyItem[]>} */ (exts.filterItems(Array.isArray(r) ? r : items, info))))
+    },
     send: (/** @type {import('../chat/send-segments.js').OutboundSegment[]} */ message, /** @type {{ chatId: string, note: string, force: boolean }} */ info) => /** @type {Promise<import('../chat/send-segments.js').OutboundSegment[] | null | undefined>} */ (Promise.resolve(getMods()?.filter('send', message, info))),
     model: (/** @type {import('../chat/model-target.js').TargetSel | null} */ sel, /** @type {unknown} */ chat) => /** @type {{ provider: string, model: string, reasoningEffort?: string } | null | undefined} */ (getMods()?.filterSync('model', sel, chat)),
     poke: async (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['poke']>>[0]} */ ev) => Boolean(await getMods()?.claim('poke', ev)),
-    journal: (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['journal']>>[0]} */ row) => getMods()?.emit('chat/log', row),
+    journal: (/** @type {Parameters<NonNullable<import('../chat/hub.js').HubHooks['journal']>>[0]} */ row) => {
+      getMods()?.emit('chat/log', row)
+      getExtensions?.()?.emit('chat/log', row)
+    },
   }
 }

@@ -16,10 +16,11 @@ import { currentPersonaText, rulesText } from '../persona/personas.js'
  *   getConfig: () => import('../../types/kith-core.d.ts').ConfigObject,
  *   getMind: () => PromptMind | null,
  *   getMods: () => PromptMods | null,
+ *   getExtensions?: () => { rules: (kind: string) => string[] } | null,
  * }} deps
  * @returns {{ ownerCall: () => string }}
  */
-export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
+export function installPromptVariables(ctx, { getConfig, getMind, getMods, getExtensions }) {
   /** @param {string} name @param {(...args: unknown[]) => string} fn */
   const variable = (name, fn) => ctx.effect(
     () => ctx.systemPrompt.variable(name, (...args) => captureSystemPrompt(name, cleanText(fn(...args)))),
@@ -40,10 +41,11 @@ export function installPromptVariables(ctx, { getConfig, getMind, getMods }) {
   const rulesOpts = (kind) => {
     const mods = getMods()
     const mind = getMind()
+    const exts = getExtensions?.()
     return {
       ...(mods ? {
         off: mods.builtinOff(),
-        extra: [...mods.rules(kind), ...(mind ? mind.rules(kind) : [])],
+        extra: [...mods.rules(kind), ...(mind ? mind.rules(kind) : []), ...(exts ? exts.rules(kind) : [])],
       } : {}),
       ownerCall: kind === 'private' ? ownerCall() : '管理员',
     }

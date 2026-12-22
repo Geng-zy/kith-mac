@@ -43,4 +43,14 @@ export const POST_ONLY = new Set([
   // 运行环境安全治理（缓存清理 / 卸载受管 venv）
   '/runtime/cache/clear',
   '/runtime/env/uninstall',
+  // 用户扩展管理（全部写操作只接受 POST）
+  '/extensions/action',
+  '/extensions/config',
+  '/extensions/create',
+  '/extensions/delete',
+  '/extensions/import',
+  '/extensions/reload',
+  '/extensions/safe-mode',
+  '/extensions/toggle',
+  '/extensions/trust',
 ])

@@ -66,6 +66,17 @@ export interface ChatHumanizeConfig {
   timeoutMs: number
 }
 
+export interface ExtensionTrustEntry {
+  hash: string
+  enabled: boolean
+}
+
+export interface ExtensionsConfig {
+  safeMode: boolean
+  trusted: Record<string, ExtensionTrustEntry>
+  settings: Record<string, UnknownRecord>
+}
+
 export interface ChatModelRule {
   chatId: string
   provider: string
@@ -176,6 +187,7 @@ export interface ConfigObject extends UnknownRecord {
   cost: UnknownRecord
   backup: UnknownRecord
   ext: Record<string, UnknownRecord>
+  extensions?: ExtensionsConfig
   usage: { pricing: Record<string, UnknownRecord> } & UnknownRecord
   bridge: UnknownRecord
   persona: { current: string } & UnknownRecord

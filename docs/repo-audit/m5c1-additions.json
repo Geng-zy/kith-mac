@@ -1,0 +1,44 @@
+[
+  {
+    "path": "types/kith-extensions.d.ts",
+    "area": "types",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "189 行，0 运行时依赖；定义权限化用户扩展引擎共享 TypeScript 契约（ExtensionManifest / ExtensionPermission / ExtensionContext / ExtensionStorage / ExtensionMindApi / ExtensionHostBridge / ExtRecord / ExtRuntimeStore），被 src/extensions/*.js、src/features/extensions-routes.js 与 src/host.js 引用，经 npm run typecheck 与 npm run arch:check 验证 0 错误与 0 违规。"
+  },
+  {
+    "path": "src/extensions/manifest.js",
+    "area": "extensions",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "299 行（<= 300 行），0 外部/上层依赖（仅 Node 内置模块，符合 extensions-no-panel-or-host 分层）；实现扩展 ID 校验（拦截原型键）、manifest.json schema 解析与 9 项权限白名单、严格大小写敏感目录边界与 APFS/ext4 大小写变体防软链逃逸（assertNoSymlinkEscape / assertSafeRelPath 禁止指向保留目录与非 .mjs/.js 入口）、长度前缀防碰撞确定性 SHA-256 信任哈希（hashExtensionDir，仅顶层跳过 .data/.git/node_modules 并设文件数/总大小上限）、安全目录复制与声明式配置归一化；被 src/extensions/engine.js 与 src/extensions/dispatch.js 引用，由 test/unit/extensions-engine.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/extensions/context.js",
+    "area": "extensions",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "297 行（<= 300 行），内部仅依赖 ../core/tools.js（符合 extensions-no-panel-or-host 分层）；实现权限化 ExtensionContext（9 项声明式权限硬门控）、工具强制 ext_<id>_ 命名空间前缀与防覆盖（normalizeExtTool）、子路由强制 /kith/api/ext/<id>/...（normalizeExtRoutePath）、.data/storage.json 0o600 原子 KV 存储（createAtomicStorage）、受控冻结 mind 表面（仅暴露 experience/offer/recall/recent/now 且 offer 随停止回收）、防同步抛出与 32 位溢出保护的定时器和超时保护（withTimeout）；被 src/extensions/engine.js 与 src/extensions/dispatch.js 引用，由 test/unit/extensions-engine.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/extensions/dispatch.js",
+    "area": "extensions",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "217 行（<= 300 行），内部仅依赖 ../core/store.js、./manifest.js 与 ./context.js（符合 extensions-no-panel-or-host 分层）；提供全部扩展运行时隔离分发器（buildTools/dshTools/commands/rules[仅传入扩展自身设置零密钥泄漏]/contextFor/emit/claimMessage/hasFilter/filterReply/filterItems/hasRoute/handleRoute，全部超时与异常隔离 fail-open）、只读旧模块目录提示（readLegacyModulesNotice）、脚手架生成（scaffoldExtensionFiles）与已启用受信任 UI HTML 读取（readTrustedUiHtml）；被 src/extensions/engine.js 引用，由 test/unit/extensions-engine.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/extensions/engine.js",
+    "area": "extensions",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "298 行（<= 300 行），内部仅依赖同层 ./manifest.js、./context.js 与 ./dispatch.js（符合 extensions-no-panel-or-host 分层）；实现用户扩展按需扫描（零 5s 轮询）、SHA-256 TOFU 信任闭环（untrusted/enabled/disabled/changed/safe-mode/error，保留 error/lastError、防异步加载竞态）、隔离动态 import 加载、全局安全模式切换与全部管理操作（list/create/importFromPath/trust/toggle/reload/saveConfig/runAction/remove/setSafeMode/readUiHtml）；由 src/host.js 装配并与 builtinFeatures 组合，由 test/unit/extensions-engine.test.js 覆盖验证。"
+  },
+  {
+    "path": "src/features/extensions-routes.js",
+    "area": "features",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "99 行（<= 300 行），0 直接跨层导入（通过依赖注入接收 extensions 引擎）；注册 11 条用户扩展管理 HTTP 路由（GET /extensions/list、/extensions/ui 与 9 条带 POST-only + x-kith-extension: 1 守卫的写操作路由）；由 src/host/routes.js 挂载，受 src/host/post-only.js、test/fixtures/host-routes.json、test/panel-post-only.test.js 与 test/unit/extensions-engine.test.js 守护验证。"
+  }
+]
