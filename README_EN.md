@@ -6,10 +6,10 @@
 
 **Full-featured multi-platform AI companion plugin for Apple Silicon macOS and DeepSeek Harness (`desktop` / `web` / `headless`).**
 
-8 on-demand chat platforms · Shared SQLite v5 + visual memory · Chinese solar terms & safe web search · 16GB MFLUX multi-preset imagegen · Doubao v3 / Fish / Edge TTS · Bilibili · Node 24 zero runtime dependencies
+8 on-demand chat platforms · Shared SQLite v5 + visual memory · 3-tier anti-AI-smell humanize funnel · 16 natively integrated features · Permissioned user extensions · 16GB MFLUX multi-preset imagegen · Node 24 zero runtime dependencies
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-2113%20passing-0f766e?style=flat-square)](#development--testing)
+[![Tests](https://img.shields.io/badge/tests-2084%20passing-0f766e?style=flat-square)](#development--testing)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
 [![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#development--testing)
@@ -24,7 +24,7 @@
 
 ## What It Is
 
-**Kith** is the Apple Silicon macOS edition of a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) companion plugin supporting `desktop`, `web`, and `headless` profiles. It unifies 8 messaging platforms, persistent memory and personality evolution, proactive outreach and reminders, multi-engine voice & RVC song covers, local MLX / MFLUX inference, multi-backend video understanding & generation, and a Bilibili module behind one **Porcelain / Obsidian + Deep Sea Teal** desktop workbench — all sharing a single mind.
+**Kith** is the Apple Silicon macOS edition of a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) companion plugin supporting `desktop`, `web`, and `headless` profiles. It unifies 8 messaging platforms, a 3-tier pre-send natural-speech humanize funnel, persistent memory and personality evolution, proactive outreach and reminders, multi-engine voice & RVC song covers, local MLX / MFLUX inference, multi-backend video understanding & generation, Bilibili integration, and a permissioned user extension engine behind one **Porcelain / Obsidian + Deep Sea Teal** desktop workbench — all sharing a single mind.
 
 ```text
 DeepSeek Harness (desktop / web / headless)
@@ -38,9 +38,10 @@ DeepSeek Harness (desktop / web / headless)
           │     ├── WeCom (AES-256-CBC Webhook / optional WS relay)
           │     ├── WeChat ClawBot (iLink QR auth · 0o600 credential isolation)
           │     └── Generic Bridge (outbound WS / HMAC Webhook)
-          └── Shared Mind, Media & Modules
+          └── Shared Mind, Native Features & Permissioned Extensions
                 ├── Mind Core (SQLite Schema v5 · FTS5 · SAVEPOINT · life journal/threads/lore · cross-platform binding)
-                ├── 9 Built-in Modules (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
+                ├── 16 Native Built-in Features (9 general + 7 QQ, statically wired) + 3-Tier Humanize Funnel
+                ├── User Extensions Engine (~/Kith/extensions/<id>/ · 9 permissions · SHA-256 TOFU · Safe Mode)
                 └── 24/7 Hardening (atomic/durable writes · log disk caps · SSRF/CSRF · Webhook replay window)
 ```
 
@@ -62,7 +63,8 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 | **WeChat ClawBot** | iLink QR login (`core.qr` + `0o600` credential store) | Long-polling send/receive, quotes, files, SILK/FFmpeg voice fallback, auto-pause on expiry | `Platforms → WeChat ClawBot` |
 | **Generic Bridge** | Outbound WebSocket / `HMAC-SHA256` Webhook | Standard bidirectional JSON bridge with redirect-disabled outbound POST | `Platforms → Generic Bridge` |
 
-- Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), unified cross-platform canonical tool names (`draw_image`, `song_cover`, `generate_video`, `group_admin`, with legacy `qq_*` aliases supported in the module simulator), and graceful degradation across platforms.
+- Extends the 15 canonical `CAPS` keys with an **L2 capability matrix** (`features`, `can`, `require`), statically integrates all **16 built-in capabilities** (9 general + 7 QQ features, zero dynamic forks or 5s disk polling), exposes unified cross-platform canonical tool names (`draw_image`, `song_cover`, `generate_video`, `group_admin`), and degrades gracefully across platforms.
+- **3-Tier Pre-Send Humanize Funnel (`chat.humanize`)**: Covers text and voice bubbles with Tier 1 0ms deterministic scrubbing (customer-service closings, stage-direction parentheses/asterisks, stray list prefixes — never dropping emptied messages), Tier 2 0ms smell detector covering 4 AI-smell families (including short 3–12 char DeepSeek melodrama), custom `clicheFilters`, and 6-turn anti-repetition (0ms / 0-token pass-through for natural banter), and Tier 3 lean single-shot rewrite defaulting to the active provider's DeepSeek Flash + `low` reasoning effort with strict fail-open fallback so rewritten natural replies enter history and memory cleanly.
 
 ### 2. Long-Term Mind (SQLite Schema v5), Autonomous Life & Cross-Platform Identity
 - **SQLite Schema v5, Visual Memory & Transactional Safety**: Enables `foreign_keys = ON`, `cache_size = -16000`, `temp_store = MEMORY`; persists `life_threads`, `shared_lore`, `inner_journal`, and `visual_memories` (chat images, FFmpeg short-video keyframes, and Qzone friend images, default 30/day cap, strictly scoped per window) alongside partial expression indexes, nested `SAVEPOINT` with LIFO `onRollback`, and `TRUNCATE`/`PASSIVE` WAL checkpoints; supports safe **"Fresh Start" (`mind.resetMemory`)** in **System → Backup & Restore** with automatic pre-reset SQLite snapshots.
@@ -72,13 +74,13 @@ Platforms are added on demand via **"+ Add Platform"**, keeping unused adapters 
 - **Off-Screen Autonomous Life & Proactive Care**: Zero-remote-cost local MLX (or deterministic fallback) autonomous Bilibili browsing (`motivation.autonomousBili`), shareable autonomous paintings/covers with anti-repetition, panel-managed **Life Journal** & **Open Life Threads**, concrete outreach with backoff, `set_reminder` / `close_reminder`, and opt-in `motivation.proactiveSocial` sharing (default off, zero private leaks).
 - **Cross-Platform Identity Binding**: 10-minute high-entropy binding codes (single-use, brute-force lock, takeover guard) and transactional `unlinkPerson` in `Mind → Relationships` to carry shared memories cleanly across platforms while keeping private chats isolated.
 
-### 3. Bilibili Module & Multi-Backend Video
-- **Bilibili Built-in Module (`bili`)**: Unified `core.qr` login (`0o600` persistence, `-101/-111/-352/-412` auto-pause), strict official-host SSRF allowlist & `b23.tv` expansion, WBI request signing, `bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` tools, subtitle/danmaku/top-comment extraction, per-group queue & cooldown limits, and paginated screenshot gallery.
-- **Video Understanding (`video-understand`)**: Three-tier pipeline (platform subtitles → audio ASR → managed FFmpeg frame extraction + VLM) with content-hash caching.
-- **Video Generation (`video`)**: Local script backend, MiniMax Hailuo, and custom async HTTP backend with sender confirmation gate, optional prompt expansion, and post-generation 4-frame VLM inspection.
+### 3. Bilibili, Multi-Backend Video & Permissioned User Extensions
+- **Bilibili Native Feature (`bili`)**: Unified `core.qr` login (`0o600` persistence, `-101/-111/-352/-412` auto-pause), strict official-host SSRF allowlist & `b23.tv` expansion, WBI request signing, `bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` tools, subtitle/danmaku/top-comment extraction, per-group queue & cooldown limits, and paginated screenshot gallery.
+- **Video Understanding & Generation (`video-understand` / `video`)**: Three-tier understanding pipeline (platform subtitles → audio ASR → managed FFmpeg frame extraction + VLM) with content-hash caching; video generation supports MiniMax Hailuo and custom async HTTP backends with sender confirmation gate, optional prompt expansion, and post-generation 4-frame VLM inspection.
+- **Permissioned User Extensions Engine (`~/Kith/extensions/<id>/`)**: Drop a `manifest.json` + `index.mjs` into `~/Kith/extensions/<id>/` to add custom tools (`ext_<id>_*`), commands, message hooks, timers, media delivery, LLM helpers, controlled mind API, `/kith/api/ext/<id>/*` routes, declarative settings/actions, and sandboxed UI (`<iframe sandbox="allow-scripts">` without `allow-same-origin`). Enforces 9 declarative permissions, length-prefixed SHA-256 TOFU trust verification (auto-pauses on code changes), global Safe Mode, and per-extension timeout/error isolation from **System → Extensions**.
 
 ### 4. Multi-Engine Voice, ImageGen, Stickers & RVC Song Covers
-- **TTS & ASR**: **Doubao / Volcano v3** (Seed-TTS 1.0/2.0 matching & presets), **Fish Audio** (multi-key pool & balance check), **Breeze**, **Edge-TTS** (reusing existing `Applio/.venv` or isolated lightweight `~/Kith/pyenv` decoupled from `rvc/`), macOS `say`, custom HTTP TTS, and local scripts; Cloud/DSH/local ASR + RVC voice conversion.
+- **TTS & ASR**: **Doubao / Volcano v3** (Seed-TTS 1.0/2.0 matching & presets), **Fish Audio** (multi-key pool & balance check), **Breeze**, **Edge-TTS** (reusing existing `Applio/.venv` or isolated lightweight `~/Kith/pyenv` decoupled from `rvc/`), macOS `say`, and custom HTTP TTS; Cloud/DSH ASR + RVC voice conversion.
 - **Image Generation & Local MLX/MFLUX**: Supports `openai`, `seedream`, `xai`, `gemini`, `sensenova`, `comfyui`, `custom`, `codex`, and Apple Silicon `local` (16GB-friendly MFLUX presets `Z-Image-Turbo` / `FLUX.2-klein` / `Qwen-Image-2.1` with legacy Qwen compatibility, `truststore` SSL fix, `auto`/`hf-mirror`/`modelscope`/`huggingface` multi-source downloads, custom models, and local `.safetensors` style LoRAs), plus multi-reference appearance images and local gallery.
 - **Unified Runtime Governance & APFS Deduplication**: Shared `uv 0.13.7` and managed `Python 3.13.18` live cleanly under `~/Kith/runtime/` (upgraded installations auto-migrate from legacy `~/Kith/mind/` with zero symlinks left behind and in-place venv rewriting), cross-environment package alignment maximizes macOS APFS copy-on-write sharing across all 5 managed venvs alongside unified `~/Kith/cache/{uv,hf}`, shared `~/Kith/bin/ffmpeg`, and local `Qwen3.5-9B-mlx4` inner-thought inference. Manage disk usage, one-click repair, whitelisted cache cleanup, and confirmed venv removal (preserving models and mind data) from **System → Security & Local Runtime → Runtime Environment**.
 - **RVC Cover Songs (`song`)**: Netease search & Node 24 native resumable download → `audio-separator` (Leap Xe default) → `Applio` RVC conversion & remix → voice note delivery.
@@ -105,7 +107,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > Upgrade tip: If you previously installed via this URL, append `--force` when upgrading via `dsh-kith-latest.tgz` (to bypass `pnpm` URL caching), or click **One-Click Update** in Kith **System → About**.
 
 ### Option B: Offline `.tgz` Release Install
-1. Download `dsh-kith-3.2.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
+1. Download `dsh-kith-4.0.0.tgz` (or `dsh-kith-latest.tgz`) from [GitHub Releases](https://github.com/Geng-zy/kith-mac/releases/latest).
 2. Create a backup from **System → Backup & Restore** before upgrading.
 3. Quit DeepSeek Harness Desktop (`⌘ + Q`) and install offline using the DSH CLI (zero runtime `dependencies` required):
    ```bash
@@ -150,7 +152,7 @@ Redesigned with **Porcelain / Obsidian + Deep Sea Teal** tokens, automatic light
 <img src="docs/screenshots/kith-song.png" alt="Voice & Cover · RVC Pipeline" width="100%">
 <img src="docs/screenshots/kith-backup.png" alt="Backup & Restore" width="100%">
 <img src="docs/screenshots/kith-security.png" alt="Security & Local Runtime" width="100%">
-<img src="docs/screenshots/kith-modules.png" alt="Extensions & Modules" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="Permissioned User Extensions" width="100%">
 <img src="docs/screenshots/kith-error-state.png" alt="Inline Error Block" width="100%">
 <img src="docs/screenshots/kith-empty-state.png" alt="Instructional Empty State" width="100%">
 <img src="docs/screenshots/kith-narrow.png" alt="Narrow 620px Viewport" width="100%">
@@ -170,7 +172,7 @@ npm run lint             # oxlint src client/src scripts (0 warnings, 0 errors)
 npm run arch:check       # dependency-cruiser DAG enforcement (0 violations, 0 circular)
 npm run check            # syntax check across codebase
 npm run inventory        # update docs/REPO-INVENTORY.md (0 unreviewed required)
-npm test                 # parallel unit suite + serial E2E (2113 offline tests)
+npm test                 # parallel unit suite + serial E2E (2084 offline tests)
 ```
 
 Offline mind replay and headless Chrome UI baseline verification:
@@ -189,4 +191,4 @@ node scripts/verify-release.mjs --skip-remote
 Maintained by [Geng-zy](https://github.com/Geng-zy), originally forked from [aureth-labs/dsh-kith](https://github.com/aureth-labs/dsh-kith) `v1.2.0` and rebuilt on `ag-optimize` with strict TypeScript, zero-cycle DAG layering, Porcelain/Obsidian UI, and an 8-platform adapter suite.
 
 - License: [MIT](LICENSE) · Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-- Documentation: [User Manual](docs/USER-MANUAL.md) · [Features & Implementation](docs/FEATURES-AND-IMPLEMENTATION.md) · [Design Notes](docs/DESIGN.md) · [External Acceptance](docs/EXTERNAL-ACCEPTANCE.md) · [Module Tutorial](docs/MODULE-TUTORIAL.md) · [Module API](src/modules/API.md) · [Host Compatibility](docs/HOST-COMPAT.md) · [Changelog](CHANGELOG.md)
+- Documentation: [User Manual](docs/USER-MANUAL.md) · [Features & Implementation](docs/FEATURES-AND-IMPLEMENTATION.md) · [Design Notes](docs/DESIGN.md) · [External Acceptance](docs/EXTERNAL-ACCEPTANCE.md) · [Extension Tutorial](docs/MODULE-TUTORIAL.md) · [Host Compatibility](docs/HOST-COMPAT.md) · [Changelog](CHANGELOG.md)

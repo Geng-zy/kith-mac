@@ -4,13 +4,13 @@
 事实（行数、依赖、被依赖、测试引用）来自 `git ls-files` + 源码解析；结论来自 `docs/repo-audit/*.json`。
 口径见 [REFACTOR-PLAN.md](REFACTOR-PLAN.md)；宿主兼容判定见 [HOST-COMPAT.md](HOST-COMPAT.md)。
 
-纳入清单的文件：**999**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**518**。
+纳入清单的文件：**1003**（受版本控制 + 未提交的新文件）；其中自有代码（src / client/src / 脚本）**520**。
 
 | 结论 | 文件数 |
 |---|---|
-| 保留 | 821 |
+| 保留 | 824 |
 | 待审 | 79 |
-| 保留·生成物 | 62 |
+| 保留·生成物 | 63 |
 | 保留·补文档 | 30 |
 | 第三方 | 7 |
 
@@ -28,8 +28,8 @@
 | `assets/panel-sea.jpg` | asset | assets | — | 0 | 0 | 保留 | asset | 位图 148399 字节；被 src/features/avatar-routes.js:20 读作面板背景（`join(root, 'assets', 'panel-sea.jpg')`，路由 /panel/sea），属运行时资产 |
 | `assets/platform-architecture.svg` | asset | assets | 121 | 0 | 0 | 保留 | asset | 43 行 SVG / 4381 字节；README.md:21 与 README_EN.md:21 用作「平台架构」示意图 |
 | `assets/platform-banner.svg` | asset | assets | 78 | 0 | 0 | 保留 | asset | 57 行 SVG / 3770 字节；README.md:3 与 README_EN.md:3 的页首 banner |
-| `CHANGELOG.md` | config | root | 3438 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
-| `client/client.js` | client-build | client | 9367 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
+| `CHANGELOG.md` | config | root | 3460 | 0 | 0 | 保留 | repo | 版本变更日志（.md）：记录从 1.2.0 至 2.0.0 及 ag-optimize P1-A ~ P2-C4 的全部重构、平台接入、SQLite v4 与测试历史，被 README.md 引用。 |
+| `client/client.js` | client-build | client | 10016 | 0 | 0 | 保留·生成物 | client-shell | 随发布更新：由 scripts/build-client.mjs 调用 esbuild 将 client/src/index.ts 与 client/src/styles/index.css 编译打包为 DSH window.__ModuleLoader__ 单文件，受 test/client-build.test.js 与 PR Check 校验。 |
 | `client/README.md` | config | client | — | 0 | 0 | 保留 | client | 15 行；说明 parts 拼接构建与唯一 @include 标记，是 scripts/build-client.mjs 与 test/client-build.test.js 的说明文档。 |
 | `client/src/components/FormKit.tsx` | client-src | client | — | 25 | 2 | 保留 | client-components | 153 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/LogsView.tsx` | client-src | client | — | 2 | 1 | 保留 | client-components | 60 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -39,15 +39,16 @@
 | `client/src/components/PlatformForms.tsx` | client-src | client | — | 1 | 0 | 保留 | panel-platforms | Phase 2-B2 任务 4 新增按需「+ 添加平台」原生 dialog 选择器及全 8 平台独立凭据配置表单与 Webhook 地址复制行，由 client/src/pages/Platforms.tsx 挂载，引用 client/src/components/QrLoginCard.tsx。 |
 | `client/src/components/Primitives.tsx` | client-src | client | — | 39 | 1 | 保留 | client-components | 618 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/QrLoginCard.tsx` | client-src | client | — | 3 | 1 | 保留 | client-ui | Phase 2-B1 任务 1 新增共享扫码登录视图组件，封装发起、2s 自动轮询、取消与登出，供 Platforms.tsx 与 Bili.tsx 共用，受 test/client-build.test.js 与 test/l2-channels-qr.test.js 覆盖。 |
-| `client/src/components/StateViews.tsx` | client-src | client | — | 24 | 1 | 保留 | client-components | 143 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
+| `client/src/components/StateViews.tsx` | client-src | client | — | 25 | 1 | 保留 | client-components | 143 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/components/WhaleIcon.tsx` | client-src | client | — | 3 | 0 | 保留 | client-components | 13 行；前端共享 UI 原语与复合组件模块，通过 npm run typecheck 并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-form-kit.test.js 与 test/panel-mind.test.js 覆盖。 |
 | `client/src/index.ts` | client-src | client | — | 0 | 0 | 保留 | client-shell | 前端打包总入口：导出 inject/apply/KithPage/WhaleIcon 与 __panelTest（供 test/panel-*.test.js 等断言），由 scripts/build-client.mjs 编译进 client/client.js。 |
-| `client/src/lib/api.ts` | client-src | client | — | 37 | 1 | 保留 | client-shell | 34 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/api.ts` | client-src | client | — | 38 | 1 | 保留 | client-shell | 34 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/cache.ts` | client-src | client | — | 4 | 0 | 保留 | client-shell | 62 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/confirmBus.ts` | client-src | client | — | 16 | 0 | 保留 | client-shell | 55 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
-| `client/src/lib/format.ts` | client-src | client | — | 38 | 0 | 保留 | client-shell | 179 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/extensions.ts` | client-src | client | — | 2 | 0 | 保留 | extensions | 148 行，0 运行时依赖、0 any / 0 @ts-*；提供用户扩展工作台纯逻辑辅助（扩展 ID 合法性与原型键校验、6 种状态语义徽章映射、9 项声明式权限中文标签与说明、声明式设置默认值合并与输入校验、动作结果格式化、可复制 manifest.json 与 index.mjs 快速开发模板）；被 client/src/pages/Extensions.tsx 与 client/src/index.ts 引用，由 test/unit/client-extensions.test.js 覆盖验证。 |
+| `client/src/lib/format.ts` | client-src | client | — | 39 | 0 | 保留 | client-shell | 179 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/localImage.ts` | client-src | client | — | 1 | 1 | 保留 | client-visual | 276 行，仅依赖 client/src/types 与 client/src/components/Primitives 类型定义（符合 client-no-backend-or-node 分层）；承载本地生图预设/架构静态兜底表、枚举白名单校验、下载源与自定义来源选项、预设选项格式化、LoRA 路径文本解析、buildLocalSavePayload，以及 resolveSelectedLocalView（统一处理老用户 Qwen 2.1 平滑兼容、未保存草稿改动检测、推荐步数与改画能力派生）；供 client/src/pages/ImageGen.tsx 调用，由 test/unit/client-local-image.test.js 覆盖验证。 |
-| `client/src/lib/navData.tsx` | client-src | client | — | 15 | 0 | 保留 | client-shell | 167 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
+| `client/src/lib/navData.tsx` | client-src | client | — | 16 | 0 | 保留 | client-shell | 167 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/pageModel.ts` | client-src | client | — | 2 | 0 | 保留 | client-shell | 53 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
 | `client/src/lib/platforms.ts` | client-src | client | — | 9 | 0 | 保留 | panel-platforms | Phase 2-B2 任务 4 提取 8 平台目录元信息、按需接入判定与移除清零纯辅助模块，由 client/src/pages/Platforms.tsx 与 client/src/lib/navData.tsx 引用并受 test/client-page-model.test.js 覆盖。 |
 | `client/src/lib/primitives.ts` | client-src | client | — | 6 | 0 | 保留 | client-shell | 38 行；前端基础设施模块，通过 npm run typecheck（strict TSX）并由 scripts/build-client.mjs 编入 client/client.js，受 test/client-page-model.test.js 等测试覆盖。 |
@@ -62,6 +63,7 @@
 | `client/src/pages/Backup.tsx` | client-src | client | — | 3 | 1 | 保留 | client-pages | 303 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/Bili.tsx` | client-src | client | — | 1 | 0 | 保留 | client-ui | Phase 2-B1 任务 2 新增 Bilibili 面板工作台（复用 QrLoginCard、策略开关与 .ab-shots 分页相册），受 test/client-build.test.js 覆盖。 |
 | `client/src/pages/Diary.tsx` | client-src | client | — | 2 | 1 | 保留 | client-pages | 248 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
+| `client/src/pages/Extensions.tsx` | client-src | client | — | 2 | 1 | 保留 | extensions | 723 行，0 内联 style、0 #hex 颜色字面量、0 any / 0 @ts-*；完整对接 M5-C1 11 条 /extensions/* 安全接口，实现现代桌面级「系统 → 扩展」三卡片工作台（扩展管理与全局安全模式/新建脚手架/本地导入/只读旧模块目录提示、已发现扩展卡片的权限审阅/信任启用/启停重载/声明式动作与配置/严格 sandbox="allow-scripts" 禁同源沙箱视图/ConfirmInline 行内二次确认卸载、快速开发指南）；由 client/src/pages/HubPages.tsx 挂载，经四视口实拍复核与 test/unit/client-extensions.test.js、test/client-css.test.js、test/client-tokens.test.js 验证通过。 |
 | `client/src/pages/Group.tsx` | client-src | client | — | 1 | 2 | 保留 | client-pages | 297 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。 |
 | `client/src/pages/HubPages.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | v2.2.0 分段页签合并容器模块（MindHub/MemoryHub/AudioHub/VisualHub/RuntimeHub/ExtensionsHub 与 HubTabs），遵循 Modern Web Guidance ARIA tabs 规范，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js。 |
 | `client/src/pages/Identity.tsx` | client-src | client | — | 2 | 0 | 保留 | client-pages | 250 行；前端功能页 TSX 模块（拆分 PersonaEditor 与 MindVersions 后精简），通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与 test/panel-mind.test.js 覆盖。 |
@@ -93,7 +95,7 @@
 | `client/src/styles/tokens.css` | client-src | client | — | 1 | 1 | 保留 | client-styles | 语义化设计令牌（--ab-* 浅色与深色覆盖），前端唯一允许书写十六进制颜色字面量的样式文件，受 test/client-tokens.test.js 对比度与作用域门禁校验。 |
 | `client/src/types/api.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义 HTTP API 响应接口与 errMsg，被 client/src/lib/api.ts import 并通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
 | `client/src/types/config.ts` | client-src | client | — | 3 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义 KithConfig 全量配置树（平台/模型/生图/语音/翻唱/备份/安全/心智等），通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
-| `client/src/types/index.ts` | client-src | client | — | 45 | 0 | 保留 | client-types | Phase 1-C1 前端类型聚合出口：re-export api/config/mind/panel 领域类型，通过 tsconfig.client.json 与 test/client-build.test.js 校验。 |
+| `client/src/types/index.ts` | client-src | client | — | 47 | 0 | 保留 | client-types | Phase 1-C1 前端类型聚合出口：re-export api/config/mind/panel 领域类型，通过 tsconfig.client.json 与 test/client-build.test.js 校验。 |
 | `client/src/types/mind.ts` | client-src | client | — | 2 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义心智状态/记忆/情绪/内观/特质版本与关系星图模型，通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。 |
 | `client/src/types/panel.ts` | client-src | client | — | 1 | 0 | 保留 | client-types | Phase 1-C1 前端领域类型：定义面板全局状态 PanelState、TabPageProps、DraftSetter 与 SaveConfigFn，通过 tsconfig.client.json 严格检查。 |
 | `cordis.patch.yml` | config | root | 239 | 0 | 0 | 保留 | host | 239 行；6 个 id（kith 本体 + 5 个 preset：private / private-long / subagent / social / group-owner）；preset 清单属 docs/REFACTOR-PLAN.md 1.1-2 契约，已于 ag-optimize 移除 dsh-purge 专属标记 |
@@ -155,6 +157,7 @@
 | `docs/repo-audit/m5a1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/m5b2a-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/m5c1-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
+| `docs/repo-audit/m5c2-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
 | `docs/repo-audit/media-adapters.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 media-adapters.json。 |
 | `docs/repo-audit/mind.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本批由子代理产出），被 scripts/repo-inventory.mjs 与 test/repo-inventory.test.js 读取；路径 mind.json。 |
 | `docs/repo-audit/p0-additions.json` | doc | docs | — | 0 | 0 | 保留·生成物 | audit | 审计数据（本清单的输入）；由 scripts/repo-inventory.mjs 读取，test/repo-inventory.test.js 校验结构。 |
@@ -275,7 +278,7 @@
 | `docs/ui-baseline/states/visual-error.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/states/visual-loading.png` | doc | docs | — | 0 | 0 | **待审** | — | — |
 | `docs/ui-baseline/theme-dark.png` | doc | docs | — | 0 | 0 | 保留 | docs | scripts/ui-shot.mjs 产出的深色模式基线，用于对比主题 token 回归。 |
-| `docs/USER-MANUAL.md` | doc | docs | 199 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
+| `docs/USER-MANUAL.md` | doc | docs | 197 | 0 | 0 | 保留 | doc | 188 行；面向用户的设置路径（⌥K 搜索、系统 → 备份、心智 → 记忆）与 client/client.js 的 NAV_GROUPS 和搜索索引一致，被 README.md 导航引用；不含版本号 |
 | `LICENSE` | config | root | 21 | 0 | 0 | 保留 | repo | 21 行 MIT 全文；Copyright (c) 2026 Kith contributors；与 package.json 的 `"license": "MIT"` 和 README.md 末尾「MIT 许可证（LICENSE）」一致 |
 | `models/LICENSE` | vendor-model | models | 21 | 0 | 0 | 第三方 | vendor-model | 21 行 MIT 全文，Copyright (c) 2022 staoxiao —— BAAI bge-small-zh-v1.5 的模型许可；THIRD-PARTY-NOTICES.md:49 指向随包的这份文件 |
 | `models/model_int8.onnx` | vendor-model | models | — | 0 | 0 | 第三方 | vendor-model | 离线向量模型 23903394 字节（int8 ONNX，bge-small-zh-v1.5 系）；被 src/mind-adapter/local-embedding.js:6 的 REQUIRED 清单校验存在性，src/mind-adapter/local-embedding-worker.js:82 用 `ort.InferenceSession.create(readFileSync(...))` 加载；默认目录由 src/mind-adapter/index.js:112 指向 ../../models/ |
@@ -287,8 +290,8 @@
 | `package-lock.json` | config | root | — | 0 | 0 | 保留·生成物 | tooling | 由 npm install --package-lock-only 生成的 lockfileVersion 3 锁文件（仅锁定 devDependencies，根包零运行时 dependencies，含 darwin-arm64 与 linux-x64 双平台绑定）；服务 .github/workflows/pr-check.yml 的 npm ci 确定性安装（不进入 package.json files 发布白名单），由 test/unit/runtime-manifest.test.js 校验一致性。 |
 | `package.json` | config | root | — | 0 | 0 | 保留 | repo | 随发布更新（行数见清单「行」列）：version 1.6.31、main=src/host.js、exports 6 条（`./mind/replay`→src/mind/replay.js）、engines.node >=24.0.0；scripts 6 条恰好调 scripts/ 的 5 个脚本（test/mind:replay/mind:privacy/check/lint/build:client），repo-inventory.mjs 无入口；files[] 含 models 与 3 个 replay 脚本、不含 test/，`npm run check` 在安装包里只能检查随包文件；与 README.md:221、README_EN.md:174 的 Node 要求一致 |
 | `personas/dafeiyu.md` | config | personas | 87 | 0 | 0 | 保留 | persona | 79 行默认人格卡；由 src/persona/personas.js 的 seedPersonas 写入数据目录，cordis.patch.yml 的 {{kith_persona}} 变量取它。 |
-| `README_EN.md` | config | root | 192 | 0 | 0 | 保留·补文档 | repo | README.md 的英文对应版，同步展示 v2.0.0 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。 |
-| `README.md` | config | root | 253 | 0 | 0 | 保留·补文档 | repo | 246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/kith-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。 |
+| `README_EN.md` | config | root | 194 | 0 | 0 | 保留·补文档 | repo | README.md 的英文对应版，同步展示 v2.0.0 8 平台适配器、SQLite v4、Bilibili/视频生成与理解、全仓 TS/DAG 门禁及英文截图。 |
+| `README.md` | config | root | 255 | 0 | 0 | 保留·补文档 | repo | 246 行；v2.0.0 ag-optimize 中文 README 主页：引用 docs/USER-MANUAL.md、docs/FEATURES-AND-IMPLEMENTATION.md 与 docs/screenshots/kith-*.png，含 8 平台汇总、SQLite v4 与 npm test 开发门禁。 |
 | `scripts/build-client.mjs` | script | scripts | — | 0 | 2 | 保留 | tooling-build | 64 行；package.json 的 scripts.build:client 调用（`node scripts/build-client.mjs`）；被 test/client-build.test.js 用 execFileSync 执行并复核产物；使用 esbuild 将 client/src/index.ts（TS/TSX + CSS tokens）打包为单文件 client/client.js，并外部化 react 与宿主 UI primitives。 |
 | `scripts/check-syntax.mjs` | script | scripts | — | 0 | 1 | 保留 | tooling-check | 40 行；package.json 的 scripts.check 调用；.github/workflows/pr-check.yml 的 `npm run check` 步骤执行；遍历 src/scripts/client/test 四目录逐个 spawnSync `node --check`（L9 TARGETS、L29），本次实测输出 `✓ 558 个文件语法检查通过`（当时由 555 个受控 .js/.mjs 与 3 个未跟踪文件组成）；test/ 下 0 个测试文件引用 check-syntax；与 `npm test` 分工：只查语法不执行用例。T5（2026-12-01）补 test/scripts-smoke.test.js 2 条：整仓通过并报出文件数；坏文件退出 1 并指出路径。**测试顺带发现并修掉一个真 bug**：原实现 `try { entries = walk(...) }` 抓不到生成器惰性抛出的 ENOENT，缺目录（安装包里没有 test/、临时树里没有 client/）时会拿堆栈当结论；改为先 existsSync 再遍历。 |
 | `scripts/lib/release-map.mjs` | script | scripts | — | 2 | 1 | 保留 | tooling-release | 约 25 行：把 `gh api ...releases` 的 `tag_name digest` 文本解析成 Map，并提供登记哈希与远端 digest 的比对（远端为空要明确失败而不是当通过）。抽出来是为了离线单测：真机 2026-11-29 00:21 因为逐个版本打 48 次 API 撞次级限流而整片变红，修复把调用压成 1 次批量拉取，解析逻辑由 test/release-map.test.js 的 3 条用例覆盖。 |
@@ -982,6 +985,7 @@
 | `test/ui-shot-flags.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/unit/builtin-features.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/unit/chinese-calendar.test.js` | test | test | — | 0 | 0 | 保留 | test-core | 184 行，依赖 src/core/chinese-calendar.js、src/core/clock.js、src/mind/index.js 与 src/mind-adapter/context.js；4 个单测验证 2024–2027 年紫金山天文台 24 节气准确日期、1900–2100 边界、大小月除夕与闰月不误判、公历节日/清明去重/大节前夕轻提示/平日零噪音、UTC+11/+12 夏令时回拨对齐与越界安全、describeNow 向后兼容及 mind.status().calendar / contextFor 节气注入。 |
+| `test/unit/client-extensions.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/unit/client-local-image.test.js` | test | test | — | 0 | 0 | 保留 | test-client | 163 行，通过 esbuild 内存编译 client/src/lib/localImage.ts 并比对后端 src/features/local-image-presets.js；4 个单测验证静态兜底预设/架构与后端一致性、预设选项展示文案、老用户 Qwen 2.1 兼容与未保存改动/异常枚举兜底/保存载荷、自定义模型与 LoRA 解析，以及 ImageGen.tsx 零 any/零 @ts-*/自动保存与改画提示契约。 |
 | `test/unit/extensions-engine.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |
 | `test/unit/humanize.test.js` | test | test | — | 0 | 0 | 保留 | test | 测试文件：验证依据是全量运行（node --test "test/**/*.test.js"）；本行由 scripts/repo-inventory.mjs 自动生成。 |

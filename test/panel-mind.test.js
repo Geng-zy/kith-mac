@@ -494,14 +494,16 @@ test('visibleSectionsFor 按 Hub 激活 subTab 精确过滤分区，有效分区
   assert.deepEqual(idsOf('visual', 'video'), ['video-backend', 'video-understand'])
   assert.deepEqual(idsOf('visual', 'stickers'), [])
 
-  // extensions 过渡页（无子标签、无二级分区）
-  assert.deepEqual(idsOf('extensions'), [])
+  // extensions 工作台（无子标签，含 3 个锚点分区）
+  assert.deepEqual(idsOf('extensions'), ['ext-overview', 'ext-installed', 'ext-guide'])
   assert.equal(panel.availableSubTabsFor('extensions', st), null)
 
   // SectionNav：分区数 <= 1 时返回 null（隐藏），>= 2 时渲染锚点栏
   assert.equal(render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'localModel') }), null)
   assert.equal(render(panel.SectionNav, { pageId: 'mind', go() {}, sections: panel.visibleSectionsFor('mind', st, 'now') }), null)
-  assert.equal(render(panel.SectionNav, { pageId: 'extensions', go() {}, sections: panel.visibleSectionsFor('extensions', st) }), null)
+  const extNav = render(panel.SectionNav, { pageId: 'extensions', go() {}, sections: panel.visibleSectionsFor('extensions', st) })
+  assert.ok(extNav && extNav.type === 'nav', 'extensions 有 3 个分区时渲染 SectionNav')
+  assert.equal(findAll(extNav, 'button').length, 3)
   assert.equal(render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'local'), subTab: 'local' }), null)
   const envNav = render(panel.SectionNav, { pageId: 'runtime', go() {}, sections: panel.visibleSectionsFor('runtime', st, 'env'), subTab: 'env' })
   assert.ok(envNav && envNav.type === 'nav', 'runtime/env 有 3 个分区时渲染 SectionNav')

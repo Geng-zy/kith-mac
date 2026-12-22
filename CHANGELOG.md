@@ -2,6 +2,28 @@
 
 1.2.1 起为 macOS 分支的版本记录。1.2.0 及以前的条目是沿用的上游历史，供查阅来源和旧版本变动。
 
+## 4.0.0
+
+### 4.0.0（Milestone 5 发前去人机味三层漏斗、原生大瘦身与全能力权限化用户扩展引擎）
+- **M5-A1（`d3a8266c`）：发前「去人机味」三层省 Token 漏斗与自然口语补写引擎**
+  - 新增 `chat.humanize` 配置（`mode` / `modelSource` / `customModel` / `effort` / `timeoutMs`）与回合内 `usedTools` 追踪，并在 `reply-style.js` 补入源头轻引导。
+  - 新增 `src/chat/humanize-rules.js` 与 `src/chat/humanize.js`：第 1 层 0ms 规则清洗（剥离客服尾壳、网文括号/星号舞台动作与多余列表编号，洗空标记交由第 3 层补写绝不吞消息）；第 2 层 0ms 打分器打破短句盲区，覆盖 DeepSeek 女频装深沉/霸总旁白、「不是…而是…」、网文语擦、AI 客服汇报 4 大特征族，联动 `chat.clicheFilters` 与近 6 轮按会话防复读；第 3 层单次精瘦「判定 + 自然口语补写」默认优先复用当前聊天 provider 的 DeepSeek Flash + `low` 思考等级，超时/失败严格 fail-open 发原文兜底，改写后自然人话自动落入历史与心智记忆切断自激污染。
+- **M5-A2（`f19900d7`）：「会话 → 回复规则」新增「发前去人机味自检」前端配置卡片**
+  - 在 `client/src/pages/Group.tsx` 新增 `qq-humanize` 卡片（`mode` / `modelSource` / 懒加载 `/models` 指定模型下拉 / `<Seg>` 思考等级 / 超时毫秒），接入 `⌥ K` 全局搜索与四视口视觉验收。
+- **M5-B1（`a715e9d4`）：清除 `src/local/` 5 个旧自定义本地脚本槽位（保留托管 FFmpeg）**
+  - 彻底删除 `src/local/`（`tts` / `image` / `song` / `asr` / `video` 模板与执行网关）、旧 `/local/{status,template,trust,open,test}` 路由及前端旧「本地接口」卡片；完整保留托管 FFmpeg（`config.local.ffmpegPath`、`/local/ffmpeg/{status,install}`、`ManagedFfmpegCard`）与内置 MLX / MFLUX / Breeze / RVC 翻唱等原生本地能力；老配置旧字段静默忽略不报错。
+- **M5-B2a（`ae8e4b2d`）：16 项内置能力全部原生静态集成并连根移除旧 `modules` / `community` 后端**
+  - 新增 `src/host/builtin-features.js` 与 `src/host/builtin-feature-api.js`，静态直接装配 9 项通用内置能力（`stickers` / `voice` / `imagegen` / `song` / `video-understand` / `video` / `bili` / `image-recovery` / `input-rejection-notice`）与 7 项 QQ 平台特性（`qq-tools` / `qq-api` / `qzone-social` / `group-admin` / `contacts` / `profile` / `diary`），100% 保留业务功能与各自业务开关。
+  - 删除整套旧 `src/core/module*.js`、`src/core/community.js`、`src/features/module-routes.js`、`src/modules/{_template,API.md,kith.d.ts}` 及旧 `/modules/*`、`/community/*` 路由，彻底消除 `fork`、`.kith-cache` 快照、`rewriteImports` 与 5 秒磁盘轮询。
+- **M5-B2b（`475865b9`）：清理旧模块与旧模块库前端代码**
+  - 删除 `Modules.tsx`、`Market.tsx`、`types/modules.ts`、旧 `ExtPage` / `ext:` 动态标签页与旧模块库外链，精简 `pageModel.ts` 与样式并保留干净的 `系统 → 扩展` 导航槽位。
+- **M5-C1（`c41c01ac`）：全新全能力权限化用户扩展引擎（`~/Kith/extensions/<id>/`）**
+  - 新增 `src/extensions/{manifest,context,dispatch,engine}.js` 与 `src/features/extensions-routes.js`（11 条安全管理路由，写操作均受 `POST_ONLY` + `x-kith-extension: 1` 守卫）。
+  - 实现 9 项声明式权限硬门控（`tools` / `commands` / `hooks` / `timers` / `media` / `llm` / `mind` / `routes` / `ui`）、工具强制 `ext_<id>_` 前缀与子路由限定 `/kith/api/ext/<id>/...`（永不覆盖内置能力）、长度前缀确定性 SHA-256 TOFU 信任校验、APFS/ext4 大小写变体防软链逃逸、全局安全模式、单扩展超时与异常 fail-open 隔离、`.data/storage.json` `0o600` 原子存储与零密钥泄漏；按需扫描，彻底告别 5 秒轮询。
+- **M5-C2（本批收官）：全新桌面级「扩展」工作台与 v4.0.0 正式发布**
+  - 新增 `client/src/pages/Extensions.tsx`、`client/src/lib/extensions.ts` 与 `postExtension`（自动附带 `x-kith-extension: 1`）：支持扩展目录展示、全局安全模式开关、重新扫描、新建扩展脚手架、从本地目录导入、只读旧模块目录提示、权限审核与信任启用、启停/重载、声明式动作执行、声明式设置表单、无 `allow-same-origin` 的 `sandbox="allow-scripts"` 隔离扩展页面视图、行内二次确认删除卸载与快速开发指南。
+  - 接入 `⌥ K` 全局搜索与 3 个分区锚点，完成亮/暗 × 宽/窄四视口视觉实拍与空态/交互验收，同步全套双语文档与发布基线。
+
 ## 3.2.1
 
 ### 3.2.1（补齐 DSH 宿主兼容声明与修复跨平台祖先软链检测）

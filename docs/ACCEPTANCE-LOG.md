@@ -12,6 +12,20 @@ Air 与 Mini 的 purge 是同一份二进制：`lib/identity.js` 的 sha256 都�
 
 ---
 
+## v4.0.0 · Milestone 5 去人机味三层漏斗、原生大瘦身与全能力用户扩展引擎（M5-A1 ~ M5-C2 整期验收）
+
+- **变更范围**：
+  - **M5-A1（`d3a8266c`）**：新增 `chat.humanize` 配置、`usedTools` 追踪、源头轻引导与 `src/chat/humanize-rules.js` + `src/chat/humanize.js` 发前去人机味三层省 Token 漏斗（第 1 层 0ms 清洗与洗空防吞、第 2 层 0ms 4 大特征族打破短句盲区打分器 + 自定义套话联动 + 近 6 轮防复读、第 3 层单次精瘦判定补写默认匹配当前 provider 的 DeepSeek Flash + `low` 思考等级，超时/异常严格 fail-open）；
+  - **M5-A2（`f19900d7`）**：在 `client/src/pages/Group.tsx` 新增「发前去人机味自检」配置卡片（`qq-humanize`、懒加载 `/models` 指定模型、`<Seg>` 思考等级、超时设置），接入 `⌥ K` 全局搜索与四视口验收；
+  - **M5-B1（`a715e9d4`）**：彻底删除 `src/local/` 5 个旧自定义本地脚本槽位及旧 `/local/{status,template,trust,open,test}` 路由与前端页面，完整保留托管 FFmpeg（`config.local.ffmpegPath`、`/local/ffmpeg/{status,install}`、`ManagedFfmpegCard`）与内置 MLX/MFLUX/Breeze/翻唱能力；
+  - **M5-B2a（`ae8e4b2d`）**：新增 `src/host/builtin-features.js` + `src/host/builtin-feature-api.js` 原生静态集成 9 项通用能力与 7 项 QQ 平台特性共 16 项内置能力，连根删除旧 `src/core/module*.js`、`src/core/community.js`、`src/features/module-routes.js`、`src/modules/{_template,API.md,kith.d.ts}` 及旧 `/modules/*`、`/community/*` 路由，彻底移除 `fork`/`.kith-cache`/5 秒轮询；
+  - **M5-B2b（`475865b9`）**：删除前端 `Modules.tsx`、`Market.tsx`、`types/modules.ts`、旧 `ExtPage` / `ext:` 标签页与旧模块库外链，精简 `pageModel.ts` 与样式并保留 `系统 → 扩展` 导航槽位；
+  - **M5-C1（`c41c01ac`）**：构建全新权限化用户扩展引擎 `src/extensions/{manifest,context,dispatch,engine}.js` 与 11 条安全管理路由 `src/features/extensions-routes.js`（`~/Kith/extensions/<id>/`、9 项声明式权限硬门控、`ext_<id>_` 工具前缀、`/kith/api/ext/<id>/...` 子路由、长度前缀 SHA-256 TOFU 信任校验、APFS/ext4 防软链逃逸、全局安全模式、单扩展超时与 fail-open 隔离、`POST_ONLY` + `x-kith-extension: 1` 守卫、零密钥泄漏）；
+  - **M5-C2（本批收官）**：新增 `client/src/pages/Extensions.tsx`、`client/src/lib/extensions.ts` 与 `postExtension` 打造现代桌面级「扩展」工作台（安全模式、新建脚手架、本地导入、只读旧模块目录提示、权限审核与信任启用、启停/重载、声明式动作与配置、`sandbox="allow-scripts"` 禁同源沙箱视图、行内二次确认删除卸载与开发指南），接入 `⌥ K` 全局搜索与 3 个分区锚点，同步 `api-fixtures.json` / `state.live.json` / `panel-inventory.json` / `ui-preview.mjs` / `ui-shot.mjs`、全套双语文档与 `4.0.0` 版本号，完成亮/暗 × 宽（1360×900）/窄（640×900）四视口及空态/交互实拍复核（0 溢出、0 pageerror、对比度 `>= 4.83:1`、`iframeSandbox = "allow-scripts"`）。
+- **门禁与测试**：`build:client`、`inventory`（待审 0）、`typecheck`（0 error / 0 any / 0 @ts-*）、`lint`（0 warning / 0 error）、`arch:check`（0 violation）、`check`、`ui-shot.mjs`（`extensions` + 全量页面断言与四视口实拍复核）、`caffeinate -dimsu npm test`（全量 `test:fast` + 全量 `test:e2e`）与 `npm run verify -- --skip-remote` 100% 通过。
+
+---
+
 ## v3.2.1 · 补齐 `engines.dsh` 兼容声明与跨平台祖先软链检测修复
 
 - **变更范围**：

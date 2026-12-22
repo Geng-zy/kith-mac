@@ -39,8 +39,18 @@ import { MindMemory, Mood } from './pages/Mood'
 import { Overview } from './pages/Overview'
 import { Platforms } from './pages/Platforms'
 import { RuntimeEnv } from './pages/RuntimeEnv'
+import { Extensions } from './pages/Extensions'
 import { Security } from './pages/Security'
 import { binarySourceLabel, formatDiskBytes, summarizePackages, totalCacheBytes, venvStatusMeta } from './lib/runtimeEnv'
+import {
+  EXTENSION_PERMISSIONS,
+  extensionStatusMeta,
+  formatActionResult,
+  mergeExtensionSettings,
+  permissionMeta,
+  validateExtensionId,
+  validateExtensionSettings,
+} from './lib/extensions'
 
 export { inject, apply, KithPage, WhaleIcon }
 
@@ -102,12 +112,20 @@ export const __panelTest = {
   About,
   Backup,
   RuntimeEnv,
+  Extensions,
   Security,
   formatDiskBytes,
   summarizePackages,
   venvStatusMeta,
   binarySourceLabel,
   totalCacheBytes,
+  EXTENSION_PERMISSIONS,
+  extensionStatusMeta,
+  formatActionResult,
+  mergeExtensionSettings,
+  permissionMeta,
+  validateExtensionId,
+  validateExtensionSettings,
   Platforms,
   PaintGallery,
   useField,

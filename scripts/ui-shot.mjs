@@ -91,7 +91,7 @@ const STATES = [
   { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
   // 系统与扩展
   { page: 'runtime', empty: /危险命令|SSRF|防护|FFmpeg/ },
-  { page: 'extensions', empty: /原生集成|扩展|extensions/ },
+  { page: 'extensions', empty: /还没有发现自定义扩展|新建扩展|extensions/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'about', empty: /Kith|许可|来源/ },
@@ -407,10 +407,10 @@ try {
   const localCards = await page.locator('.ab-content .ab-card').count()
   check('FFmpeg：托管管理卡片渲染出来', localCards > 0, `卡片 ${localCards}`)
 
-  // 7) B7 扩展过渡页（原生能力已集成，等待全新扩展工作台）
+  // 7) B7 全新扩展工作台（权限化用户扩展引擎 + 安全模式 + 沙箱 UI）
   await open('page=extensions&state=live&mode=normal')
   const extText = (await page.textContent('.ab-content')) || ''
-  check('扩展页：原生集成过渡卡片渲染出来', /原生集成/.test(extText) && /~\/Kith\/extensions\//.test(extText), extText.slice(0, 120))
+  check('扩展页：扩展工作台与已发现扩展渲染出来', /扩展管理/.test(extText) && /已发现的扩展/.test(extText) && /安全模式/.test(extText), extText.slice(0, 140))
 
   // 8) Toast 挂在宿主层（模拟 shell.overlay）：只出现一份，且内容正确
   await open('page=logs&state=live&mode=normal')

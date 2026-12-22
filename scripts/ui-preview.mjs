@@ -210,6 +210,82 @@ window.fetch = async (url, init) => {
     window.__PREVIEW_RUNTIME_OVERVIEW__ = cur
     return JSON_OK({ ok: true, id: hit.id, removedPath: hit.path, freedBytes, message: '已卸载 ' + hit.label + '（模型权重与用户数据已完整保留）' })
   }
+  if (path.startsWith('/extensions/list')) {
+    const baseExt = window.__PREVIEW_EXTENSIONS__
+      || (state === 'empty' ? window.__PREVIEW_EMPTY_API__['/extensions/list'] : fixtures['/extensions/list'])
+    return JSON_OK(JSON.parse(JSON.stringify(baseExt || { ok: true, dir: '/Users/kith/Kith/extensions', safeMode: false, list: [], legacyModulesNotice: { exists: false, dir: '', count: 0, names: [] } })))
+  }
+  if (path.startsWith('/extensions/ui')) {
+    const id = new URLSearchParams(path.split('?')[1] || '').get('id') || ''
+    const uiFix = fixtures['/extensions/ui'] || {}
+    if (uiFix && uiFix[id]) return JSON_OK({ ok: true, id, html: uiFix[id] })
+    return JSON_OK({ ok: true, id, html: '<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:16px"><h3>扩展沙箱预览</h3><p>ID: ' + id + '</p></body>' })
+  }
+  if (path.startsWith('/extensions/')) {
+    const hdr = init && init.headers ? (init.headers['x-kith-extension'] || init.headers['X-Kith-Extension']) : ''
+    if (hdr !== '1') return JSON_OK({ ok: false, message: '请从面板发起操作' })
+    let body = {}
+    if (init && init.body) { try { body = JSON.parse(String(init.body)) || {} } catch {} }
+    const cur = window.__PREVIEW_EXTENSIONS__
+      || JSON.parse(JSON.stringify((state === 'empty' ? window.__PREVIEW_EMPTY_API__['/extensions/list'] : fixtures['/extensions/list']) || { ok: true, dir: '/Users/kith/Kith/extensions', safeMode: false, list: [], legacyModulesNotice: { exists: false, dir: '', count: 0, names: [] } }))
+    const list = cur.list || (cur.list = [])
+    if (path === '/extensions/safe-mode') {
+      cur.safeMode = Boolean(body.enabled)
+      for (const it of list) {
+        if (cur.safeMode) it.status = 'safe-mode'
+        else if (!it.trustedHash) it.status = 'untrusted'
+        else if (it.trustedHash !== it.hash) it.status = 'changed'
+        else it.status = it.enabled ? 'enabled' : 'disabled'
+      }
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, safeMode: cur.safeMode, list, message: cur.safeMode ? '已开启扩展安全模式' : '已关闭扩展安全模式' })
+    }
+    if (path === '/extensions/reload') {
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, list, message: body.id ? '已重载扩展 ' + body.id : '已重新扫描扩展目录' })
+    }
+    if (path === '/extensions/create') {
+      const id = String(body.id || '').trim()
+      const item = { id, dir: cur.dir + '/' + id, status: 'untrusted', manifest: { id, name: String(body.name || id), version: '0.1.0', description: String(body.description || '自定义 Kith 扩展'), entry: 'index.mjs', permissions: ['tools', 'commands'], settings: [{ key: 'greeting', label: '招呼语', type: 'string', default: '你好呀' }], actions: [{ id: 'ping', label: '测试动作' }] }, hash: 'a'.repeat(64), trustedHash: '', enabled: false, lastError: '', startedAt: 0, settings: { greeting: '你好呀' }, hasUi: false }
+      list.unshift(item)
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, item, message: '已创建扩展脚手架「' + id + '」（待信任启用）' })
+    }
+    if (path === '/extensions/import') {
+      const id = 'imported-demo'
+      const item = { id, dir: cur.dir + '/' + id, status: 'untrusted', manifest: { id, name: '本地导入示例', version: '1.0.0', description: '从 ' + String(body.sourcePath || '') + ' 导入', entry: 'index.mjs', permissions: ['tools'], settings: [], actions: [] }, hash: 'b'.repeat(64), trustedHash: '', enabled: false, lastError: '', startedAt: 0, settings: {}, hasUi: false }
+      list.unshift(item)
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, item, message: '已导入扩展「' + id + '」（待信任启用）' })
+    }
+    if (path === '/extensions/trust') {
+      const hit = list.find((x) => x.id === body.id)
+      if (hit) { hit.status = 'enabled'; hit.enabled = true; hit.trustedHash = hit.hash; hit.lastError = '' }
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, item: hit || null, message: '已信任并启用扩展「' + body.id + '」' })
+    }
+    if (path === '/extensions/toggle') {
+      const hit = list.find((x) => x.id === body.id)
+      if (hit) { hit.enabled = Boolean(body.enabled); hit.status = hit.enabled ? 'enabled' : 'disabled' }
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, item: hit || null, message: body.enabled ? '已启用' : '已停用' })
+    }
+    if (path === '/extensions/config') {
+      const hit = list.find((x) => x.id === body.id)
+      if (hit && body.values && typeof body.values === 'object') hit.settings = { ...(hit.settings || {}), ...body.values }
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, settings: hit?.settings || {}, message: '已保存扩展配置' })
+    }
+    if (path === '/extensions/action') {
+      return JSON_OK({ ok: true, result: { ok: true, message: '动作 ' + String(body.action || '') + ' 执行成功' } })
+    }
+    if (path === '/extensions/delete') {
+      if (body.confirm !== true) return JSON_OK({ ok: false, message: '删除扩展需要显式确认（confirm: true）' })
+      cur.list = list.filter((x) => x.id !== body.id)
+      window.__PREVIEW_EXTENSIONS__ = cur
+      return JSON_OK({ ok: true, message: '已删除扩展「' + body.id + '」' })
+    }
+  }
   if (fixtures[path.split('?')[0]]) return JSON_OK(state === 'empty' ? window.__PREVIEW_EMPTY_API__[path.split('?')[0]] || fixtures[path.split('?')[0]] : fixtures[path.split('?')[0]])
   if (path.startsWith('/persona/get')) {
     const id = new URLSearchParams(path.split('?')[1] || '').get('id') || 'default'
@@ -316,6 +392,13 @@ const boot = async () => {
       venvs: [],
       models: [],
       caches: [],
+    },
+    '/extensions/list': {
+      ok: true,
+      dir: '/Users/kith/Kith/extensions',
+      safeMode: false,
+      list: [],
+      legacyModulesNotice: { exists: false, dir: '/Users/kith/.dsh/plugins-data/kith/modules', count: 0, names: [] },
     },
   }
   renderPanel()

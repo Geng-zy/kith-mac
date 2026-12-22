@@ -244,10 +244,16 @@
     "id": "extensions",
     "label": "扩展",
     "cards": [
-      "扩展"
+      "扩展管理",
+      "已发现的扩展",
+      "快速开发指南"
     ],
-    "rows": 0,
-    "folds": [],
+    "rows": 4,
+    "folds": [
+      "ext-overview:扩展管理",
+      "ext-installed:已发现的扩展",
+      "ext-guide:快速开发指南"
+    ],
     "empty": []
   },
   {

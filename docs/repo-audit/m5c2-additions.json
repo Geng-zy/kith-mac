@@ -1,0 +1,16 @@
+[
+  {
+    "path": "client/src/lib/extensions.ts",
+    "area": "client",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "148 行，0 运行时依赖、0 any / 0 @ts-*；提供用户扩展工作台纯逻辑辅助（扩展 ID 合法性与原型键校验、6 种状态语义徽章映射、9 项声明式权限中文标签与说明、声明式设置默认值合并与输入校验、动作结果格式化、可复制 manifest.json 与 index.mjs 快速开发模板）；被 client/src/pages/Extensions.tsx 与 client/src/index.ts 引用，由 test/unit/client-extensions.test.js 覆盖验证。"
+  },
+  {
+    "path": "client/src/pages/Extensions.tsx",
+    "area": "client",
+    "owner": "extensions",
+    "verdict": "keep",
+    "evidence": "723 行，0 内联 style、0 #hex 颜色字面量、0 any / 0 @ts-*；完整对接 M5-C1 11 条 /extensions/* 安全接口，实现现代桌面级「系统 → 扩展」三卡片工作台（扩展管理与全局安全模式/新建脚手架/本地导入/只读旧模块目录提示、已发现扩展卡片的权限审阅/信任启用/启停重载/声明式动作与配置/严格 sandbox=\"allow-scripts\" 禁同源沙箱视图/ConfirmInline 行内二次确认卸载、快速开发指南）；由 client/src/pages/HubPages.tsx 挂载，经四视口实拍复核与 test/unit/client-extensions.test.js、test/client-css.test.js、test/client-tokens.test.js 验证通过。"
+  }
+]

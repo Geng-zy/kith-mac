@@ -40,6 +40,15 @@ export const postRuntime = <T extends object = Record<string, unknown>>(p: strin
     ...(o.signal ? { signal: o.signal } : {}),
   })
 
+/** 权限化用户扩展写接口专用请求：附带 x-kith-extension: 1 面板来源校验头。 */
+export const postExtension = <T extends object = Record<string, unknown>>(p: string, body?: unknown, o: ApiGetOptions = {}): Promise<ApiResponse<T>> =>
+  requestJson<T>(p, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-kith-extension': '1' },
+    body: JSON.stringify(body || {}),
+    ...(o.signal ? { signal: o.signal } : {}),
+  })
+
 export const clipboard = async (text: string): Promise<boolean | void> => {
   const p = primitives()
   return p.writeClipboard?.(text)

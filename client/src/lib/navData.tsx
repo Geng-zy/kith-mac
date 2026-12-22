@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python FFmpeg 运行环境 磁盘 占用 缓存 清理 卸载 uv venv' },
-    { id: 'extensions', label: '扩展', search: '扩展 插件 自定义' },
+    { id: 'extensions', label: '扩展', search: '扩展 插件 自定义 安全模式 新建 导入 信任 工具 命令 钩子 定时' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
     { id: 'about', label: '关于', search: '版本 更新 镜像 仓库 手册 许可 鸣谢 开源 检查新版本 升级 重启' },
@@ -167,7 +167,11 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['runtime-venvs', '托管运行环境', 'venv 虚拟环境 检查 修复 卸载 mind imagegen song voice'],
     ['runtime-caches', '缓存与临时文件', 'uv hf 下载 缓存 清理 释放空间'],
   ],
-  extensions: [],
+  extensions: [
+    ['ext-overview', '扩展管理', '扩展目录 安全模式 重新扫描 新建 导入 脚手架 旧模块'],
+    ['ext-installed', '已发现的扩展', '信任 启用 停用 重载 权限 沙箱页面 动作 配置 删除 卸载'],
+    ['ext-guide', '快速开发指南', 'manifest.json index.mjs 权限速查 示例 模板 开发'],
+  ],
   backup: [
     ['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'],
     ['backup-restore', '从备份恢复', '导入 换电脑 还原'],

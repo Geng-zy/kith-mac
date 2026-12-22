@@ -59,13 +59,13 @@ test('当前页与正文组件：内置页用 TAB_CONTENT，about 在系统分�
   assert.equal(systemGroup.pages.at(-1).id, 'about', '系统分组末尾包含 about 导航项')
   const extNav = systemGroup.pages.find((p) => p.id === 'extensions')
   assert.equal(extNav?.label, '扩展')
-  assert.equal(extNav?.search, '扩展 插件 自定义')
+  assert.equal(extNav?.search, '扩展 插件 自定义 安全模式 新建 导入 信任 工具 命令 钩子 定时')
 
   const legacyNow = buildPageModel({ tabs, tab: 'now', draft: {}, cfg: {}, dirty: false })
   assert.equal(legacyNow.current.id, 'mind', '旧路由 now 自动映射到合并页 mind')
 
   const legacyMods = buildPageModel({ tabs, tab: 'modules', draft: {}, cfg: {}, dirty: false })
-  assert.equal(legacyMods.current.id, 'extensions', '旧路由 modules 平滑映射到扩展过渡页')
+  assert.equal(legacyMods.current.id, 'extensions', '旧路由 modules 平滑映射到扩展页')
   assert.equal(legacyMods.body, 'ExtensionsHub')
 
   const fallback = buildPageModel({ tabs, tab: '没有这一页', draft: {}, cfg: {}, dirty: false })

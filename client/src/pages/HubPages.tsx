@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Card } from '../components/Primitives'
 import { Empty } from '../components/StateViews'
 import { cx } from '../lib/format'
 import { modOn, sectionSubTabFor } from '../lib/navData'
 import type { JumpTarget, TabPageProps } from '../types'
 import { Asr } from './Asr'
+import { Extensions } from './Extensions'
 import { ImageGen } from './ImageGen'
 import { Knowledge } from './Knowledge'
 import { LocalApi } from './LocalApi'
@@ -273,22 +273,5 @@ export function RuntimeHub(props: TabPageProps) {
 }
 
 export function ExtensionsHub(props: TabPageProps) {
-  const activeCount = (props.st.modules || []).filter((m) => Boolean(m.running)).length
-  return (
-    <div id="extensions" className="ab-grid">
-      <Card
-        title="扩展"
-        desc="原 16 项内置能力已全部原生集成到对应页面；全新的安全用户扩展系统（~/Kith/extensions/）即将上线。"
-      >
-        <p className="ab-muted">
-          语音、翻唱、生图、生视频、表情包、Bilibili、QQ 空间与群管等内置能力现已随主程序原生运行，直接在对应功能页开启各自的业务开关即可使用。
-        </p>
-        <div className="ab-note ab-mt-3">
-          {activeCount > 0
-            ? `当前已有 ${activeCount} 项原生内置能力在线运行。后续版本将在此提供面向 ~/Kith/extensions/ 的全新扩展工作台。`
-            : '后续版本将在此提供面向 ~/Kith/extensions/ 的全新扩展工作台。'}
-        </div>
-      </Card>
-    </div>
-  )
+  return <Extensions toast={props.toast} />
 }

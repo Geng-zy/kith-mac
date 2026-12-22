@@ -6,10 +6,10 @@
 
 **面向 Apple Silicon macOS 与 DeepSeek Harness（`desktop` / `web` / `headless`）的全功能多平台 AI 伙伴插件。**
 
-8 大通讯平台按需接入 · 跨平台统一心智（SQLite v5 + 视觉记忆）· 节气节日与安全联网 · 16GB MFLUX 多模型生图 · 豆包 / Fish / Edge 语音 · Bilibili · Node 24 零运行时依赖
+8 大通讯平台按需接入 · 跨平台统一心智（SQLite v5 + 视觉记忆）· 发前去人机味三层漏斗 · 16 项内置能力原生集成 · 权限化用户扩展引擎 · 16GB MFLUX 多模型生图 · Node 24 零运行时依赖
 
 [![Release](https://img.shields.io/github/v/release/Geng-zy/kith-mac?style=flat-square&label=release)](https://github.com/Geng-zy/kith-mac/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-2113%20passing-0f766e?style=flat-square)](#开发与测试)
+[![Tests](https://img.shields.io/badge/tests-2084%20passing-0f766e?style=flat-square)](#开发与测试)
 [![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-0f766e?style=flat-square)](package.json)
 [![Lint](https://img.shields.io/badge/oxlint-0%20warnings-0f766e?style=flat-square)](#开发与测试)
@@ -24,7 +24,7 @@
 
 ## 这是什么
 
-**Kith** 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（简称 DSH）在 Apple Silicon macOS 上的深度增强分支，完整兼容 `desktop`、`web` 与 `headless` 三种运行形态。它将聊天平台接入、长期记忆与人格演化、主动搭话与提醒、语音合成/识别、表情与生图、RVC 翻唱、视频理解/生成以及 Bilibili 模块整合于同一个 **Porcelain / Obsidian + Deep Sea Teal** 现代桌面工作台之中，并让所有接入平台共享同一套心智核心。
+**Kith** 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（简称 DSH）在 Apple Silicon macOS 上的深度增强分支，完整兼容 `desktop`、`web` 与 `headless` 三种运行形态。它将聊天平台接入、发前去人机味自然口语漏斗、长期记忆与人格演化、主动搭话与提醒、语音合成/识别、表情与生图、RVC 翻唱、视频理解/生成、Bilibili 能力与权限化用户扩展系统整合于同一个 **Porcelain / Obsidian + Deep Sea Teal** 现代桌面工作台之中，并让所有接入平台共享同一套心智核心。
 
 ```text
 DeepSeek Harness (desktop / web / headless)
@@ -38,9 +38,10 @@ DeepSeek Harness (desktop / web / headless)
           │     ├── 企业微信 (AES-256-CBC Webhook / 可选 WS 中继)
           │     ├── 微信 ClawBot (iLink QR 扫码 · 0o600 凭据隔离)
           │     └── 通用 Bridge (出站 WS / HMAC Webhook)
-          └── Shared Mind, Media & Modules
+          └── Shared Mind, Native Features & Permissioned Extensions
                 ├── 心智核心 (SQLite Schema v5 · FTS5 · SAVEPOINT · 生活日志/线索/共梗 · 跨平台身份绑定)
-                ├── 9 大内置模块 (stickers · voice · imagegen · song · video-understand · video · bili · image-recovery · input-rejection-notice)
+                ├── 16 项原生内置能力 (9 项通用能力 + 7 项 QQ 特性，零动态扫描/零轮询) + 发前去人机味三层漏斗
+                ├── 用户扩展引擎 (~/Kith/extensions/<id>/ · 9 项权限门控 · SHA-256 TOFU 信任 · 安全模式)
                 └── 24/7 加固底座 (原子/durable 落盘 · 日志磁盘上限 · SSRF/CSRF · Webhook 防重放)
 ```
 
@@ -62,7 +63,8 @@ DeepSeek Harness (desktop / web / headless)
 | **微信 ClawBot** | iLink 扫码登录（统一 `core.qr` + `0o600` 凭据隔离） | 长轮询收发、引用回复、图文文件、SILK/FFmpeg 语音转码优雅降级、失效自动暂停 | `平台 → 微信 ClawBot` |
 | **通用 Bridge** | 出站 WebSocket / `HMAC-SHA256` Webhook | 标准 JSON 双向桥接协议、禁重定向出站 POST，方便接入自建或第三方网关 | `平台 → 通用 Bridge` |
 
-- 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），并统一 `draw_image`、`song_cover`、`generate_video`、`group_admin` 等跨平台标准工具名（模块模拟测试器仍向后兼容 `qq_*` 别名），能力不足的平台自动优雅降级。
+- 渠道层在原有 15 项基础 `caps` 上扩展 **L2 能力矩阵**（`features` / `can` / `require`），将 9 项通用能力与 7 项 QQ 特性共 **16 项内置能力全部原生静态集成**（零动态 `fork` / 零 5 秒磁盘轮询），统一 `draw_image`、`song_cover`、`generate_video`、`group_admin` 等跨平台标准工具名，能力不足的平台自动优雅降级。
+- **发前「去人机味」三层省 Token 漏斗（`chat.humanize`）**：覆盖文本与语音气泡，第 1 层 0ms 规则清洗客服尾壳、网文括号/星号舞台动作与列表编号（洗空自动补写绝不吞消息）；第 2 层 0ms 打分器覆盖 DeepSeek 装深沉/霸总旁白、「不是…而是…」、网文语擦、AI 客服汇报 4 大特征族，联动自定义套话屏蔽词与近 6 轮防复读（自然短闲聊 0ms / 0 token 直通）；第 3 层单次精瘦「判定 + 自然口语补写」默认优先匹配当前聊天 provider 的 DeepSeek Flash + `low` 思考等级，超时/异常严格 fail-open 原样放行，改写后人话同步落入历史与心智记忆。
 
 ### 2. 心智长期记忆（SQLite Schema v5）、自主生活与跨平台身份绑定
 - **SQLite Schema v5 + 视觉记忆与事务加固**：开启 `foreign_keys = ON`、`cache_size = -16000`、`temp_store = MEMORY`；新增 `life_threads`、`shared_lore`、`inner_journal` 与 `visual_memories`（支持聊天非表情包图、QQ 短视频关键帧与空间好友动态配图，默认每日 30 条上限且严格按会话隔离召回），配合部分表达式索引、嵌套 `SAVEPOINT`、向量缓存 LIFO 回滚恢复与快照/停机自动 `WAL TRUNCATE`；支持在「系统 → 备份与恢复」一键「全新开养」（先自动建兜底快照，仅清记忆与关系、完整保留人格卡与设置）。
@@ -72,13 +74,13 @@ DeepSeek Harness (desktop / web / headless)
 - **屏幕外自主生活与主动关心**：空闲时由本地 MLX 小模型（或启发式兜底，零远程费用）自主逛 B 站、自主画画/翻唱并记入「生活日志」，支持面板一键管理「持续关心的近况」；内置 `set_reminder` / `close_reminder`、主动找人具象由头与退避节流、以及可选的熟人/群聊轻破冰（`motivation.proactiveSocial`，默认关，严格零私密泄露）。
 - **跨平台身份绑定**：支持「心智 → 关系」10 分钟高熵绑定码（单次消费、防爆破锁定、防接管）或人工关联/事务级解绑，将 QQ 与其他平台同一联系人的记忆与关系合并延续，并保持私聊隐私隔离。
 
-### 3. Bilibili 模块与多后端视频理解 / 生成
-- **Bilibili 内置模块（`bili`）**：统一 `core.qr` 扫码登录（`0o600` 本地存储，遇到 `-101/-111/-352/-412` 自动暂停保护）、WBI 签名与官方域名白名单 SSRF 防护（含 `b23.tv` 短链展开）、`bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` 工具、字幕/热门弹幕/热评提取、群聊单队列冷却防刷屏及分页截图相册。
-- **视频理解管线（`video-understand`）**：三级递进策略（平台原生字幕直读 → 音轨 ASR 转写 → 托管 FFmpeg 抽帧 VLM 分析），带内容哈希缓存与体积/时长限制。
-- **多后端生视频（`video`）**：支持 `local` 本地脚本、MiniMax Hailuo 与通用自定义异步 HTTP；远程计费调用默认经过发起人聊天确认或面板放行，支持可选提示词扩写与生成后 4 帧 VLM 自动自检。
+### 3. Bilibili、视频理解/生成与权限化用户扩展引擎
+- **Bilibili 原生能力（`bili`）**：统一 `core.qr` 扫码登录（`0o600` 本地存储，遇到 `-101/-111/-352/-412` 自动暂停保护）、WBI 签名与官方域名白名单 SSRF 防护（含 `b23.tv` 短链展开）、`bili_inspect_video` / `bili_search` / `bili_share` / `bili_dynamic` 工具、字幕/热门弹幕/热评提取、群聊单队列冷却防刷屏及分页截图相册。
+- **视频理解与生视频（`video-understand` / `video`）**：三级递进视频理解（平台原生字幕直读 → 音轨 ASR 转写 → 托管 FFmpeg 抽帧 VLM 分析，带内容哈希缓存）；生视频支持 MiniMax Hailuo 与通用自定义异步 HTTP，远程计费调用默认经发起人聊天确认或面板放行，支持提示词扩写与生成后 4 帧 VLM 自检。
+- **全新权限化用户扩展引擎（`~/Kith/extensions/<id>/`）**：将 `manifest.json` + `index.mjs` 放入 `~/Kith/extensions/<id>/` 即可按需扩展工具、命令、消息钩子、定时器、媒体发送、LLM 提示、受控心智接口、`/kith/api/ext/<id>/*` 子路由与自定义页面。严格实行 **9 项声明式权限硬门控**、工具强制 `ext_<id>_` 前缀（绝不覆盖内置能力）、**SHA-256 TOFU 信任校验**（代码改动自动暂停待重验）、全局安全模式、单扩展超时/异常 fail-open 隔离与无 `allow-same-origin` 的 `sandbox="allow-scripts"` 隔离页面视图；在面板「**系统 → 扩展**」一站式新建脚手架、导入、审核权限、信任启停、配置参数与行内二次确认卸载。
 
 ### 4. 多引擎语音、生图、表情库与 RVC 翻唱
-- **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Kith/pyenv`，与翻唱解耦）、macOS 系统 `say`、自定义 HTTP TTS 与本地脚本；ASR 支持平台自带转文字、云端 ASR 与本地脚本，支持语音条变声（TTS + RVC）。
+- **语音合成与识别**：内置 **火山引擎 / 豆包 v3**（Seed-TTS 1.0/2.0 自动匹配与预置音色列表）、**Fish Audio**（多 Key 池轮询冷却与余额查询）、**Breeze**、**Edge-TTS**（自动探测复用已有 `Applio/.venv` 或独立轻量 `~/Kith/pyenv`，与翻唱解耦）、macOS 系统 `say` 与自定义 HTTP TTS；ASR 支持平台自带转文字与云端 ASR，支持语音条变声（TTS + RVC）。
 - **生图与本地推理**：支持 `openai`、`seedream`、`xai`、`gemini`、`sensenova`、`comfyui`（Direct Workflow）、`custom`、`codex` 与 Apple Silicon `local`（MFLUX 多模型预设：`Z-Image-Turbo` 16GB 推荐 / `FLUX.2-klein` 轻快 / `Qwen Image 2.1` 支持改画，支持 `auto` / `hf-mirror` / 魔搭 `modelscope` / Hugging Face 多源下载、`truststore` 防 SSL 断连、自定义仓库或本机目录与 `.safetensors` 画风 LoRA），配合「她的形象」多图参考与画作库。
 - **本地小模型（MLX）与统一运行环境治理**：支持一键在 `~/Kith/mind` 部署 `Qwen3.5-9B-mlx4` 用于空闲念头推理；共享底座 `uv 0.13.7` 与托管 `Python 3.13.18` 统一收口于 `~/Kith/runtime/`（老用户升级后首次启动自动零软链搬迁并原地修正全部 venv），跨 5 套受管 venv 强对齐公共包以利用 macOS APFS 零拷贝共享，统一下载缓存至 `~/Kith/cache/{uv,hf}`、优先复用托管/系统 FFmpeg（`~/Kith/bin/ffmpeg`）；可在面板「**系统 → 安全与本地运行 → 运行环境**」一站式查看底座/环境/模型/缓存磁盘占用、触发一键修复、安全清理白名单缓存或行内二次确认卸载单个虚拟环境（绝不误删模型权重与心智数据）。
 - **翻唱（`song`）**：网易云搜歌下载（Node 24 原生分块断点下载 + 镜像兜底）→ `audio-separator`（默认 Leap Xe Roformer）人声伴奏分离 → `Applio` RVC 变声与混音 → 语音条发送；面板支持六组件自检、音色导入与取消进行中任务。
@@ -107,7 +109,7 @@ dsh plugin --profile desktop add https://github.com/Geng-zy/kith-mac/releases/la
 > 升级提示：若此前已通过该命令安装过，再次用 `dsh-kith-latest.tgz` 命令行升级时请加上 `--force`（避免命中 `pnpm` URL 缓存），或直接在 Kith 面板「系统 → 关于」点击一键更新。
 
 ### 方式二：下载 GitHub Release 离线 `.tgz` 安装
-1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-3.2.0.tgz`（或 `dsh-kith-latest.tgz`）。
+1. 在 [Releases](https://github.com/Geng-zy/kith-mac/releases/latest) 下载 `dsh-kith-4.0.0.tgz`（或 `dsh-kith-latest.tgz`）。
 2. （建议）升级前先在面板「**系统 → 备份与恢复**」导出一份完整备份，或打包保留 `~/.dsh/plugins-data/kith/`。
 3. 先 `⌘ + Q` 退出 DeepSeek Harness 桌面端，再使用 DSH CLI 离线安装（零外部运行依赖，离线直接完成）：
    ```bash
@@ -165,10 +167,10 @@ dsh plugin --profile desktop add ./dsh-kith-*.tgz
 <img src="docs/screenshots/kith-stickers.png" alt="视觉创作 · 表情包" width="100%">
 <img src="docs/screenshots/kith-song.png" alt="语音与翻唱 · 六组件体检" width="100%">
 
-<p><strong>系统运维、安全运行与扩展管理</strong> · 备份与恢复、安全与本地运行（SSRF/浏览器/本地模型/FFmpeg/运行环境盘点与清理）、扩展与模块管理</p>
+<p><strong>系统运维、安全运行与扩展管理</strong> · 备份与恢复、安全与本地运行（SSRF/浏览器/本地模型/FFmpeg/运行环境盘点与清理）、权限化用户扩展工作台</p>
 <img src="docs/screenshots/kith-backup.png" alt="备份与恢复" width="100%">
 <img src="docs/screenshots/kith-security.png" alt="安全与本地运行" width="100%">
-<img src="docs/screenshots/kith-modules.png" alt="扩展与模块" width="100%">
+<img src="docs/screenshots/kith-modules.png" alt="权限化用户扩展工作台" width="100%">
 
 <p><strong>三态与响应式</strong> · 就地错误块（可重试）、教学式空态与 620px 桌面窄窗布局</p>
 <img src="docs/screenshots/kith-error-state.png" alt="错误态" width="100%">
@@ -184,17 +186,17 @@ dsh plugin --profile desktop add ./dsh-kith-*.tgz
 ```text
 kith-mac/
   src/
-    host.js & host/           组合根、配置热反应、渠道接线、Web/Webhook 路由、停机收尾
-    core/                     配置归一化、原子/durable 存储、logger、qr、tools-managed、python/uv、modules 内核、backup
-    channels/                 ChannelManager、L2 能力矩阵、shared 传输/加密底座，及 8 平台适配器（QQ 扩展收口在 qq/features/）
-    chat/                     聊天中枢、回合状态机、长会话压缩、秘书闸、输出护栏、JSONL 流水
+    host.js & host/           组合根、16 项内置能力静态装配（builtin-features）、配置热反应、渠道接线、Web/Webhook 路由、停机收尾
+    core/                     配置归一化、原子/durable 存储、logger、qr、tools-managed、runtime-manifest/migrate、backup
+    channels/                 ChannelManager、L2 能力矩阵、shared 传输/加密底座，及 8 平台适配器（7 项 QQ 特性收口在 qq/features/）
+    chat/                     聊天中枢、回合状态机、长会话压缩、秘书闸、发前去人机味三层漏斗（humanize*）、输出护栏、JSONL 流水
     mind/                     心智核心（SQLite Schema v5 · FTS5 · SAVEPOINT · 视觉记忆 · 身体/情绪/性格/关系/记忆）
     mind-adapter/             DSH 心智对接层、显式提醒、跨平台身份绑定、本地 MLX 模型管理
-    modules/                  9 大内置模块（stickers/voice/imagegen/song/video-understand/video/bili/image-recovery/input-rejection-notice）与 API 契约
-    features/                 知识库、画作库、生图多后端、本地 MFLUX、通知与面板路由
+    modules/                  9 项原生通用内置能力（stickers/voice/imagegen/song/video-understand/video/bili/image-recovery/input-rejection-notice）
+    extensions/               全新权限化用户扩展引擎（manifest/context/dispatch/engine · SHA-256 TOFU · 9 项权限门控 · 安全模式）
+    features/                 知识库、画作库、生图多后端、本地 MFLUX、运行环境盘点、扩展管理路由、通知与面板路由
     voice/                    豆包 v3、Fish Audio、Edge-TTS、Breeze、ASR、HTTP TTS 与多 Key 池
     song/                     网易云 weapi + Node 24 原生下载器、separator_run.py + pipeline/*.py、Applio 安装/裁剪与缓存清理
-    local/                    本地自定义脚本网关与模板（tts/asr/image/song-convert/video）
     security/                 危险命令确认、审批中继、SSRF 与出站安全过滤
     persona/                  人格卡管理与默认人格
     integration/              通用宿主工具边界（host-tools.js）
@@ -202,7 +204,7 @@ kith-mac/
     src/                      全量严格 TypeScript + React TSX + 现代 CSS（tokens / container queries / nesting）
     client.js                 esbuild 单文件打包产物（外部化 react 与宿主 primitives）
   scripts/                    build-client、run-tests、check-syntax、repo-inventory、ui-preview、ui-shot、verify-release
-  test/                       并行单测套件 + 串行 E2E（共 2113 个离线用例，含 mind-replay / privacy 回放测试）
+  test/                       并行单测套件 + 串行 E2E（共 2084 个离线用例，含 mind-replay / privacy 回放测试）
   docs/                       用户手册、架构设计、模块开发教程、UI 基线与审计清单
 ```
 
@@ -237,11 +239,11 @@ node scripts/verify-release.mjs --skip-remote
 
 | 路径 | 内容说明 |
 | --- | --- |
-| `~/.dsh/plugins-data/kith/` | 配置文件 `config.json`（含脱敏凭据字段）、心智数据库 `mind/mind.sqlite`、知识库、表情库、模块与日志（含 `0o600` 扫码凭据） |
-| `~/Kith/` | 默认聊天工作区（`qq-chats`）、共用缓存目录（`cache/uv`、`cache/hf`）、托管 FFmpeg（`bin/ffmpeg`）、本地 MLX/MFLUX/Edge-TTS/RVC 环境 |
+| `~/.dsh/plugins-data/kith/` | 配置文件 `config.json`（含脱敏凭据字段）、心智数据库 `mind/mind.sqlite`、知识库、表情库与日志（含 `0o600` 扫码凭据） |
+| `~/Kith/` | 默认聊天工作区（`qq-chats`）、用户扩展目录（`extensions/<id>/`）、共享底座（`runtime/`）、共用缓存（`cache/uv`、`cache/hf`）、托管 FFmpeg（`bin/ffmpeg`）与本地 MLX/MFLUX/Edge-TTS/RVC 环境 |
 
 - 所有 Bot Token、API Key、Webhook Secret、扫码凭据、WebDAV / Gitee 密码绝不以明文回传前端面板并在日志与报错路径中统一脱敏。
-- 管理端 HTTP 与外部 Webhook 路由分离，默认仅允许本机回环访问，反代部署需显式开启并配合可信代理与鉴权；第三方插件与自写模块同进程运行，安装前请核对其来源与能力声明。
+- 管理端 HTTP 与外部 Webhook 路由分离，默认仅允许本机回环访问，反代部署需显式开启并配合可信代理与鉴权；`~/Kith/extensions/` 下的用户扩展默认处于未信任状态，需审核权限并手动信任（SHA-256 锁定）后才会加载，且随时可通过「安全模式」一键暂停。
 
 ---
 
@@ -250,4 +252,4 @@ node scripts/verify-release.mjs --skip-remote
 本仓库由 [Geng-zy](https://github.com/Geng-zy) 维护，最初 fork 自 [aureth-labs/dsh-kith](https://github.com/aureth-labs/dsh-kith) `v1.2.0` 并在 `ag-optimize` 分支完成全栈 TypeScript 架构重构、Porcelain/Obsidian 桌面重设计与 8 平台能力扩展。
 
 - 许可证：[MIT](LICENSE) · 第三方素材与组件声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-- 文档导航：[使用手册](docs/USER-MANUAL.md) · [功能与实现](docs/FEATURES-AND-IMPLEMENTATION.md) · [设计要点](docs/DESIGN.md) · [外部验收清单](docs/EXTERNAL-ACCEPTANCE.md) · [模块开发教程](docs/MODULE-TUTORIAL.md) · [扩展 API 契约](src/modules/API.md) · [宿主兼容判定](docs/HOST-COMPAT.md) · [更新记录](CHANGELOG.md)
+- 文档导航：[使用手册](docs/USER-MANUAL.md) · [功能与实现](docs/FEATURES-AND-IMPLEMENTATION.md) · [设计要点](docs/DESIGN.md) · [外部验收清单](docs/EXTERNAL-ACCEPTANCE.md) · [扩展开发说明](docs/MODULE-TUTORIAL.md) · [宿主兼容判定](docs/HOST-COMPAT.md) · [更新记录](CHANGELOG.md)

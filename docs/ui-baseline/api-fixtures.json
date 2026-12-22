@@ -12269,5 +12269,154 @@
         "bytes": 0
       }
     ]
+  },
+  "/extensions/list": {
+    "ok": true,
+    "dir": "/Users/kith/Kith/extensions",
+    "safeMode": false,
+    "list": [
+      {
+        "id": "daily-brief",
+        "dir": "/Users/kith/Kith/extensions/daily-brief",
+        "status": "enabled",
+        "manifest": {
+          "id": "daily-brief",
+          "name": "晨间简报助手",
+          "version": "1.2.0",
+          "description": "每天早上按天气与日程生成一段口语化晨间提醒，并提供面板预览卡片。",
+          "author": "Kith Labs",
+          "entry": "index.mjs",
+          "permissions": [
+            "tools",
+            "timers",
+            "media",
+            "routes",
+            "ui"
+          ],
+          "ui": "panel.html",
+          "settings": [
+            {
+              "key": "city",
+              "label": "所在城市",
+              "type": "string",
+              "default": "上海",
+              "description": "用于天气与体感播报"
+            },
+            {
+              "key": "maxItems",
+              "label": "最多播报条数",
+              "type": "number",
+              "default": 3,
+              "description": "保持口语简洁，建议 2–5 条"
+            },
+            {
+              "key": "tone",
+              "label": "播报语气",
+              "type": "select",
+              "default": "casual",
+              "options": [
+                {
+                  "value": "casual",
+                  "label": "轻松口语"
+                },
+                {
+                  "value": "brief",
+                  "label": "极简要点"
+                }
+              ]
+            },
+            {
+              "key": "weekendMute",
+              "label": "周末静音",
+              "type": "boolean",
+              "default": true,
+              "description": "周六日不主动推送晨报"
+            }
+          ],
+          "actions": [
+            {
+              "id": "preview",
+              "label": "试跑一次",
+              "description": "立即生成今日简报预览"
+            }
+          ]
+        },
+        "hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "trustedHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "enabled": true,
+        "lastError": "",
+        "startedAt": 1767236400000,
+        "settings": {
+          "city": "上海",
+          "maxItems": 3,
+          "tone": "casual",
+          "weekendMute": true
+        },
+        "hasUi": true
+      },
+      {
+        "id": "steam-radar",
+        "dir": "/Users/kith/Kith/extensions/steam-radar",
+        "status": "untrusted",
+        "manifest": {
+          "id": "steam-radar",
+          "name": "Steam 史低雷达",
+          "version": "0.4.0",
+          "description": "监测愿望单打折并通过聊天命令查询历史最低价。",
+          "author": "community",
+          "entry": "index.mjs",
+          "permissions": [
+            "tools",
+            "commands"
+          ],
+          "settings": [],
+          "actions": []
+        },
+        "hash": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+        "trustedHash": "",
+        "enabled": false,
+        "lastError": "",
+        "startedAt": 0,
+        "settings": {},
+        "hasUi": false
+      },
+      {
+        "id": "quote-polisher",
+        "dir": "/Users/kith/Kith/extensions/quote-polisher",
+        "status": "changed",
+        "manifest": {
+          "id": "quote-polisher",
+          "name": "群梗收录器",
+          "version": "0.2.1",
+          "description": "监听群内经典语录并写入扩展存储与心智体验。",
+          "entry": "index.mjs",
+          "permissions": [
+            "hooks",
+            "mind"
+          ],
+          "settings": [],
+          "actions": []
+        },
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "trustedHash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "enabled": false,
+        "lastError": "",
+        "startedAt": 0,
+        "settings": {},
+        "hasUi": false
+      }
+    ],
+    "legacyModulesNotice": {
+      "exists": true,
+      "dir": "/Users/kith/.dsh/plugins-data/kith/modules",
+      "count": 2,
+      "names": [
+        "legacy-demo",
+        "old-notes"
+      ]
+    }
+  },
+  "/extensions/ui": {
+    "daily-brief": "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;padding:16px;font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#0f172a\"><h3 style=\"margin:0 0 8px;font-size:15px\">晨间简报 · 上海</h3><p style=\"margin:0;font-size:13px;line-height:1.6;color:#475569\">晴转多云 12°C，今日暂无冲突日程，祝开工顺利。</p></body>"
   }
 }

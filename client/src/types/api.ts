@@ -821,3 +821,108 @@ export interface RuntimeUninstallResponse {
   removedPath?: string
   freedBytes?: number
 }
+
+export type ExtensionPermission =
+  | 'tools'
+  | 'commands'
+  | 'hooks'
+  | 'timers'
+  | 'media'
+  | 'llm'
+  | 'mind'
+  | 'routes'
+  | 'ui'
+
+export type ExtensionSettingType = 'string' | 'number' | 'boolean' | 'select'
+
+export interface ExtensionSettingOption {
+  value: string
+  label: string
+}
+
+export interface ExtensionSettingField {
+  key: string
+  label: string
+  type: ExtensionSettingType
+  default?: string | number | boolean
+  description?: string
+  options?: ExtensionSettingOption[]
+}
+
+export interface ExtensionActionDef {
+  id: string
+  label: string
+  description?: string
+}
+
+export interface ExtensionManifest {
+  id: string
+  name: string
+  version: string
+  description: string
+  author?: string
+  entry: string
+  permissions: ExtensionPermission[]
+  settings: ExtensionSettingField[]
+  actions: ExtensionActionDef[]
+  ui?: string
+}
+
+export type ExtensionStatus =
+  | 'enabled'
+  | 'disabled'
+  | 'untrusted'
+  | 'changed'
+  | 'safe-mode'
+  | 'error'
+
+export interface ExtensionLegacyModulesNotice {
+  exists: boolean
+  dir: string
+  count: number
+  names: string[]
+}
+
+export interface ExtensionListItem {
+  id: string
+  dir: string
+  status: ExtensionStatus
+  manifest: ExtensionManifest | null
+  hash: string
+  trustedHash: string
+  enabled: boolean
+  lastError: string
+  startedAt: number
+  settings: Record<string, unknown>
+  hasUi: boolean
+}
+
+export interface ExtensionListResponse {
+  dir?: string
+  safeMode?: boolean
+  list?: ExtensionListItem[]
+  legacyModulesNotice?: ExtensionLegacyModulesNotice
+}
+
+export interface ExtensionMutationResponse {
+  item?: ExtensionListItem | null
+  list?: ExtensionListItem[]
+}
+
+export interface ExtensionConfigResponse {
+  settings?: Record<string, unknown>
+}
+
+export interface ExtensionActionResponse {
+  result?: unknown
+}
+
+export interface ExtensionSafeModeResponse {
+  safeMode?: boolean
+  list?: ExtensionListItem[]
+}
+
+export interface ExtensionUiResponse {
+  id?: string
+  html?: string
+}
