@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Card } from '../components/Primitives'
 import { Empty } from '../components/StateViews'
 import { cx } from '../lib/format'
 import { modOn, sectionSubTabFor } from '../lib/navData'
@@ -7,10 +8,8 @@ import { Asr } from './Asr'
 import { ImageGen } from './ImageGen'
 import { Knowledge } from './Knowledge'
 import { LocalApi } from './LocalApi'
-import { Market } from './Market'
 import { MindInner, MindLocalModel } from './MindInner'
 import { MindNow } from './MindNow'
-import { Modules } from './Modules'
 import { Mood } from './Mood'
 import { RuntimeEnv } from './RuntimeEnv'
 import { Security } from './Security'
@@ -40,8 +39,8 @@ export function HubTabs({
   jump,
   sectionToTab,
   defaultTab,
-  emptyTitle = '相关模块尚未启用',
-  emptyText = '去「扩展与模块」启用对应模块后，这里会自动显示对应功能标签。',
+  emptyTitle = '相关能力尚未就绪',
+  emptyText = '前往「扩展」查看当前运行状态。',
   onOpenExtensions,
   onSubTabChange,
 }: {
@@ -104,7 +103,7 @@ export function HubTabs({
           icon="🧩"
           title={emptyTitle}
           text={emptyText}
-          action={onOpenExtensions ? '前往扩展与模块' : undefined}
+          action={onOpenExtensions ? '前往扩展' : undefined}
           onAction={onOpenExtensions}
         />
       </div>
@@ -182,9 +181,9 @@ export function MindHub(props: TabPageProps) {
 
 export function MemoryHub(props: TabPageProps) {
   const tabs: HubSubTab[] = useMemo(() => [
-    { id: 'memory', label: '记忆', render: () => <Mood draft={props.draft} setDraft={props.setDraft} toast={props.toast} /> },
+    { id: 'memory', label: '记忆', render: () => <Mood draft={props.draft} setDraft={props.setDraft} toast={props.toast} go={props.go} /> },
     { id: 'knowledge', label: '知识库', render: () => <Knowledge toast={props.toast} /> },
-  ], [props.draft, props.setDraft, props.toast])
+  ], [props.draft, props.setDraft, props.toast, props.go])
   return (
     <HubTabs
       pageId="memory"
@@ -221,8 +220,8 @@ export function AudioHub(props: TabPageProps) {
       sectionToTab={(sec) => sectionSubTabFor('audio', sec)}
       onSubTabChange={props.onSubTabChange}
       emptyTitle="语音与翻唱模块均未启用"
-      emptyText="在「扩展与模块」中开启语音（voice）或翻唱（song）模块后即可使用。"
-      onOpenExtensions={() => props.go('extensions', { subTab: 'installed' })}
+      emptyText="请检查当前运行状态或前往「扩展」查看原生能力就绪情况。"
+      onOpenExtensions={() => props.go('extensions')}
     />
   )
 }
@@ -247,8 +246,8 @@ export function VisualHub(props: TabPageProps) {
       sectionToTab={(sec) => sectionSubTabFor('visual', sec)}
       onSubTabChange={props.onSubTabChange}
       emptyTitle="视觉创作模块均未启用"
-      emptyText="在「扩展与模块」中开启生图（imagegen）、生视频（video）或表情包（stickers）模块后即可使用。"
-      onOpenExtensions={() => props.go('extensions', { subTab: 'installed' })}
+      emptyText="请检查当前运行状态或前往「扩展」查看原生能力就绪情况。"
+      onOpenExtensions={() => props.go('extensions')}
     />
   )
 }
@@ -274,19 +273,22 @@ export function RuntimeHub(props: TabPageProps) {
 }
 
 export function ExtensionsHub(props: TabPageProps) {
-  const tabs: HubSubTab[] = useMemo(() => [
-    { id: 'installed', label: '已安装', render: () => <Modules st={props.st} draft={props.draft} toast={props.toast} reload={props.reload} go={props.go} /> },
-    { id: 'market', label: '模块库', render: () => <Market st={props.st} toast={props.toast} reload={props.reload} go={props.go} /> },
-  ], [props.st, props.draft, props.setDraft, props.toast, props.reload, props.go])
+  const activeCount = (props.st.modules || []).filter((m) => Boolean(m.running)).length
   return (
-    <HubTabs
-      pageId="extensions"
-      ariaLabel="扩展与模块分区"
-      tabs={tabs}
-      jump={props.jump}
-      defaultTab="installed"
-      sectionToTab={(sec) => sectionSubTabFor('extensions', sec)}
-      onSubTabChange={props.onSubTabChange}
-    />
+    <div id="extensions" className="ab-grid">
+      <Card
+        title="扩展"
+        desc="原 16 项内置能力已全部原生集成到对应页面；全新的安全用户扩展系统（~/Kith/extensions/）即将上线。"
+      >
+        <p className="ab-muted">
+          语音、翻唱、生图、生视频、表情包、Bilibili、QQ 空间与群管等内置能力现已随主程序原生运行，直接在对应功能页开启各自的业务开关即可使用。
+        </p>
+        <div className="ab-note ab-mt-3">
+          {activeCount > 0
+            ? `当前已有 ${activeCount} 项原生内置能力在线运行。后续版本将在此提供面向 ~/Kith/extensions/ 的全新扩展工作台。`
+            : '后续版本将在此提供面向 ~/Kith/extensions/ 的全新扩展工作台。'}
+        </div>
+      </Card>
+    </div>
   )
 }

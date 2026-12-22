@@ -534,8 +534,6 @@ export interface KithConfig {
   song: SongConfig
   backup: BackupConfig
   tabs: Record<string, boolean>
-  modules: Record<string, boolean | { enabled?: boolean; useBuiltin?: boolean }>
-  safeMode: boolean
   ext: Record<string, Record<string, unknown>>
   usage: { pricing: Record<string, unknown> }
   bridge: { dshTools: boolean; http: boolean; token: string; allowTargets: string; tokenSet?: boolean }

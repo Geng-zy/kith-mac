@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, ModuleDescriptor, PanelState } from '../types'
+import type { KithConfig, GoFn, MindParamSpec, MindSettingsResponse, PanelState } from '../types'
 import { get } from '../lib/api'
 import { cx, isEnterSubmit, runMode } from '../lib/format'
 import { isMacLike } from '../lib/primitives'
-import { DEDUPED_MIND_SETTING_KEYS, moduleSearchText, navIcon, pageNavId, sectionSubTabFor, unsavedDot, visibleSectionsFor, type NavGroup, type NavPage } from '../lib/navData'
+import { DEDUPED_MIND_SETTING_KEYS, navIcon, pageNavId, sectionSubTabFor, unsavedDot, visibleSectionsFor, type NavGroup, type NavPage } from '../lib/navData'
 import { platformNavId, unaddedPlatformItems } from '../lib/platforms'
 import { Switch } from './Primitives'
 import { WhaleIcon } from './WhaleIcon'
@@ -131,11 +131,10 @@ interface CatalogEntry {
   setting?: MindParamSpec
 }
 
-export function FeatureFinder({ groups, go, st, embeddedModules }: {
+export function FeatureFinder({ groups, go, st }: {
   groups: NavGroup[]
   go: GoFn
   st: PanelState
-  embeddedModules: Record<string, ModuleDescriptor[]>
 }) {
   const [find, setFind] = useState<string | null>(null)
   const [hi, setHi] = useState(0)
@@ -218,11 +217,7 @@ export function FeatureFinder({ groups, go, st, embeddedModules }: {
           setting: p,
         }))
       : []
-    const embedded: CatalogEntry[] = (embeddedModules[t.id] || []).map((m) => {
-      const section = 'module-' + m.id
-      return { id: section, tab: t.id, label: m.name, path, search: moduleSearchText(m), section }
-    })
-    return [{ id: t.id, tab: t.id, label: t.label, path: g.label, search: t.search }, ...sections, ...settings, ...embedded]
+    return [{ id: t.id, tab: t.id, label: t.label, path: g.label, search: t.search }, ...sections, ...settings]
   })) : []
   const unaddedCatalog: CatalogEntry[] = open ? unaddedPlatformItems(st.config, st).map((p) => ({
     id: 'add-' + p.id,

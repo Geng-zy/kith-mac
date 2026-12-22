@@ -12,9 +12,7 @@ const SRC = join(ROOT, 'client/src')
 const TOKENS = readFileSync(join(SRC, 'styles/tokens.css'), 'utf8')
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g
-// 白名单：Modules.tsx 内的 panelSandboxHtml 是模块模拟测试用的 iframe 独立文档，自带一份样式表，
-// 拿不到面板的 :root token（iframe 里没有 .ab-root 祖先），所以它的颜色留在自己的 CSS 常量里。
-const ALLOW = new Set(['pages/Modules.tsx'])
+const ALLOW = new Set()
 
 function walkClientSrc(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

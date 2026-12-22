@@ -238,13 +238,6 @@
     "evidence": "41 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
   },
   {
-    "path": "client/src/pages/Market.tsx",
-    "area": "client",
-    "owner": "client-pages",
-    "verdict": "keep",
-    "evidence": "276 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
-  },
-  {
     "path": "client/src/pages/MindInner.tsx",
     "area": "client",
     "owner": "client-pages",
@@ -278,13 +271,6 @@
     "owner": "client-pages",
     "verdict": "keep",
     "evidence": "189 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
-  },
-  {
-    "path": "client/src/pages/Modules.tsx",
-    "area": "client",
-    "owner": "client-pages",
-    "verdict": "keep",
-    "evidence": "535 行；前端功能页 TSX 模块，通过 npm run typecheck 并注册于 client/src/lib/tabContent.ts 后编入 client/client.js，受 test/client-build.test.js 与对应功能测试覆盖。"
   },
   {
     "path": "client/src/pages/Mood.tsx",
@@ -613,7 +599,7 @@
     "area": "client",
     "owner": "client-types",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 前端领域类型：定义 HTTP API 响应接口与 errMsg/isRecord，被 client/src/lib/api.ts import 并通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。"
+    "evidence": "Phase 1-C1 前端领域类型：定义 HTTP API 响应接口与 errMsg，被 client/src/lib/api.ts import 并通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。"
   },
   {
     "path": "client/src/types/config.ts",
@@ -630,13 +616,6 @@
     "evidence": "Phase 1-C1 前端领域类型：定义心智状态/记忆/情绪/内观/特质版本与关系星图模型，通过 tsconfig.client.json 与 test/panel-mind.test.js 校验。"
   },
   {
-    "path": "client/src/types/modules.ts",
-    "area": "client",
-    "owner": "client-types",
-    "verdict": "keep",
-    "evidence": "Phase 1-C1 前端领域类型：定义扩展模块描述、市场条目与模拟调用类型，通过 tsconfig.client.json 严格检查。"
-  },
-  {
     "path": "client/src/types/panel.ts",
     "area": "client",
     "owner": "client-types",
@@ -648,6 +627,6 @@
     "area": "client",
     "owner": "client-types",
     "verdict": "keep",
-    "evidence": "Phase 1-C1 前端类型聚合出口：re-export api/config/mind/modules/panel 领域类型，通过 tsconfig.client.json 与 test/client-build.test.js 校验。"
+    "evidence": "Phase 1-C1 前端类型聚合出口：re-export api/config/mind/panel 领域类型，通过 tsconfig.client.json 与 test/client-build.test.js 校验。"
   }
 ]

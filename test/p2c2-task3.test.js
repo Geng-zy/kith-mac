@@ -21,7 +21,7 @@ function walkClientSrc(dir, out = []) {
   return out
 }
 
-test('3.1 ErrorBoundary 覆盖 KithPage 根容器、Wizard 与嵌入式 ExtPage；PanelBoundary 支持重试', () => {
+test('3.1 ErrorBoundary 覆盖 KithPage 根容器与 Wizard', () => {
   const stateViews = readClientFile('components/StateViews.tsx')
   assert.match(stateViews, /export class ErrorBoundary extends React\.Component/)
   assert.match(stateViews, /export class TabBoundary extends ErrorBoundary/)
@@ -30,11 +30,6 @@ test('3.1 ErrorBoundary 覆盖 KithPage 根容器、Wizard 与嵌入式 ExtPage�
   assert.match(kithPage, /<ErrorBoundary[\s\S]*?>\s*<KithPage \/>\s*<\/ErrorBoundary>/)
   assert.match(kithPage, /slots\.inject\('main'[\s\S]*?KithEntry/)
   assert.match(kithPage, /<TabBoundary[\s\S]*?<Wizard /)
-  assert.match(kithPage, /<TabBoundary[\s\S]*?<ExtPage /)
-
-  const modules = readClientFile('pages/Modules.tsx')
-  assert.match(modules, /class PanelBoundary extends React\.Component/)
-  assert.match(modules, /onRetry=\{\(\) => this\.setState\(\{ error: null \}\)\}/)
 })
 
 test('3.2 api.post 支持 signal?: AbortSignal 并在取消时返回 aborted: true', async () => {
@@ -83,7 +78,6 @@ test('3.3 共享 usePolling 实现 AbortController / 并发锁，所有网络轮
     'pages/Song.tsx',
     'pages/Stickers.tsx',
     'pages/ImageGen.tsx',
-    'pages/Market.tsx',
     'pages/MindInner.tsx',
     'pages/MindNow.tsx',
     'pages/Mood.tsx',

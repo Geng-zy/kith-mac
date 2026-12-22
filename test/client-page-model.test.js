@@ -28,57 +28,28 @@ const panel = loader.factory((name) => (name === 'react' ? React : primitives)).
 
 const TAB_KEYS = { overview: ['enabled'], mindsettings: ['mind'] }
 const TAB_CONTENT = { overview: 'Overview', mind: 'MindHub', mindsettings: 'MindSettings', extensions: 'ExtensionsHub', about: 'About' }
-const buildPageModel = (input) => panel.buildPageModel({ ...input, tabContent: TAB_CONTENT, tabKeys: TAB_KEYS, extPage: 'ExtPage' })
+const buildPageModel = (input) => panel.buildPageModel({ ...input, tabContent: TAB_CONTENT, tabKeys: TAB_KEYS })
 
 const tabs = [
   { id: 'overview', group: 'home' },
   { id: 'mind', group: 'mind' },
   { id: 'mindsettings', group: 'mind' },
+  { id: 'extensions', group: 'system' },
 ]
 
-test('自定义面板挂到它声明的页面，未声明的进「系统与扩展」组', () => {
-  const mods = [
-    { id: 'panel-on-now', name: '挂在她现在', tab: 'mind', running: 'user', panel: true, settings: [] },
-    { id: 'panel-alone', name: '独立面板', description: '独立面板的描述', running: 'user', panel: true, settings: [{ label: '开关' }] },
-    { id: 'off-one', name: '关着的', tab: 'mind', running: 'off', panel: true, settings: [] },
-  ]
-  const m = buildPageModel({ mods, tabs, tab: 'overview', draft: {}, cfg: {}, dirty: false })
-  assert.deepEqual([...m.embeddedModules.mind].map((x) => x.id), ['panel-on-now'], '声明了 mind 且开着的面板挂到 mind')
-  assert.deepEqual([...m.extTabs].map((t) => t.id), ['ext:panel-alone'], '没声明页面的进系统与扩展组')
-  assert.equal(m.extTabs[0].label, '独立面板')
-  assert.equal(m.extTabs[0].group, 'system')
-  assert.match(m.extTabs[0].search, /独立面板的描述/, '搜索文本拼 description')
-  assert.match(m.extTabs[0].search, /开关/, '也拼 settings 的 label')
-  assert.ok(![...m.groups].some((g) => [...g.pages].some((p) => p.id === 'off-one')), '关着的模块不出现在导航里')
-})
-
-test('内置扩展面板：running=builtin 且有 panel 才算；user 模块要有 settings 或 panel', () => {
-  const mods = [
-    { id: 'b1', name: 'builtin 有面板', running: 'builtin', panel: true },
-    { id: 'b2', name: 'builtin 没面板', running: 'builtin' },
-    { id: 'u1', name: 'user 有设置', running: 'user', settings: [{ label: 'x' }] },
-    { id: 'u2', name: 'user 什么都没有', running: 'user', builtin: true },
-  ]
-  const m = buildPageModel({ mods, tabs, tab: 'overview', draft: {}, cfg: {}, dirty: false })
-  const ids = [...m.extTabs].map((t) => t.id)
-  assert.deepEqual(ids.sort(), ['ext:b1', 'ext:u1'], 'b2 与 u2 不该出现')
-})
-
-test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage，about 在系统分组且支持独立回退解析', () => {
-  const mods = [{ id: 'solo', name: '独立', running: 'user', panel: true, settings: [] }]
-  const builtin = buildPageModel({ mods, tabs, tab: 'mindsettings', draft: {}, cfg: {}, dirty: false })
+test('当前页与正文组件：内置页用 TAB_CONTENT，about 在系统分组且支持独立回退解析，旧路由平滑兼容', () => {
+  const builtin = buildPageModel({ tabs, tab: 'mindsettings', draft: {}, cfg: {}, dirty: false })
   assert.equal(builtin.current.id, 'mindsettings')
   assert.equal(builtin.group.id, 'mind')
   assert.equal(builtin.body, 'MindSettings', '内置页正文来自 TAB_CONTENT')
 
-  const about = buildPageModel({ mods, tabs, tab: 'about', draft: {}, cfg: {}, dirty: false })
+  const about = buildPageModel({ tabs, tab: 'about', draft: {}, cfg: {}, dirty: false })
   assert.equal(about.current.id, 'about')
   assert.equal(about.group.id, 'system')
   assert.equal(about.body, 'About', 'about 页独立解析')
 
   const visibleWithAbout = panel.visibleTabs({ modules: [], config: {} })
   const systemGroup = panel.buildPageModel({
-    mods: [],
     tabs: visibleWithAbout,
     tab: 'about',
     draft: {},
@@ -86,32 +57,32 @@ test('当前页与正文组件：内置页用 TAB_CONTENT，扩展页用 ExtPage
     dirty: false,
   }).groups.find((g) => g.id === 'system')
   assert.equal(systemGroup.pages.at(-1).id, 'about', '系统分组末尾包含 about 导航项')
+  const extNav = systemGroup.pages.find((p) => p.id === 'extensions')
+  assert.equal(extNav?.label, '扩展')
+  assert.equal(extNav?.search, '扩展 插件 自定义')
 
-  const legacy = buildPageModel({ mods, tabs, tab: 'now', draft: {}, cfg: {}, dirty: false })
-  assert.equal(legacy.current.id, 'mind', '旧路由 now 自动映射到合并页 mind')
+  const legacyNow = buildPageModel({ tabs, tab: 'now', draft: {}, cfg: {}, dirty: false })
+  assert.equal(legacyNow.current.id, 'mind', '旧路由 now 自动映射到合并页 mind')
 
-  const ext = buildPageModel({ mods, tabs, tab: 'ext:solo', draft: {}, cfg: {}, dirty: false })
-  assert.equal(ext.current.id, 'ext:solo')
-  assert.equal(ext.current.ext, 'solo')
-  assert.equal(ext.body, 'ExtPage', '扩展页正文是 ExtPage')
+  const legacyMods = buildPageModel({ tabs, tab: 'modules', draft: {}, cfg: {}, dirty: false })
+  assert.equal(legacyMods.current.id, 'extensions', '旧路由 modules 平滑映射到扩展过渡页')
+  assert.equal(legacyMods.body, 'ExtensionsHub')
 
-  const fallback = buildPageModel({ mods, tabs, tab: '没有这一页', draft: {}, cfg: {}, dirty: false })
+  const fallback = buildPageModel({ tabs, tab: '没有这一页', draft: {}, cfg: {}, dirty: false })
   assert.equal(fallback.current.id, 'overview', '认不出的页签回落到第一页')
 })
 
-test('脏标记：只认本页关心的键；扩展页比整块 ext；没有改动时一律 false', () => {
-  const mods = [{ id: 'solo', name: '独立', tab: 'now', running: 'user', panel: true, settings: [] }]
-  const cfg = { enabled: true, mind: { a: 1 }, ext: { solo: { x: 1 }, other: { y: 2 } } }
-  const clean = buildPageModel({ mods, tabs, tab: 'overview', draft: cfg, cfg, dirty: false })
+test('脏标记：只认本页关心的键；没有改动时一律 false', () => {
+  const cfg = { enabled: true, mind: { a: 1 } }
+  const clean = buildPageModel({ tabs, tab: 'overview', draft: cfg, cfg, dirty: false })
   assert.equal(clean.tabDirty('overview'), false, '没有 dirty 时永远是 false')
-  assert.equal(clean.tabDirty('ext:solo'), false)
+  assert.equal(clean.tabDirty('extensions'), false)
 
-  const dirtyDraft = { enabled: false, mind: { a: 1 }, ext: { solo: { x: 9 }, other: { y: 2 } } }
-  const dirty = buildPageModel({ mods, tabs, tab: 'overview', draft: dirtyDraft, cfg, dirty: true })
+  const dirtyDraft = { enabled: false, mind: { a: 1 } }
+  const dirty = buildPageModel({ tabs, tab: 'overview', draft: dirtyDraft, cfg, dirty: true })
   assert.equal(dirty.tabDirty('overview'), true, 'enabled 变了 → overview 脏')
   assert.equal(dirty.tabDirty('mindsettings'), false, 'mind 没变 → mindsettings 不脏')
-  assert.equal(dirty.tabDirty('ext:solo'), true, '扩展自己的 ext 变了 → 那个扩展页脏')
-  assert.equal(dirty.tabDirty('ext:other'), false)
+  assert.equal(dirty.tabDirty('extensions'), false)
 })
 
 test('动态平台接入模型：未保存新平台不污染侧栏，仅已接入平台进平台分组', () => {
@@ -121,7 +92,6 @@ test('动态平台接入模型：未保存新平台不污染侧栏，仅已接�
 
   const dynTabs = panel.visibleTabs({ modules: [], config: unaddedCfg })
   const pendingModel = panel.buildPageModel({
-    mods: [],
     tabs: dynTabs,
     tab: 'platform:feishu',
     draft: unaddedCfg,

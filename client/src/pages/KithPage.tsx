@@ -1,7 +1,7 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KithConfig, ConnectionSummary, DraftUpdater, JumpTarget, PanelState, SaveConfigFn, TabPageProps, ToastKind, UpdateCheckResult } from '../types'
 import { FeatureFinder, PageNav, RunControls, SectionNav, WorkspaceNav } from '../components/Navigation'
-import { Card, GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
+import { GlobalConfirmHost, SaveBar, Toaster } from '../components/Primitives'
 import { ErrorBlock, ErrorBoundary, MissingPrimitivesPage, Skeleton, TabBoundary } from '../components/StateViews'
 import { WhaleIcon } from '../components/WhaleIcon'
 import { HOST, PANEL_ID, get, post } from '../lib/api'
@@ -14,7 +14,6 @@ import { isMacLike, primitives } from '../lib/primitives'
 import { TAB_CONTENT } from '../lib/tabContent'
 import { AB_TOAST } from '../lib/toastBus'
 import { useStyle } from '../lib/useStyle'
-import { ExtPage } from './Modules'
 import { Wizard } from './Wizard'
 
 export { TAB_CONTENT, normalizeTabRoute }
@@ -338,17 +337,14 @@ export function KithPage() {
   }
   const showWizard = !cfg.setupDone || wizardOpen
 
-  const mods = st.modules || []
   const tabs = visibleTabs(st, cfg)
-  const { embeddedModules, groups, current, group, body: Body, tabDirty } = buildPageModel({
-    mods,
+  const { groups, current, group, body: Body, tabDirty } = buildPageModel({
     tabs,
     tab,
     draft,
     cfg,
     dirty,
     tabContent: TAB_CONTENT,
-    extPage: ExtPage,
   })
   if (showWizard) {
     return (
@@ -391,7 +387,7 @@ export function KithPage() {
               {current.id === 'overview' ? null : <Fragment><span aria-hidden={true}>/</span><b>{current.label}</b></Fragment>}
             </div>
             <div className="ab-top-actions">
-              <FeatureFinder groups={groups} go={go} st={st} embeddedModules={embeddedModules} />
+              <FeatureFinder groups={groups} go={go} st={st} />
               <RunControls
                 cfg={cfg}
                 busy={saving}
@@ -408,15 +404,8 @@ export function KithPage() {
             {current.id === 'overview' ? null : <h1 className="ab-page-title">{current.label}</h1>}
             {err ? <ErrorBlock title="读不到插件状态" message={err} hint="插件可能正在重载；也可以看一下日志页。" onRetry={() => reload()} /> : null}
             <TabBoundary key={current.id} onHome={() => go('overview')}>
-              {Body ? <Body {...props} mod={current.ext} platformId={current.platformId} /> : null}
+              {Body ? <Body {...props} platformId={current.platformId} /> : null}
             </TabBoundary>
-            {(embeddedModules[current.id] || []).map((m) => (
-              <Card key={m.id} fold={'module-' + m.id} title={m.name}>
-                <TabBoundary key={m.id} title={'扩展模块「' + m.name + '」出错了'} onHome={() => go('overview')}>
-                  <ExtPage {...props} mod={m.id} embedded={true} />
-                </TabBoundary>
-              </Card>
-            ))}
             {dirty ? (
               <SaveBar
                 state="dirty"

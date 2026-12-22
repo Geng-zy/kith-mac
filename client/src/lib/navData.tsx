@@ -1,5 +1,5 @@
 import React from 'react'
-import type { JumpTarget, KithConfig, ModuleDescriptor, PanelState } from '../types'
+import type { JumpTarget, KithConfig, PanelState } from '../types'
 import { addedPlatformItems, platformNavId } from './platforms'
 import { primitives } from './primitives'
 
@@ -9,7 +9,6 @@ export interface NavPage {
   search?: string
   modules?: string[]
   group?: string
-  ext?: string
   platformId?: string
 }
 
@@ -46,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { id: 'system', label: '系统', icon: 'settings', pages: [
     { id: 'runtime', label: '安全与本地运行', search: '安全防护 SSRF 内网 联网搜索 读网页 SearXNG 远端管理 浏览器 侧边栏 本地小模型 一键安装 MLX Python FFmpeg 运行环境 磁盘 占用 缓存 清理 卸载 uv venv' },
-    { id: 'extensions', label: '扩展与模块', search: '已安装 模块管理 模块库 插件 社区 下载 安装 外部模块 自己写 模板 安全模式' },
+    { id: 'extensions', label: '扩展', search: '扩展 插件 自定义' },
     { id: 'backup', label: '备份与恢复', search: '换电脑 迁移 导入 导出 WebDAV Gitee 全新开养 重置心智 清空记忆' },
     { id: 'logs', label: '日志', search: '诊断 报错' },
     { id: 'about', label: '关于', search: '版本 更新 镜像 仓库 手册 许可 鸣谢 开源 检查新版本 升级 重启' },
@@ -69,8 +68,7 @@ const LEGACY_TAB_MAP: Record<string, { id: string; subTab?: string; section?: st
   security: { id: 'runtime', subTab: 'security' },
   browser: { id: 'runtime', subTab: 'security', section: 'security-browser' },
   local: { id: 'runtime', subTab: 'local' },
-  modules: { id: 'extensions', subTab: 'installed' },
-  market: { id: 'extensions', subTab: 'market' },
+  modules: { id: 'extensions' },
   connect: { id: 'platform:qq', subTab: 'connect' },
   diary: { id: 'platform:qq', subTab: 'diary' },
 }
@@ -169,7 +167,7 @@ export const FIND_SECTIONS: Record<string, Array<[string, string, string]>> = {
     ['runtime-venvs', '托管运行环境', 'venv 虚拟环境 检查 修复 卸载 mind imagegen song voice'],
     ['runtime-caches', '缓存与临时文件', 'uv hf 下载 缓存 清理 释放空间'],
   ],
-  extensions: [['modules-simulate', '模拟测试', '扩展模块 接线 工具调试'], ['modules-create', '新建一个模块', '自定义 模板 插件']],
+  extensions: [],
   backup: [
     ['backup-cloud', '云备份', 'WebDAV Gitee 自动 定时'],
     ['backup-restore', '从备份恢复', '导入 换电脑 还原'],
@@ -188,7 +186,6 @@ export function sectionSubTabFor(pageId: string, section: string): string | unde
     if (section.startsWith('runtime-')) return 'env'
     return 'security'
   }
-  if (pageId === 'extensions') return section.startsWith('market-') ? 'market' : 'installed'
   return undefined
 }
 
@@ -209,7 +206,6 @@ export function availableSubTabsFor(
     ]
   }
   if (pageId === 'runtime') return ['security', 'localModel', 'local', 'env']
-  if (pageId === 'extensions') return ['installed', 'market']
   return null
 }
 
@@ -320,5 +316,3 @@ export const navIcon = (name: string): React.ReactElement => {
 
 export const unsavedDot = (): React.ReactElement => <i className="ab-unsaved-dot" title="有未保存的设置" />
 export const pageNavId = (group: { id: string }, rail?: boolean): string => (rail ? 'ab-rail-pages-' : 'ab-stage-pages-') + group.id
-export const moduleSearchText = (m: Pick<ModuleDescriptor, 'description' | 'settings'>): string =>
-  [m.description, ...(m.settings || []).flatMap((s) => [s.label, s.key, s.hint])].filter(Boolean).join(' ')

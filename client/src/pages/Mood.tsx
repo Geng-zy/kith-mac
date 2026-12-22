@@ -4,7 +4,7 @@ import { usePolling } from '../lib/usePolling'
 import { useConfirm } from '../lib/confirmBus'
 import { MIND_KIND, MIND_LEVEL, fmtTokens, mindDay, type ToastFn } from '../lib/format'
 import type {
-  ApiResponse, KithConfig, DraftSetter, MindMemoryListResponse, MindMemoryRecord,
+  ApiResponse, KithConfig, DraftSetter, GoFn, MindMemoryListResponse, MindMemoryRecord,
   MindMemoryRelatedItem, MindMemoryRelatedResponse, MindParamValue,
   MindStateResponse, MindVectorsResponse,
 } from '../types'
@@ -12,7 +12,7 @@ import { Btn, Card, Row, Seg, Select, Switch } from '../components/Primitives'
 import { Empty, ErrorBlock, Skeleton } from '../components/StateViews'
 import { ModelPicker, notify, useField } from '../components/FormKit'
 
-export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React.ReactNode }) {
+export function MindMemory({ toast, privacy, go }: { toast: ToastFn; privacy?: React.ReactNode; go?: GoFn }) {
   const [state, setState] = useState<ApiResponse<MindStateResponse> | null>(null)
   const [items, setItems] = useState<MindMemoryRecord[] | null>(null)
   const [q, setQ] = useState('')
@@ -70,9 +70,9 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
         <Empty
           icon="🧠"
           title="心智核心没起来"
-          text={state.message || '记忆库读不到；去「模块管理」看看心智核心在不在跑。'}
-          action="去模块管理"
-          onAction={() => { try { location.assign('#modules') } catch {} }}
+          text={state.message || '记忆库暂时不可用；可前往「日志」查看心智核心启动详情。'}
+          action={go ? '查看日志' : undefined}
+          onAction={go ? () => go('logs') : undefined}
         />
       </div>
     )
@@ -229,7 +229,7 @@ export function MindMemory({ toast, privacy }: { toast: ToastFn; privacy?: React
   )
 }
 
-export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn }) {
+export function Mood({ draft, setDraft, toast, go }: { draft: KithConfig; setDraft: DraftSetter; toast: ToastFn; go?: GoFn }) {
   const f = useField(draft, setDraft)
   const mc = draft.mind || {}
   const [vp, setVp] = useState<MindVectorsResponse | null>(null)
@@ -279,7 +279,7 @@ export function Mood({ draft, setDraft, toast }: { draft: KithConfig; setDraft: 
 
   return (
     <div className="ab-grid">
-      <MindMemory toast={toast} privacy={privacy} />
+      <MindMemory toast={toast} privacy={privacy} go={go} />
       <Card fold="memory-vectors" title="向量检索与精排" desc="向量可用来找措辞不同但意思相近的记忆。切换方式并保存后，旧记忆会在睡眠整理时分批重算。">
         <Row label="向量后端">
           {f.select('mind.embedBackend', [

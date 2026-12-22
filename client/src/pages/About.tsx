@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { KithConfig, DraftSetter, PanelState, UpdateCheckResult } from '../types'
 import { Btn, Card, Row, Seg } from '../components/Primitives'
-import { MODULE_REPOS, PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
+import { PROJECT_REPO, UPSTREAM_REPO, errMsg, post } from '../lib/api'
 import { setPath, type ToastFn } from '../lib/format'
 
 export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo, reload }: {
@@ -87,7 +87,7 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo, re
       <Card
         fold="about-update"
         title="检查更新与 GitHub 镜像"
-        desc="为国内网络环境提供 gh-proxy / ghfast / 自定义 HTTPS 镜像加速（同时服务社区模块下载），镜像不可用时自动回退 GitHub 直连。"
+        desc="为国内网络环境提供 gh-proxy / ghfast / 自定义 HTTPS 镜像加速，镜像不可用时自动回退 GitHub 直连。"
       >
         <Row label="下载源 / 镜像" hint="选择加速代理或保持 GitHub 直连">
           <Seg
@@ -152,20 +152,12 @@ export function About({ st, draft, setDraft, toast, updateInfo, onUpdateInfo, re
           </div>
         ) : null}
       </Card>
-      <div className="ab-grid ab-g2">
-        <Card title="模块来源">
-          <dl className="ab-about-origin">
-            {entry('macOS 分支模块库', link(MODULE_REPOS.mac || '', 'https://github.com/' + (MODULE_REPOS.mac || '')))}
-            {entry('上游模块库（只读参考）', link(MODULE_REPOS.upstream || '', 'https://github.com/' + (MODULE_REPOS.upstream || '')))}
-          </dl>
-        </Card>
-        <Card title="来源与许可">
-          <dl className="ab-about-origin">
-            {entry('上游项目', link('aureth-labs/dsh-aurabot-qq', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
-            {entry('许可证', link('MIT（插件代码）', PROJECT_REPO + '/blob/main/LICENSE'), ' · ', link('素材和第三方署名', PROJECT_REPO + '/blob/main/THIRD-PARTY-NOTICES.md'))}
-          </dl>
-        </Card>
-      </div>
+      <Card title="来源与许可">
+        <dl className="ab-about-origin">
+          {entry('上游项目', link('aureth-labs/dsh-aurabot-qq', UPSTREAM_REPO), ' · ', link('上游贡献者', UPSTREAM_REPO + '/graphs/contributors'))}
+          {entry('许可证', link('MIT（插件代码）', PROJECT_REPO + '/blob/main/LICENSE'), ' · ', link('素材和第三方署名', PROJECT_REPO + '/blob/main/THIRD-PARTY-NOTICES.md'))}
+        </dl>
+      </Card>
     </div>
   )
 }

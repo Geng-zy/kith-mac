@@ -241,23 +241,6 @@ window.fetch = async (url, init) => {
     return JSON_OK({ ok: true, ranges: { today: z, yesterday: z, 7: z, 30: z }, currency: '元' })
   }
   if (path.startsWith('/logs')) return JSON_OK({ ok: true, entries: state === 'empty' ? [] : [{ at: Date.now(), level: 'info', area: 'core', msg: '预览日志：插件已加载' }] })
-  if (path.startsWith('/modules/community/progress')) return JSON_OK({ ok: true, progress: null })
-  if (path.startsWith('/modules/community')) {
-    return JSON_OK({
-      ok: true,
-      list: state === 'empty' ? [] : [{
-        id: 'demo-mod',
-        name: '示例社区模块',
-        registry: 'mac',
-        version: '1.0.0',
-        author: 'Kith',
-        category: 'tool',
-        description: '用于面板预览与安装确认弹窗校验的示例模块',
-        capabilities: ['network'],
-      }],
-    })
-  }
-  if (path.startsWith('/modules')) return JSON_OK({ ok: true, list: live.modules || [] })
   if (path.startsWith('/mind/settings')) return JSON_OK(state === 'empty' ? { ok: true, groups: [] } : { ok: true, groups: [] })
   if (path.startsWith('/image/gallery')) return JSON_OK({ ok: true, items: [], total: 0, dir: '' })
   if (path === '/save') {
@@ -309,7 +292,6 @@ const boot = async () => {
   window.__PREVIEW_FIXTURES__ = await (await window.__realFetch('/fixtures.json')).json()
   // 空态：这几个接口给「同样的键、空的值」，页面才会落进教学空态而不是报错
   window.__PREVIEW_EMPTY_API__ = {
-    '/modules': { ok: true, list: [] },
     '/mind/settings': { ok: true, groups: [] },
     '/mind/people': { ok: true, list: [], forgotten: [] },
     '/mind/inner': { ok: true, diary: [], wants: [], actions: [], motives: [] },

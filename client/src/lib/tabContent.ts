@@ -13,13 +13,11 @@ import { ImageGen } from '../pages/ImageGen'
 import { Knowledge } from '../pages/Knowledge'
 import { LocalApi } from '../pages/LocalApi'
 import { Logs } from '../pages/Logs'
-import { Market } from '../pages/Market'
 import { MindInner } from '../pages/MindInner'
 import { MindNow } from '../pages/MindNow'
 import { MindPeople } from '../pages/MindPeople'
 import { MindSettings } from '../pages/MindSettings'
 import { Model } from '../pages/Model'
-import { Modules } from '../pages/Modules'
 import { Mood } from '../pages/Mood'
 import { Overview } from '../pages/Overview'
 import { Connect, PlatformDetail, Platforms, QqPlatform } from '../pages/Platforms'
@@ -74,8 +72,6 @@ export const TAB_CONTENT: Record<string, React.ComponentType<TabPageProps>> = {
   video: Video,
   security: Security,
   local: LocalApi,
-  modules: Modules,
-  market: Market,
 }
 
 const platformKeys = Object.fromEntries(
@@ -109,7 +105,7 @@ export const TAB_KEYS: Record<string, string[]> = {
   visual: ['imageGen', 'video', 'stickers'],
   bili: ['bili'],
   runtime: ['security', 'browser', 'local'],
-  extensions: ['modules', 'safeMode'],
+  extensions: [],
   // 兼容旧页键映射
   voice: ['voice'],
   asr: ['voice.asr', 'voice.asrApi'],
@@ -121,5 +117,4 @@ export const TAB_KEYS: Record<string, string[]> = {
   local: ['local'],
   video: ['video'],
   security: ['security', 'browser'],
-  modules: ['modules', 'safeMode'],
 }

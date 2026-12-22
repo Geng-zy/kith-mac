@@ -11,7 +11,6 @@ export interface ApiBase {
   error?: string
 }
 
-export type ApiResult = ApiBase
 export type ApiResponse<T extends object = Record<string, never>> = T & ApiBase
 
 export interface ApiGetOptions {
@@ -26,10 +25,6 @@ export function errMsg(err: unknown, fallback = '未知错误'): string {
     if (typeof m === 'string' && m) return m
   }
   return fallback
-}
-
-export function isRecord(v: unknown): v is Record<string, unknown> {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 }
 
 export interface ModelDescriptor {

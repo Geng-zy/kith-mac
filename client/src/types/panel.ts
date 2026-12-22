@@ -1,7 +1,19 @@
 import type { PersonaItem, SongStatus } from './api'
 import type { KithConfig } from './config'
 import type { MindCounts, MindParamSpec, MindSleepReport, MindUsageSummary } from './mind'
-import type { ModuleDescriptor } from './modules'
+
+export interface FeatureStatusItem {
+  id: string
+  name: string
+  running?: string | null
+  enabled?: boolean
+  error?: string
+  tab?: string
+  description?: string
+  version?: string
+  platform?: string
+  platformFeature?: boolean
+}
 
 export interface ChannelCaps {
   text?: boolean
@@ -134,7 +146,7 @@ export interface PanelState {
   workspaceDir?: string
   workspaceReal?: string
   personas?: PersonaItem[]
-  modules?: ModuleDescriptor[]
+  modules?: FeatureStatusItem[]
   bridge?: Record<string, unknown>
 }
 
@@ -199,10 +211,8 @@ export interface TabPageProps {
   coreReady: boolean
   openWizard: () => void
   pageState: PageLoadState
-  mod?: string
   platformId?: string
   slot?: string
-  embedded?: boolean
   updateInfo?: UpdateCheckResult | null
   onUpdateInfo?: (next: UpdateCheckResult | null) => void
   onSubTabChange?: (pageId: string, subTab: string, userPicked?: boolean) => void

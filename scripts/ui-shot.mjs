@@ -91,7 +91,7 @@ const STATES = [
   { page: 'bili', empty: /Bilibili|扫码|还没|截图/ },
   // 系统与扩展
   { page: 'runtime', empty: /危险命令|SSRF|防护|FFmpeg/ },
-  { page: 'extensions', empty: /模块|还没有/ },
+  { page: 'extensions', empty: /原生集成|扩展|extensions/ },
   { page: 'backup', empty: /备份|恢复|读不到备份状态/ },
   { page: 'logs', empty: /没有符合条件的日志/ },
   { page: 'about', empty: /Kith|许可|来源/ },
@@ -407,23 +407,10 @@ try {
   const localCards = await page.locator('.ab-content .ab-card').count()
   check('FFmpeg：托管管理卡片渲染出来', localCards > 0, `卡片 ${localCards}`)
 
-  // 7) B7 两条流程：模块报错可展开、模块库安装走行内确认
-  await open('page=modules&state=live&mode=normal')
-  const moduleCards = await page.locator('.ab-content .ab-card').count()
-  check('模块管理：模块列表渲染出来', moduleCards > 0, `卡片 ${moduleCards}`)
-
-  await open('page=market&state=live&mode=normal')
-  const installBtn = page.getByRole('button', { name: '安装', exact: true }).first()
-  check('模块库：安装按钮存在', (await installBtn.count()) > 0)
-  if (await installBtn.count()) {
-    await installBtn.click()
-    await wait(250)
-    const confirmCard = (await page.textContent('.ab-content')) || ''
-    check('模块库：安装前先说明来源与能力', /来源|能力/.test(confirmCard))
-    const cancelBtn = page.getByRole('button', { name: '取消', exact: true }).first()
-    check('模块库：取消安装按钮存在', (await cancelBtn.count()) > 0)
-    if (await cancelBtn.count()) { await cancelBtn.click(); await wait(200) }
-  }
+  // 7) B7 扩展过渡页（原生能力已集成，等待全新扩展工作台）
+  await open('page=extensions&state=live&mode=normal')
+  const extText = (await page.textContent('.ab-content')) || ''
+  check('扩展页：原生集成过渡卡片渲染出来', /原生集成/.test(extText) && /~\/Kith\/extensions\//.test(extText), extText.slice(0, 120))
 
   // 8) Toast 挂在宿主层（模拟 shell.overlay）：只出现一份，且内容正确
   await open('page=logs&state=live&mode=normal')

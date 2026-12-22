@@ -242,9 +242,9 @@
   },
   {
     "id": "extensions",
-    "label": "扩展与模块",
+    "label": "扩展",
     "cards": [
-      "想自己写一个模块？"
+      "扩展"
     ],
     "rows": 0,
     "folds": [],

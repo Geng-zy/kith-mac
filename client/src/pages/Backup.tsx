@@ -315,7 +315,7 @@ export function Backup({ toast }: { toast: ToastFn }) {
         {backupRows}
       </Card>
       <RemoteBackup toast={toast} />
-      <Card fold="backup-restore" title="从备份恢复" desc="在新电脑上先装好 DSH 和 Kith，再把备份拖进来。重启 DSH 后自动换上设置和数据、重新安装模块库里的模块、放回 QQ 会话，原来的文件留在 backups 文件夹。">
+      <Card fold="backup-restore" title="从备份恢复" desc="在新电脑上先装好 DSH 和 Kith，再把备份拖进来。重启 DSH 后自动换上设置和数据、放回 QQ 会话，原来的文件留在 backups 文件夹。">
         {s && s.modules && s.modules.length ? <div className="ab-small ab-muted ab-mb-2">{'还没装回来的模块：' + s.modules.join('、') + '（下次启动再试）'}</div> : null}
         {s && s.deferredSessions ? (
           <div className="ab-note warn ab-mb-3">
